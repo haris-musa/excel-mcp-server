@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `export_csv` with `formatted` shows a cell in an elapsed-time format such as `[h]:mm` as Excel
+  does. The cell was read as a duration in seconds and those seconds were formatted as days, so
+  36 hours came out as `3110400:00`, and a total of more than about 34 days failed with
+  "Unexpected error in export_csv".
+
 ## [2.3.7] - 2026-11-26
 
 ### Fixed

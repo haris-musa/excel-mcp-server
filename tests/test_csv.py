@@ -371,6 +371,31 @@ async def test_export_formatted_shows_what_excel_shows(
     )
 
 
+async def test_export_formatted_shows_elapsed_time_as_excel_does(
+    call: ToolCall, files: Path
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.title = "Hours"
+    column = [
+        (0.5, "[h]:mm"),
+        (1.5, "[h]:mm"),
+        (100, "[h]:mm"),
+        (0.0625, "[h]:mm:ss"),
+        (1.5, "h:mm"),
+    ]
+    for row, (value, number_format) in enumerate(column, start=1):
+        sheet.cell(row, 1, value).number_format = number_format
+    workbook.save(files / "hours.xlsx")
+    await call(
+        "export_csv", path="hours.xlsx", sheet="Hours", csv_path="out.csv", formatted=True
+    )  # a timesheet total: 36 hours shows as 36:00
+    assert (files / "out.csv").read_bytes().decode("utf-8") == (
+        "12:00\r\n36:00\r\n2400:00\r\n1:30:00\r\n12:00\r\n"
+    )
+
+
 async def test_export_computes_formulas_and_pads_ranges(
     call: ToolCall, rich: Path, files: Path
 ) -> None:

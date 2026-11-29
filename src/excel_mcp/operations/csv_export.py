@@ -5,7 +5,7 @@ import datetime as dt
 import io
 from typing import NamedTuple
 
-from openpyxl.styles.numbers import is_date_format
+from openpyxl.styles.numbers import is_date_format, is_timedelta_format
 from openpyxl.utils.datetime import to_excel
 
 from excel_mcp.calc.textformat import format_number
@@ -102,7 +102,10 @@ def _field(value: CellValue, number_format: str | None, escape_formulas: bool) -
             return shown
         return "'" + value if escape_formulas and value.startswith(FORMULA_STARTS) else value
     if number_format:
-        return format_number(float(value), number_format)
+        number = float(value)
+        if is_date_format(number_format) and is_timedelta_format(number_format):
+            number /= 86400  # openpyxl read the cell as a duration, which comes out in seconds
+        return format_number(number, number_format)
     return str(value) if isinstance(value, int) else f"{value:.{_EXCEL_PRECISION}g}"
 
 
