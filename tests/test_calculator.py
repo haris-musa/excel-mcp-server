@@ -78,3 +78,29 @@ async def test_calculator_failure_does_not_fall_back(tmp_path: Path, program: st
             assert result.is_error
             assert "configured calculator" in result.content[0].text
         assert path.read_bytes() == before
+
+
+async def test_paste_values_preserves_error_type(tmp_path: Path) -> None:
+    from openpyxl import load_workbook
+
+    path = tmp_path / "types.xlsx"
+    book = Workbook()
+    book.active["A1"] = "=1/0"
+    book.active["A2"] = '="#DIV/0!"'
+    book.active["A3"] = '=""'
+    book.save(path)
+    async with Client(create_server(Settings(allowed_dirs=[tmp_path]))) as client:
+        result = await client.call_tool(
+            "copy_range",
+            {"path": path.name, "sheet": "Sheet", "range": "A1:A3", "at": "B1", "paste": "values"},
+        )
+        assert not result.is_error, result.content
+    actual = load_workbook(path)
+    try:
+        assert actual.active["B1"].data_type == "e"
+        assert actual.active["B2"].data_type == "s"
+        assert actual.active["B1"].value == actual.active["B2"].value == "#DIV/0!"
+        assert actual.active["B3"].data_type == "s"
+        assert actual.active["B3"].value == ""
+    finally:
+        actual.close()

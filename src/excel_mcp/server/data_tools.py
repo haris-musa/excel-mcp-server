@@ -3,11 +3,12 @@
 from contextlib import closing, nullcontext
 from io import BytesIO
 from typing import Annotated, Literal
+from zipfile import ZipFile
 
 from openpyxl import load_workbook
 from pydantic import Field
 
-from excel_mcp.operations import cells, replace, rule_clear, sorting
+from excel_mcp.operations import cells, replace, rich_errors, rule_clear, sorting
 from excel_mcp.operations.calculated import formula_values, read_calculated
 from excel_mcp.operations.cells import FindResult, RangeData
 from excel_mcp.operations.hyperlinks import Link
@@ -106,6 +107,14 @@ def register(tools: ToolRegistry, workspace: Workspace) -> None:
                     for cell in line
                     if cell.data_type == "e" and cell.value == "#SPILL!"
                 }
+                with ZipFile(BytesIO(content)) as archive:
+                    conflicts.update(
+                        address
+                        for address, code in rich_errors.read(
+                            archive, target._worksheet_path
+                        ).items()
+                        if code == "#SPILL!"
+                    )
                 result.blocked = [address for address in formulas if address in conflicts] or None
 
         with workspace.edit(path, after_calculation=report_blocked) as workbook:

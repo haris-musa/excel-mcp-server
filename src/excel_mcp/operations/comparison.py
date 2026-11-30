@@ -5,9 +5,10 @@ import datetime as dt
 from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.utils.datetime import to_excel
 
+from excel_mcp.calc.values import ExcelError
 from excel_mcp.values import CellValue
 
-FormulaResults = dict[str, CellValue | dt.datetime | dt.time]
+FormulaResults = dict[str, CellValue | ExcelError | dt.datetime | dt.time]
 
 
 def cell_value(cell: Cell | MergedCell, results: FormulaResults) -> object:

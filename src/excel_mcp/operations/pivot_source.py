@@ -11,7 +11,7 @@ from openpyxl.utils.datetime import to_excel
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.calc.values import ERRORS, ExcelError
+from excel_mcp.calc.values import ExcelError
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.lazy_workbook import LazyCells
 from excel_mcp.operations.comparison import FormulaResults
@@ -193,7 +193,7 @@ def _column(name: str, cells: list[Cell | MergedCell], calculated: FormulaResult
 
 def _value(cell: Cell | MergedCell, calculated: FormulaResults) -> Value:
     if cell.data_type == "f":
-        return _result(calculated.get(cell.coordinate))
+        return _plain(calculated.get(cell.coordinate))
     if cell.data_type == "e":
         return ExcelError(str(cell.value))
     return _plain(cell.value)
@@ -203,10 +203,3 @@ def _plain(value: object) -> Value:
     if isinstance(value, dt.datetime | dt.date | dt.time | dt.timedelta):
         return moment_of(to_excel(value))
     return cast(Value, value)
-
-
-def _result(result: object) -> Value:
-    """A calculated result: errors come as their text, dates and times as moments."""
-    if isinstance(result, str) and result in ERRORS:
-        return ERRORS[result]
-    return _plain(result)

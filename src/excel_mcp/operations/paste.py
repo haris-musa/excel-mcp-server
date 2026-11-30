@@ -14,6 +14,7 @@ from openpyxl.utils.datetime import to_excel
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
+from excel_mcp.calc.values import ExcelError
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.formulas import storable_formula
 from excel_mcp.operations.cells import store_value, writable_cell
@@ -82,16 +83,20 @@ def _paste_content(
     results: FormulaResults,
     names: list[str],
 ) -> None:
-    if isinstance(value, ArrayFormula):
+    if isinstance(value, ArrayFormula) and paste != "values":
         raise InvalidArgumentError(
             f"{get_column_letter(origin[1])}{origin[0]} holds an array formula, "
             "which cannot be copied."
         )
     if data_type == "f" and paste == "values":
         value = results[cell_name(*origin)]
-        cell.value = _serial(value) if isinstance(value, dt.date) else value
-        if isinstance(value, str):
-            cell.data_type = "s"
+        if isinstance(value, ExcelError):
+            cell.value = value.code
+            cell.data_type = "e"
+        else:
+            cell.value = _serial(value) if isinstance(value, dt.date) else value
+            if isinstance(value, str):
+                cell.data_type = "s"
     elif data_type == "f":
         formula = _moved_formula(str(value), origin, (cell.row, cell.column), transpose)
         cell.value = storable_formula(formula, names)

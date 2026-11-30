@@ -6,7 +6,7 @@ from contextlib import closing
 from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 from openpyxl.worksheet.worksheet import Worksheet
-from pydantic import BaseModel
+from pydantic import BaseModel, PrivateAttr
 
 from excel_mcp.config import Limits
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
@@ -35,6 +35,7 @@ class RangeData(BaseModel):
     values: list[list[CellValue]]
     next_range: str | None = None
     uncalculated: dict[str, str] | None = None
+    _error_cells: set[str] = PrivateAttr(default_factory=set)
 
 
 class WriteResult(BaseModel):
@@ -193,13 +194,13 @@ def read_range(sheet: ReadOnlyWorksheet, ref: str | None, max_cells: int) -> Ran
         max_row=last_row,
         min_col=target.min_col,
         max_col=target.max_col,
-        values_only=True,
     )
     values = []
+    errors = set()
     characters, limit, cut = 0, max_cells * CHARS_PER_CELL, False
     with closing(rows):
         for row in rows:
-            line = [_displayed(to_json(value)) for value in row]
+            line = [_displayed(to_json(cell.value)) for cell in row]
             size = sum(len(value) for value in line if isinstance(value, str))
             if characters + size > limit:
                 if not values:
@@ -211,6 +212,7 @@ def read_range(sheet: ReadOnlyWorksheet, ref: str | None, max_cells: int) -> Ran
                 break
             characters += size
             values.append(line)
+            errors.update(cell.coordinate for cell in row if cell.data_type == "e")
     if cut:
         last_row = target.min_row + len(values) - 1
     for row in values:
@@ -220,11 +222,13 @@ def read_range(sheet: ReadOnlyWorksheet, ref: str | None, max_cells: int) -> Ran
         values.pop()
     read = CellRange(target.min_row, target.min_col, last_row, target.max_col)
     remaining = CellRange(last_row + 1, target.min_col, target.max_row, target.max_col)
-    return RangeData(
+    result = RangeData(
         range=str(read),
         values=values,
         next_range=str(remaining) if last_row < target.max_row else None,
     )
+    result._error_cells = errors  # pyright: ignore[reportPrivateUsage]
+    return result
 
 
 def write_range(
