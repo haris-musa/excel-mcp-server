@@ -73,7 +73,7 @@ def _shorten(target: str) -> str:
     return target if len(target) <= _MAX_SHOWN_TARGET else target[:_MAX_SHOWN_TARGET] + "..."
 
 
-def _is_unsafe(relationship: str) -> tuple[str, str] | None:
+def _find_unsafe_hyperlink(relationship: str) -> tuple[str, str] | None:
     """The id and target of an external hyperlink relationship that must go."""
     values = {
         m[1]: unescape(m[2] if m[2] is not None else m[3])
@@ -100,7 +100,7 @@ def _remove_from_part(parts: dict[str, bytes], rels_name: str) -> list[RemovedLi
         text = parts[rels_name].decode("utf-8")
     except UnicodeDecodeError:
         return []
-    doomed = {m[0]: found for m in _RELATIONSHIP.finditer(text) if (found := _is_unsafe(m[0]))}
+    doomed = {m[0]: found for m in _RELATIONSHIP.finditer(text) if (found := _find_unsafe_hyperlink(m[0]))}
     if not doomed:
         return []
     owner = _owner(rels_name)
