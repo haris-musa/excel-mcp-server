@@ -1,7 +1,10 @@
 """Tools for cell contents: read, write, clear, copy and find."""
 
+from contextlib import closing, nullcontext
+from io import BytesIO
 from typing import Annotated, Literal
 
+from openpyxl import load_workbook
 from pydantic import Field
 
 from excel_mcp.operations import cells, replace, rule_clear, sorting
@@ -13,7 +16,7 @@ from excel_mcp.operations.paste import copy_range as paste_cells
 from excel_mcp.operations.replace import ReplaceResult
 from excel_mcp.operations.sorting import SortKey
 from excel_mcp.operations.transform import Transform, apply_transform
-from excel_mcp.refs import parse_range
+from excel_mcp.refs import cell_name, parse_cell, parse_range
 from excel_mcp.server.params import CellRef, RangeRef, SheetName, WorkbookPath
 from excel_mcp.server.registry import ToolRegistry
 from excel_mcp.server.results import Changed
@@ -77,8 +80,44 @@ def register(tools: ToolRegistry, workspace: Workspace) -> None:
         returning several values spill as in Excel; `blocked` lists those with data in the way.
         `links` make hyperlinks (http, https, mailto, places in the workbook).
         """
-        with workspace.edit(path) as workbook:
-            return cells.write_range(get_sheet(workbook, sheet), at, rows, links, limits.max_cells)
+        result: cells.WriteResult
+
+        def report_blocked(content: bytes) -> None:
+            top, left = parse_cell(at)
+            formulas = [
+                cell_name(top + row, left + col)
+                for row, line in enumerate(rows)
+                for col, value in enumerate(line)
+                if isinstance(value, str) and value.startswith("=")
+            ]
+            if not formulas:
+                return
+            area = parse_range(result.range)
+            with closing(load_workbook(BytesIO(content), data_only=True, read_only=True)) as book:
+                target = get_streamed_sheet(book, sheet)
+                conflicts = {
+                    cell.coordinate
+                    for line in target.iter_rows(
+                        min_row=area.min_row,
+                        max_row=area.max_row,
+                        min_col=area.min_col,
+                        max_col=area.max_col,
+                    )
+                    for cell in line
+                    if cell.data_type == "e" and cell.value == "#SPILL!"
+                }
+                result.blocked = [address for address in formulas if address in conflicts] or None
+
+        with workspace.edit(path, after_calculation=report_blocked) as workbook:
+            result = cells.write_range(
+                get_sheet(workbook, sheet),
+                at,
+                rows,
+                links,
+                limits.max_cells,
+                evaluate_spills=workspace.calculator is None,
+            )
+        return result
 
     @tools.destroyer("Clear range")
     def clear_range(
@@ -206,7 +245,10 @@ def register(tools: ToolRegistry, workspace: Workspace) -> None:
         max_results: Annotated[int, Field(ge=1, le=1_000)] = 100,
     ) -> FindResult:
         """Find cells whose value contains (or equals) the query, grouped by sheet."""
-        with workspace.stream(path, data_only=mode == "values") as workbook:
+        with (
+            workspace.calculated_path(path) if mode == "values" else nullcontext(path) as source,
+            workspace.stream(source, data_only=mode == "values") as workbook,
+        ):
             targets = (
                 streamed_worksheets(workbook)
                 if sheet is None

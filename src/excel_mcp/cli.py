@@ -25,6 +25,10 @@ logger = logging.getLogger(__name__)
 
 def main(argv: list[str] | None = None) -> None:
     args = _parser().parse_args(argv)
+    if (args.calculator_arg or args.calculator_profile) and not args.calculator:
+        _parser().error("calculator arguments and profiles require --calculator")
+    if args.calculator and not Path(args.calculator).is_absolute():
+        _parser().error("--calculator requires an absolute executable path")
     settings = _settings(args)
     server = create_server(settings)
     warnings.showwarning = _log_warning
@@ -74,6 +78,8 @@ def _settings(args: argparse.Namespace) -> Settings:
         read_only=args.read_only or os.environ.get("EXCEL_MCP_READ_ONLY") == "1",
         allow_vba_write=args.allow_vba_write or os.environ.get("EXCEL_MCP_ALLOW_VBA_WRITE") == "1",
         tool_areas=args.tools,
+        calculator_command=(args.calculator, *args.calculator_arg) if args.calculator else (),
+        calculator_profiles=tuple(args.calculator_profile),
         limits=Limits(
             max_file_bytes=args.max_file_mb * MB,
             max_cells=args.max_cells,
@@ -104,6 +110,13 @@ def _tool_areas(text: str) -> tuple[str, ...]:
         raise argparse.ArgumentTypeError(str(error)) from None
 
 
+def _calculator_profile(text: str) -> tuple[str, str]:
+    name, separator, argument = text.partition("=")
+    if not separator or not name.isascii() or not name.isalnum() or not argument:
+        raise argparse.ArgumentTypeError("expected PROFILE=ARG with an ASCII alphanumeric name")
+    return name, argument
+
+
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="excel-mcp-server", description="MCP server for Excel workbooks."
@@ -111,6 +124,27 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
 
     common = argparse.ArgumentParser(add_help=False)
+    common.add_argument(
+        "--calculator",
+        metavar="EXECUTABLE",
+        help="Use a local executable that reads an XLSX on stdin and writes a recalculated XLSX "
+        "on stdout. The executable must be an absolute path.",
+    )
+    common.add_argument(
+        "--calculator-arg",
+        action="append",
+        default=[],
+        metavar="ARG",
+        help="Pass an argument to the calculator executable (repeatable).",
+    )
+    common.add_argument(
+        "--calculator-profile",
+        action="append",
+        default=[],
+        type=_calculator_profile,
+        metavar="PROFILE=ARG",
+        help="Allow an MCP caller to select a configured calculator argument via request metadata.",
+    )
     common.add_argument(
         "--allow-dir",
         action="append",

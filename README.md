@@ -393,3 +393,25 @@ Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+### External workbook calculator
+
+To use a separate formula engine, start the server with
+`--calculator /absolute/path/to/calculator` after the transport. The executable receives
+one XLSX on stdin and returns the recalculated XLSX on stdout. It must preserve the
+workbook and its formulas, store typed cell values and spill ranges, and exit nonzero
+if a calculation is incomplete. Standard input and output are binary. Only use
+executables trusted by the server operator. Extra arguments can be supplied with
+`--calculator-arg=ARG`.
+
+With an external calculator configured, value reads and formula-dependent edits
+use its results. Edits are recalculated before publication, including spills. A
+calculation failure leaves the original file intact and is reported to the caller.
+Goal Seek and the `evaluate` mode of Trace Formula currently need capabilities
+outside this XLSX protocol and return an explicit error. Dependency tracing is
+still available.
+
+An operator can register optional profile arguments with
+`--calculator-profile PROFILE=ARG`. A client may then send the configured name in
+`params._meta["excel-mcp/calculator-profile"]`. Clients can select only profiles
+configured at startup.

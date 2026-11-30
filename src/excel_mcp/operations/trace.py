@@ -47,6 +47,11 @@ def trace_formula(
     area = parse_range(range).within(workspace.limits.max_cells)
     if direction == "evaluate" and (area.size != 1 or all_levels):
         raise InvalidArgumentError("evaluate takes one cell and no all_levels.")
+    if direction == "evaluate" and workspace.calculator is not None:
+        raise InvalidArgumentError(
+            "Step-by-step evaluation is unavailable with the configured calculator. "
+            "Read the current result or trace the precedent cells."
+        )
     limit = workspace.limits.max_cells
     with workspace.read_lazy(path) as (stored, formulas):
         engine = Engine(stored, formulas, workspace.display(workspace.resolve(path)))

@@ -32,6 +32,13 @@ def read_calculated(
     The window is streamed. Only when it holds such formulas is the workbook loaded in full,
     because evaluating a formula needs the cells it refers to, wherever they are.
     """
+    with workspace.calculated_path(path) as calculated:
+        return _read_values(workspace, calculated, sheet, ref, max_cells)
+
+
+def _read_values(
+    workspace: Workspace, path: str, sheet: str, ref: str | None, max_cells: int
+) -> RangeData:
     with workspace.stream(path) as formulas:
         formula_sheet = get_streamed_sheet(formulas, sheet)
         # A used range found from stored results alone would miss formulas never calculated.
@@ -43,7 +50,10 @@ def read_calculated(
         formula_cells = _formula_cells(get_streamed_sheet(formulas, sheet), area)
     missing = [(row, col) for row, col in formula_cells if _stored(data, area, row, col) is None]
     if missing:
-        _fill(workspace, path, sheet, data, missing)
+        if workspace.calculator is None:
+            _fill(workspace, path, sheet, data, missing)
+        else:
+            _verify_external_results(workspace, path, sheet, data, missing)
     return data
 
 
@@ -116,6 +126,21 @@ def _stored(data: RangeData, area: CellRange, row: int, col: int) -> CellValue:
     values = data.values
     line = values[row - area.min_row] if row - area.min_row < len(values) else []
     return line[col - area.min_col] if col - area.min_col < len(line) else None
+
+
+def _verify_external_results(
+    workspace: Workspace, path: str, sheet: str, data: RangeData, missing: list[tuple[int, int]]
+) -> None:
+    area = parse_range(data.range)
+    with workspace.read_lazy(path) as (stored, _):
+        values = get_sheet(stored, sheet)
+        for row, col in missing:
+            if not _is_empty_text(values, row, col):
+                raise InvalidArgumentError(
+                    f"The configured calculator omitted the formula result in "
+                    f"{sheet}!{cell_name(row, col)}."
+                )
+            _put(data, area, row, col, "")
 
 
 def _fill(

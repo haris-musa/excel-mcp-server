@@ -12,6 +12,8 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, ValidationError
 
+from excel_mcp.calculator import Calculator, active_calculator
+from excel_mcp.config import Limits
 from excel_mcp.errors import ExcelMCPError
 from excel_mcp.inputs import InputModel
 from excel_mcp.server.validation import format_validation_error
@@ -41,11 +43,17 @@ class ToolRegistry:
     """
 
     def __init__(
-        self, server: MCPServer, read_only: bool, only: frozenset[str] | None = None
+        self,
+        server: MCPServer,
+        read_only: bool,
+        only: frozenset[str] | None = None,
+        *,
+        calculation: tuple[Calculator, Limits] | None = None,
     ) -> None:
         self.server = server
         self.read_only = read_only
         self.only = only
+        self.calculation = calculation
 
     def reader(self, title: str) -> Callable[[Callable[P, R]], Callable[P, R]]:
         return self._register(title, READ_ONLY, advertises_output=True)
@@ -74,7 +82,7 @@ class ToolRegistry:
                 description=inspect.cleandoc(function.__doc__ or ""),
                 annotations=annotations,
                 structured_output=False if returns_text else None,
-            )(_as_tool_errors(function))
+            )(_as_tool_errors(function, self.calculation))
             # The SDK's schemas carry generated titles and nullable unions that only cost tokens.
             tool = self.server._tool_manager.get_tool(function.__name__)  # pyright: ignore[reportPrivateUsage]
             assert tool is not None
@@ -137,7 +145,9 @@ def _illegal_text(value: Any) -> str | None:
     return next((found for item in items if (found := _illegal_text(item))), None)
 
 
-def _as_tool_errors(function: Callable[P, R]) -> Callable[P, R]:
+def _as_tool_errors(
+    function: Callable[P, R], calculation: tuple[Calculator, Limits] | None = None
+) -> Callable[P, R]:
     """Report expected errors to the model. Anything else is logged and reported without details:
     an exception's text and traceback can hold paths and cell contents."""
 
@@ -145,6 +155,7 @@ def _as_tool_errors(function: Callable[P, R]) -> Callable[P, R]:
     def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         if _REJECTED in kwargs:
             raise ToolError(kwargs[_REJECTED])
+        token = active_calculator.set(calculation)
         try:
             return _compact(function(*args, **kwargs))
         except ExcelMCPError as error:
@@ -153,6 +164,8 @@ def _as_tool_errors(function: Callable[P, R]) -> Callable[P, R]:
             logger.exception("Unexpected error in %s", function.__name__)
             message = f"Unexpected error in {function.__name__}; see server log"
             raise ToolError(message) from error
+        finally:
+            active_calculator.reset(token)
 
     return wrapper
 

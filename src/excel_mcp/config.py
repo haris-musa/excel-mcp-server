@@ -36,3 +36,5 @@ class Settings:
     tool_areas: tuple[str, ...] | None = None
     limits: Limits = field(default_factory=Limits)
     log_level: LogLevel = "WARNING"
+    calculator_command: tuple[str, ...] = ()
+    calculator_profiles: tuple[tuple[str, str], ...] = ()

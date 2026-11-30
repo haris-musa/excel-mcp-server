@@ -20,7 +20,9 @@ from excel_mcp.values import store_value
 _STORED_ERRORS = frozenset(["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"])
 
 
-def spill_formulas(sheet: Worksheet, cells: list[Cell], max_cells: int) -> list[str]:
+def spill_formulas(
+    sheet: Worksheet, cells: list[Cell], max_cells: int, *, evaluate: bool = True
+) -> list[str]:
     """Store each of the formulas that Excel would spill as a dynamic array formula.
 
     The formula's cell gets the array formula with the range it fills, and the cells in
@@ -36,6 +38,9 @@ def spill_formulas(sheet: Worksheet, cells: list[Cell], max_cells: int) -> list[
     for cell in cells:
         formula = cell.value
         if not (isinstance(formula, str) and is_dynamic_array(formula, resolve)):
+            continue
+        if not evaluate:
+            _store(sheet, cell, formula, None, max_cells)
             continue
         engine = engine or Engine(Workbook(), workbook)
         try:

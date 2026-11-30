@@ -30,6 +30,11 @@ def goal_seek(
 ) -> GoalSeekResult:
     """Find the value for ``changing_cell`` that makes the formula in ``cell`` equal ``target``,
     and store it there when the search converged."""
+    if workspace.calculator is not None:
+        raise InvalidArgumentError(
+            "Goal Seek is unavailable with the configured calculator. Try different input "
+            "values and read the recalculated formula, or use Goal Seek in Excel."
+        )
     with workspace.read_lazy(path) as (stored, formulas):
         engine = Engine(stored, formulas, workspace.display(workspace.resolve(path)))
         problem = _Problem(engine, workspace, get_sheet(formulas, sheet), cell, changing_cell)

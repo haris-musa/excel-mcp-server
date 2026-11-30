@@ -233,6 +233,8 @@ def write_range(
     rows: list[list[CellValue]],
     links: list[Link],
     max_cells: int,
+    *,
+    evaluate_spills: bool = True,
 ) -> WriteResult:
     start_row, start_col = parse_cell(at)
     if not any(rows):
@@ -267,7 +269,7 @@ def write_range(
     widen_for_dates(sheet, needed)
     for link in links:
         set_link(writable_cell(sheet, *parse_cell(link.cell)), link)
-    blocked = spill_formulas(sheet, formulas, max_cells)
+    blocked = spill_formulas(sheet, formulas, max_cells, evaluate=evaluate_spills)
     return WriteResult(
         sheet=sheet.title, range=str(written), cells_written=count, blocked=blocked or None
     )

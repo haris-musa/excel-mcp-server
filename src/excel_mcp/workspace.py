@@ -6,7 +6,7 @@ import tempfile
 import threading
 import zipfile
 import zlib
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -20,6 +20,7 @@ from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp import cell_budget, chart_roundtrip, lazy_edit, macros, package, shared_translator
+from excel_mcp.calculator import Calculator
 from excel_mcp.cell_budget import CellBudget
 from excel_mcp.config import Limits
 from excel_mcp.errors import (
@@ -50,13 +51,20 @@ class Workspace:
     and saves the whole file, so concurrent edits would otherwise lose data.
     """
 
-    def __init__(self, paths: PathPolicy, limits: Limits, allow_macro_workbooks: bool) -> None:
+    def __init__(
+        self,
+        paths: PathPolicy,
+        limits: Limits,
+        allow_macro_workbooks: bool,
+        calculator: Calculator | None = None,
+    ) -> None:
         chart_roundtrip.install()
         shared_translator.install()
         lazy_records.install()
         self.paths = paths
         self.limits = limits
         self.allow_macro_workbooks = allow_macro_workbooks
+        self.calculator = calculator
         self._write_lock = threading.Lock()
 
     def resolve(self, raw_path: str) -> Path:
@@ -158,6 +166,20 @@ class Workspace:
             close_workbook(formulas)
 
     @contextmanager
+    def calculated_path(self, raw_path: str) -> Iterator[str]:
+        """Use fresh values without rewriting the source workbook."""
+        if self.calculator is None:
+            yield raw_path
+            return
+        path = self.resolve_existing(raw_path)
+        with path.open("rb") as source:
+            content = self.calculator.calculate(source, path.parent, self.limits)
+        with tempfile.TemporaryDirectory(prefix=".calc-", dir=path.parent) as directory:
+            calculated = Path(directory) / path.name
+            calculated.write_bytes(content)
+            yield str(calculated)
+
+    @contextmanager
     def stream(self, raw_path: str, *, data_only: bool = False) -> Iterator[Workbook]:
         """Open a workbook for streaming reads, which use constant memory on huge sheets.
 
@@ -182,7 +204,9 @@ class Workspace:
                 close_workbook(workbook)
 
     @contextmanager
-    def edit(self, raw_path: str) -> Iterator[Workbook]:
+    def edit(
+        self, raw_path: str, *, after_calculation: Callable[[bytes], None] | None = None
+    ) -> Iterator[Workbook]:
         """Open a workbook and save it only if the block finishes without error."""
         with self._write_lock:
             path = self.resolve_existing(raw_path)
@@ -199,10 +223,19 @@ class Workspace:
                 # Imported here because the calculator imports this module.
                 from excel_mcp.operations.spill import refresh_spills
 
-                refresh_spills(workbook, self.limits.max_cells)
+                if self.calculator is None:
+                    refresh_spills(workbook, self.limits.max_cells)
                 _pin_hyperlinks(workbook)
                 _check_text_size(workbook, self.limits)
-                save_atomically(workbook, path, self.limits.max_file_bytes, lazy)
+                content = serialize(workbook, self.limits.max_file_bytes, lazy)
+                if self.calculator is not None:
+                    with tempfile.TemporaryFile(dir=path.parent) as staged:
+                        staged.write(content)
+                        staged.seek(0)
+                        content = self.calculator.calculate(staged, path.parent, self.limits)
+                    if after_calculation is not None:
+                        after_calculation(content)
+                write_atomically(path, content)
             finally:
                 _edit_budget.reset(token)
                 close_workbook(workbook)
@@ -315,10 +348,12 @@ class Workspace:
 def save_atomically(
     workbook: Workbook, path: Path, max_bytes: int, lazy: LazyEdit | None = None
 ) -> None:
-    """Serialize the workbook in memory, then write it atomically.
+    """Serialize the workbook in memory, then write it atomically."""
+    write_atomically(path, serialize(workbook, max_bytes, lazy))
 
-    A result larger than the size limit is refused, because the server could not open it again.
-    """
+
+def serialize(workbook: Workbook, max_bytes: int, lazy: LazyEdit | None) -> bytes:
+    """Preserve package parts and enforce the same size limit as workbook loading."""
     buffer = io.BytesIO()
     try:
         package.prepare(workbook)
@@ -336,7 +371,7 @@ def save_atomically(
             f"The saved workbook would be {len(content):,} bytes; the limit is "
             f"{max_bytes:,}. The file was not changed."
         )
-    write_atomically(path, content)
+    return content
 
 
 def _check_text_size(workbook: Workbook, limits: Limits) -> None:

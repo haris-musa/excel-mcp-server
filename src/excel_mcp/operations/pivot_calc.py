@@ -9,6 +9,7 @@ from openpyxl.formula.tokenizer import Token, TokenizerError
 
 from excel_mcp.calc.engine import Engine
 from excel_mcp.calc.values import ExcelError, UncalculableError
+from excel_mcp.calculator import active_calculator, calculated_cell
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.formulas import check_formula, unquote
 from excel_mcp.operations.pivot_options import CalculatedField
@@ -96,7 +97,11 @@ class Evaluator:
         sheet = self.workbook.worksheets[0]
         sheet["A1"] = f"={text}"
         try:
-            result = Engine(self.empty, self.workbook).calculate(sheet, 1, 1)
+            if active_calculator.get() is None:
+                result = Engine(self.empty, self.workbook).calculate(sheet, 1, 1)
+            else:
+                value, kind = calculated_cell(self.workbook, sheet.title, "A1")
+                result = ExcelError(value) if kind == "e" and isinstance(value, str) else value
         except UncalculableError as reason:
             raise InvalidArgumentError(
                 f"Cannot calculate the field {calc.name!r}: {reason}. Use plain arithmetic "
