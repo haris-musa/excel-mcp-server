@@ -11,6 +11,7 @@ from openpyxl.utils.datetime import to_excel
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
+from excel_mcp.calc.dateparts import LAST_SERIAL
 from excel_mcp.calc.values import ERRORS, ExcelError
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.lazy_workbook import LazyCells
@@ -201,7 +202,9 @@ def _value(cell: Cell | MergedCell, calculated: FormulaResults) -> Value:
 
 def _plain(value: object) -> Value:
     if isinstance(value, dt.datetime | dt.date | dt.time | dt.timedelta):
-        return moment_of(to_excel(value))
+        number = to_excel(value)
+        # Excel keeps a number outside its dates, such as a negative duration, as a number.
+        return moment_of(number) if 0 <= number < LAST_SERIAL + 1 else number
     return cast(Value, value)
 
 

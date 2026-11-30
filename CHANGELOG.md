@@ -12,6 +12,18 @@ All notable changes to this project are documented here. The format follows
   does. The cell was read as a duration in seconds and those seconds were formatted as days, so
   36 hours came out as `3110400:00`, and a total of more than about 34 days failed with
   "Unexpected error in export_csv".
+- `export_csv` with `formatted` writes a number that its format cannot show, such as a negative
+  date or time, the way Excel's own Save As CSV does (255 `#` characters) instead of failing with
+  "Unexpected error in export_csv".
+- `TEXT` and formatted output handle elapsed-time formats as Excel does: `[h]` alone counts
+  negative and very large hours; `[s].0` refuses a negative value; two elapsed units, or one with
+  AM/PM or after a larger time unit, give `#VALUE!`. An elapsed unit after a date part or before
+  a larger unit, where Excel shows inconsistent numbers, is left uncalculated rather than guessed.
+- `TEXT` reads `m` after seconds as minutes, as Excel does, when no minute came before it
+  (`s mm` is seconds and minutes, not seconds and month).
+- `create_pivot_table` on a column with a negative duration or date no longer writes a file that
+  Excel refuses to open: the value is cached as a number, and its subtotal caption is the one
+  Excel gives it.
 
 ## [2.3.7] - 2026-11-26
 

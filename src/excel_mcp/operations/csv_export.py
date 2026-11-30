@@ -9,7 +9,7 @@ from openpyxl.styles.numbers import is_date_format, is_timedelta_format
 from openpyxl.utils.datetime import to_excel
 
 from excel_mcp.calc.textformat import format_number
-from excel_mcp.calc.values import UncalculableError
+from excel_mcp.calc.values import FormulaError, UncalculableError
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.operations.calculated import read_calculated
 from excel_mcp.operations.csv_format import DELIMITER_CHARACTERS, FORMULA_STARTS, Encoding
@@ -19,6 +19,7 @@ from excel_mcp.values import CellValue
 from excel_mcp.workspace import Workspace, get_streamed_sheet
 
 _EXCEL_PRECISION = 15
+_EXCEL_HASHES = 255  # Excel's Save As CSV writes a cell it cannot show as 255 #s, at any width
 
 
 class CsvFile(NamedTuple):
@@ -105,7 +106,7 @@ def _field(value: CellValue, number_format: str | None, escape_formulas: bool) -
         number = float(value)
         if is_date_format(number_format) and is_timedelta_format(number_format):
             number /= 86400  # openpyxl read the cell as a duration, which comes out in seconds
-        return format_number(number, number_format)
+        return _shown(number, number_format)
     return str(value) if isinstance(value, int) else f"{value:.{_EXCEL_PRECISION}g}"
 
 
@@ -115,7 +116,14 @@ def _shown_date(text: str, number_format: str) -> str | None:
         return None
     for parse in (dt.datetime.fromisoformat, dt.time.fromisoformat):
         try:
-            return format_number(to_excel(parse(text)), number_format)
+            return _shown(to_excel(parse(text)), number_format)
         except ValueError:
             continue
     return None
+
+
+def _shown(number: float, number_format: str) -> str:
+    try:
+        return format_number(number, number_format)
+    except FormulaError:  # a number the format cannot show, such as a negative date
+        return "#" * _EXCEL_HASHES

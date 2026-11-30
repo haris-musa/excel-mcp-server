@@ -41493,6 +41493,662 @@
    "expected": "#REF!"
   },
   {
+   "formula": "=TEXT(1.5,\"[h]\")",
+   "expected": "36"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[h]\")",
+   "expected": "66"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[h]\")",
+   "expected": "-12"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[h]\")",
+   "expected": "72000000"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[hh]\")",
+   "expected": "36"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[hh]\")",
+   "expected": "66"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[hh]\")",
+   "expected": "-12"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[hh]\")",
+   "expected": "72000000"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[h]\"\"h\"\"\")",
+   "expected": "36h"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[h]\"\"h\"\"\")",
+   "expected": "66h"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[h]\"\"h\"\"\")",
+   "expected": "-12h"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[h]\"\"h\"\"\")",
+   "expected": "72000000h"
+  },
+  {
+   "formula": "=TEXT(1.5,\"\"\"x\"\"[h]\")",
+   "expected": "x36"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"\"\"x\"\"[h]\")",
+   "expected": "x66"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"\"\"x\"\"[h]\")",
+   "expected": "-x12"
+  },
+  {
+   "formula": "=TEXT(3000000,\"\"\"x\"\"[h]\")",
+   "expected": "x72000000"
+  },
+  {
+   "formula": "=TEXT(1.5,\" [h]\")",
+   "expected": " 36"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\" [h]\")",
+   "expected": " 66"
+  },
+  {
+   "formula": "=TEXT(-0.5,\" [h]\")",
+   "expected": "- 12"
+  },
+  {
+   "formula": "=TEXT(3000000,\" [h]\")",
+   "expected": " 72000000"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[s].0\")",
+   "expected": "129600.0"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[s].0\")",
+   "expected": "238933.3"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[s].0\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[s].0\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[s].00\")",
+   "expected": "129600.00"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[s].00\")",
+   "expected": "238933.33"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[s].00\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[s].00\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[h]:mm:ss;@\")",
+   "expected": "36:00:00"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[h]:mm:ss;@\")",
+   "expected": "66:22:13"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[h]:mm:ss;@\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[h]:mm:ss;@\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[h]:mm AM/PM\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[h]:mm AM/PM\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[h]:mm AM/PM\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[h]:mm AM/PM\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[h] AM/PM\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[h] AM/PM\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[h] AM/PM\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[h] AM/PM\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[h]:[mm]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[h]:[mm]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[h]:[mm]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[h]:[mm]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[h] [s]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[h] [s]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[h] [s]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[h] [s]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"h [h]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"h [h]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"h [h]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"h [h]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"h [mm]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"h [mm]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"h [mm]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"h [mm]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"h:mm [ss]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"h:mm [ss]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"h:mm [ss]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"h:mm [ss]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"d [h]:mm\")",
+   "expected": "1 12:00"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"d [h]:mm\")",
+   "expected": "2 332:22"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"d [h]:mm\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"d [h]:mm\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"dd [hh]:mm:ss\")",
+   "expected": "01 12:00:00"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"dd [hh]:mm:ss\")",
+   "expected": "02 332:22:13"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"dd [hh]:mm:ss\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"dd [hh]:mm:ss\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"yyyy-mm-dd [h]\")",
+   "expected": "1900-01-01 12"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"yyyy-mm-dd [h]\")",
+   "expected": "1900-01-02 332"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"yyyy-mm-dd [h]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"yyyy-mm-dd [h]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"mmm [h]\")",
+   "expected": "Jan 12"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"mmm [h]\")",
+   "expected": "Jan 332"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"mmm [h]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"mmm [h]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"m [s]\")",
+   "expected": "1 43200"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"m [s]\")",
+   "expected": "1 1195209"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"m [s]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"m [s]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"s [h]\")",
+   "expected": "0 12"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"s [h]\")",
+   "expected": "13 332"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"s [h]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"s [h]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"mm:ss [h]\")",
+   "expected": "00:00 12"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"mm:ss [h]\")",
+   "expected": "22:13 332"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"mm:ss [h]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"mm:ss [h]\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[mm] h\")",
+   "expected": "00 12"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[mm] h\")",
+   "expected": "22 332"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[mm] h\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[mm] h\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[ss] h\")",
+   "expected": "00 12"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[ss] h\")",
+   "expected": "13 332"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[ss] h\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[ss] h\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[mm]:ss h\")",
+   "expected": "00:00 12"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[mm]:ss h\")",
+   "expected": "22:13 332"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[mm]:ss h\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[mm]:ss h\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[s] m\")",
+   "expected": "0 720"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[s] m\")",
+   "expected": "13 19920"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[s] m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[s] m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[h] d\")",
+   "expected": "36 1"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[h] d\")",
+   "expected": "66 2"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[h] d\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[h] d\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[h] m\")",
+   "expected": "36 0"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[h] m\")",
+   "expected": "66 22"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[h] m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[h] m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[h]:mm d\")",
+   "expected": "36:00 1"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[h]:mm d\")",
+   "expected": "66:22 2"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[h]:mm d\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[h]:mm d\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[h] mm s\")",
+   "expected": "36 00 0"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[h] mm s\")",
+   "expected": "66 22 13"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[h] mm s\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[h] mm s\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[m] ss.0 m\")",
+   "expected": "2160 00.0 1"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[m] ss.0 m\")",
+   "expected": "3982 13.3 1"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[m] ss.0 m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[m] ss.0 m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"[h] ss m\")",
+   "expected": "36 00 0"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"[h] ss m\")",
+   "expected": "66 13 22"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"[h] ss m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"[h] ss m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"s m\")",
+   "expected": "0 0"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"s m\")",
+   "expected": "13 22"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"s m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"s m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"s mm\")",
+   "expected": "0 00"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"s mm\")",
+   "expected": "13 22"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"s mm\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"s mm\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"ss d m\")",
+   "expected": "00 1 0"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"ss d m\")",
+   "expected": "13 2 22"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"ss d m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"ss d m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"ss \"\"x\"\" m\")",
+   "expected": "00 x 0"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"ss \"\"x\"\" m\")",
+   "expected": "13 x 22"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"ss \"\"x\"\" m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"ss \"\"x\"\" m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"yy s m\")",
+   "expected": "00 0 0"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"yy s m\")",
+   "expected": "00 13 22"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"yy s m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"yy s m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"m s m\")",
+   "expected": "0 0 1"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"m s m\")",
+   "expected": "22 13 1"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"m s m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"m s m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"mm:ss m\")",
+   "expected": "00:00 1"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"mm:ss m\")",
+   "expected": "22:13 1"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"mm:ss m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"mm:ss m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"h:mm:ss m\")",
+   "expected": "12:00:00 1"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"h:mm:ss m\")",
+   "expected": "18:22:13 1"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"h:mm:ss m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"h:mm:ss m\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(1.5,\"ss mmm\")",
+   "expected": "00 Jan"
+  },
+  {
+   "formula": "=TEXT(2.7654321,\"ss mmm\")",
+   "expected": "13 Jan"
+  },
+  {
+   "formula": "=TEXT(-0.5,\"ss mmm\")",
+   "expected": "#VALUE!"
+  },
+  {
+   "formula": "=TEXT(3000000,\"ss mmm\")",
+   "expected": "#VALUE!"
+  },
+  {
    "formula": "=RATE(12,2800,-10000)",
    "expected": "#NUM!"
   },
@@ -80827,12 +81483,12 @@
    "expected": "3+4.53236014182719i"
   },
   {
-   "formula": "=CONVERT(7.25,\"g\",\"brton\")",
-   "expected": 7.135497325180189e-06
-  },
-  {
    "formula": "=CONVERT(7.25,\"g\",\"g\")",
    "expected": 7.25
+  },
+  {
+   "formula": "=CONVERT(7.25,\"g\",\"brton\")",
+   "expected": 7.135497325180189e-06
   },
   {
    "formula": "=CONVERT(7.25,\"g\",\"sg\")",
@@ -80843,12 +81499,12 @@
    "expected": -3.0
   },
   {
-   "formula": "=CONVERT(7.25,\"sg\",\"brton\")",
-   "expected": 0.10413475537237532
-  },
-  {
    "formula": "=CONVERT(7.25,\"sg\",\"g\")",
    "expected": 105805.79629474613
+  },
+  {
+   "formula": "=CONVERT(7.25,\"sg\",\"brton\")",
+   "expected": 0.10413475537237532
   },
   {
    "formula": "=CONVERT(7.25,\"sg\",\"lbm\")",
@@ -80879,10 +81535,6 @@
    "expected": -1360.77711
   },
   {
-   "formula": "=CONVERT(7.25,\"u\",\"brton\")",
-   "expected": 1.1848770037318971e-29
-  },
-  {
    "formula": "=CONVERT(7.25,\"u\",\"g\")",
    "expected": 1.20389061695e-23
   },
@@ -80893,6 +81545,10 @@
   {
    "formula": "=CONVERT(7.25,\"u\",\"lbm\")",
    "expected": 2.654124488359449e-26
+  },
+  {
+   "formula": "=CONVERT(7.25,\"u\",\"brton\")",
+   "expected": 1.1848770037318971e-29
   },
   {
    "formula": "=CONVERT(-3,\"u\",\"g\")",
@@ -80919,8 +81575,8 @@
    "expected": -85.048569375
   },
   {
-   "formula": "=CONVERT(7.25,\"grain\",\"brton\")",
-   "expected": 4.6237244897959187e-07
+   "formula": "=CONVERT(7.25,\"grain\",\"cwt\")",
+   "expected": 1.0357142857142857e-05
   },
   {
    "formula": "=CONVERT(7.25,\"grain\",\"g\")",
@@ -80931,64 +81587,64 @@
    "expected": 0.01657142857142857
   },
   {
-   "formula": "=CONVERT(7.25,\"grain\",\"cwt\")",
-   "expected": 1.0357142857142857e-05
+   "formula": "=CONVERT(7.25,\"grain\",\"brton\")",
+   "expected": 4.6237244897959187e-07
   },
   {
    "formula": "=CONVERT(-3,\"grain\",\"g\")",
    "expected": -0.19439673000000002
   },
   {
-   "formula": "=CONVERT(7.25,\"cwt\",\"brton\")",
-   "expected": 0.3236607142857143
+   "formula": "=CONVERT(7.25,\"cwt\",\"grain\")",
+   "expected": 5075000.0
   },
   {
    "formula": "=CONVERT(7.25,\"cwt\",\"g\")",
    "expected": 328854.46825000003
   },
   {
-   "formula": "=CONVERT(7.25,\"cwt\",\"shweight\")",
-   "expected": 7.250000000000001
+   "formula": "=CONVERT(7.25,\"cwt\",\"brton\")",
+   "expected": 0.3236607142857143
   },
   {
-   "formula": "=CONVERT(7.25,\"cwt\",\"grain\")",
-   "expected": 5075000.0
+   "formula": "=CONVERT(7.25,\"cwt\",\"shweight\")",
+   "expected": 7.250000000000001
   },
   {
    "formula": "=CONVERT(-3,\"cwt\",\"g\")",
    "expected": -136077.711
   },
   {
-   "formula": "=CONVERT(7.25,\"shweight\",\"brton\")",
-   "expected": 0.3236607142857143
-  },
-  {
    "formula": "=CONVERT(7.25,\"shweight\",\"g\")",
    "expected": 328854.46825000003
-  },
-  {
-   "formula": "=CONVERT(7.25,\"shweight\",\"uk_cwt\")",
-   "expected": 6.4732142857142865
   },
   {
    "formula": "=CONVERT(7.25,\"shweight\",\"cwt\")",
    "expected": 7.250000000000001
   },
   {
+   "formula": "=CONVERT(7.25,\"shweight\",\"uk_cwt\")",
+   "expected": 6.4732142857142865
+  },
+  {
+   "formula": "=CONVERT(7.25,\"shweight\",\"brton\")",
+   "expected": 0.3236607142857143
+  },
+  {
    "formula": "=CONVERT(-3,\"shweight\",\"g\")",
    "expected": -136077.711
   },
   {
-   "formula": "=CONVERT(7.25,\"uk_cwt\",\"brton\")",
-   "expected": 0.3625
+   "formula": "=CONVERT(7.25,\"uk_cwt\",\"lcwt\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"uk_cwt\",\"g\")",
    "expected": 368317.00444
   },
   {
-   "formula": "=CONVERT(7.25,\"uk_cwt\",\"lcwt\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"uk_cwt\",\"brton\")",
+   "expected": 0.3625
   },
   {
    "formula": "=CONVERT(7.25,\"uk_cwt\",\"shweight\")",
@@ -80999,19 +81655,19 @@
    "expected": -152407.03631999998
   },
   {
-   "formula": "=CONVERT(7.25,\"lcwt\",\"brton\")",
-   "expected": 0.3625
+   "formula": "=CONVERT(7.25,\"lcwt\",\"hweight\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"lcwt\",\"g\")",
    "expected": 368317.00444
   },
   {
-   "formula": "=CONVERT(7.25,\"lcwt\",\"uk_cwt\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"lcwt\",\"brton\")",
+   "expected": 0.3625
   },
   {
-   "formula": "=CONVERT(7.25,\"lcwt\",\"hweight\")",
+   "formula": "=CONVERT(7.25,\"lcwt\",\"uk_cwt\")",
    "expected": 7.25
   },
   {
@@ -81019,56 +81675,56 @@
    "expected": -152407.03631999998
   },
   {
-   "formula": "=CONVERT(7.25,\"hweight\",\"brton\")",
-   "expected": 0.3625
-  },
-  {
-   "formula": "=CONVERT(7.25,\"hweight\",\"g\")",
-   "expected": 368317.00444
+   "formula": "=CONVERT(7.25,\"hweight\",\"lcwt\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"hweight\",\"stone\")",
    "expected": 58.0
   },
   {
-   "formula": "=CONVERT(7.25,\"hweight\",\"lcwt\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"hweight\",\"g\")",
+   "expected": 368317.00444
+  },
+  {
+   "formula": "=CONVERT(7.25,\"hweight\",\"brton\")",
+   "expected": 0.3625
   },
   {
    "formula": "=CONVERT(-3,\"hweight\",\"g\")",
    "expected": -152407.03631999998
   },
   {
-   "formula": "=CONVERT(7.25,\"stone\",\"brton\")",
-   "expected": 0.0453125
+   "formula": "=CONVERT(7.25,\"stone\",\"hweight\")",
+   "expected": 0.90625
   },
   {
    "formula": "=CONVERT(7.25,\"stone\",\"g\")",
    "expected": 46039.625555
   },
   {
-   "formula": "=CONVERT(7.25,\"stone\",\"ton\")",
-   "expected": 0.050749999999999997
+   "formula": "=CONVERT(7.25,\"stone\",\"brton\")",
+   "expected": 0.0453125
   },
   {
-   "formula": "=CONVERT(7.25,\"stone\",\"hweight\")",
-   "expected": 0.90625
+   "formula": "=CONVERT(7.25,\"stone\",\"ton\")",
+   "expected": 0.050749999999999997
   },
   {
    "formula": "=CONVERT(-3,\"stone\",\"g\")",
    "expected": -19050.879539999998
   },
   {
-   "formula": "=CONVERT(7.25,\"ton\",\"brton\")",
-   "expected": 6.4732142857142865
+   "formula": "=CONVERT(7.25,\"ton\",\"stone\")",
+   "expected": 1035.7142857142858
   },
   {
    "formula": "=CONVERT(7.25,\"ton\",\"g\")",
    "expected": 6577089.365
   },
   {
-   "formula": "=CONVERT(7.25,\"ton\",\"stone\")",
-   "expected": 1035.7142857142858
+   "formula": "=CONVERT(7.25,\"ton\",\"brton\")",
+   "expected": 6.4732142857142865
   },
   {
    "formula": "=CONVERT(7.25,\"ton\",\"uk_ton\")",
@@ -81079,32 +81735,32 @@
    "expected": -2721554.2199999997
   },
   {
-   "formula": "=CONVERT(7.25,\"uk_ton\",\"brton\")",
-   "expected": 7.25
-  },
-  {
    "formula": "=CONVERT(7.25,\"uk_ton\",\"g\")",
    "expected": 7366340.0888
   },
   {
-   "formula": "=CONVERT(7.25,\"uk_ton\",\"ton\")",
-   "expected": 8.120000000000001
+   "formula": "=CONVERT(7.25,\"uk_ton\",\"brton\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"uk_ton\",\"LTON\")",
    "expected": 7.25
   },
   {
+   "formula": "=CONVERT(7.25,\"uk_ton\",\"ton\")",
+   "expected": 8.120000000000001
+  },
+  {
    "formula": "=CONVERT(-3,\"uk_ton\",\"g\")",
    "expected": -3048140.7264
   },
   {
-   "formula": "=CONVERT(7.25,\"LTON\",\"brton\")",
-   "expected": 7.25
-  },
-  {
    "formula": "=CONVERT(7.25,\"LTON\",\"g\")",
    "expected": 7366340.0888
+  },
+  {
+   "formula": "=CONVERT(7.25,\"LTON\",\"brton\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"LTON\",\"uk_ton\")",
@@ -81115,12 +81771,12 @@
    "expected": -3048140.7264
   },
   {
-   "formula": "=CONVERT(7.25,\"brton\",\"brton\")",
-   "expected": 7.25
-  },
-  {
    "formula": "=CONVERT(7.25,\"brton\",\"g\")",
    "expected": 7366340.0888
+  },
+  {
+   "formula": "=CONVERT(7.25,\"brton\",\"brton\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"brton\",\"LTON\")",
@@ -81147,16 +81803,16 @@
    "expected": -3.0
   },
   {
+   "formula": "=CONVERT(7.25,\"mi\",\"Nmi\")",
+   "expected": 6.300077753779697
+  },
+  {
    "formula": "=CONVERT(7.25,\"mi\",\"survey_mi\")",
    "expected": 7.2499855
   },
   {
    "formula": "=CONVERT(7.25,\"mi\",\"m\")",
    "expected": 11667.744
-  },
-  {
-   "formula": "=CONVERT(7.25,\"mi\",\"Nmi\")",
-   "expected": 6.300077753779697
   },
   {
    "formula": "=CONVERT(-3,\"mi\",\"m\")",
@@ -81167,6 +81823,10 @@
    "expected": 8.343134311868686
   },
   {
+   "formula": "=CONVERT(7.25,\"Nmi\",\"in\")",
+   "expected": 528622.0472440945
+  },
+  {
    "formula": "=CONVERT(7.25,\"Nmi\",\"m\")",
    "expected": 13427.0
   },
@@ -81175,20 +81835,8 @@
    "expected": 8.343150998170684
   },
   {
-   "formula": "=CONVERT(7.25,\"Nmi\",\"in\")",
-   "expected": 528622.0472440945
-  },
-  {
    "formula": "=CONVERT(-3,\"Nmi\",\"m\")",
    "expected": -5556.0
-  },
-  {
-   "formula": "=CONVERT(7.25,\"in\",\"survey_mi\")",
-   "expected": 0.00011442527619949496
-  },
-  {
-   "formula": "=CONVERT(7.25,\"in\",\"m\")",
-   "expected": 0.18415
   },
   {
    "formula": "=CONVERT(7.25,\"in\",\"Nmi\")",
@@ -81197,6 +81845,14 @@
   {
    "formula": "=CONVERT(7.25,\"in\",\"ft\")",
    "expected": 0.6041666666666666
+  },
+  {
+   "formula": "=CONVERT(7.25,\"in\",\"m\")",
+   "expected": 0.18415
+  },
+  {
+   "formula": "=CONVERT(7.25,\"in\",\"survey_mi\")",
+   "expected": 0.00011442527619949496
   },
   {
    "formula": "=CONVERT(-3,\"in\",\"m\")",
@@ -81223,14 +81879,6 @@
    "expected": -0.9144
   },
   {
-   "formula": "=CONVERT(7.25,\"yd\",\"survey_mi\")",
-   "expected": 0.004119309943181818
-  },
-  {
-   "formula": "=CONVERT(7.25,\"yd\",\"m\")",
-   "expected": 6.6294
-  },
-  {
    "formula": "=CONVERT(7.25,\"yd\",\"ang\")",
    "expected": 66294000000.0
   },
@@ -81239,8 +81887,20 @@
    "expected": 21.75
   },
   {
+   "formula": "=CONVERT(7.25,\"yd\",\"m\")",
+   "expected": 6.6294
+  },
+  {
+   "formula": "=CONVERT(7.25,\"yd\",\"survey_mi\")",
+   "expected": 0.004119309943181818
+  },
+  {
    "formula": "=CONVERT(-3,\"yd\",\"m\")",
    "expected": -2.7432
+  },
+  {
+   "formula": "=CONVERT(7.25,\"ang\",\"ell\")",
+   "expected": 6.342957130358705e-10
   },
   {
    "formula": "=CONVERT(7.25,\"ang\",\"survey_mi\")",
@@ -81255,32 +81915,32 @@
    "expected": 7.928696412948382e-10
   },
   {
-   "formula": "=CONVERT(7.25,\"ang\",\"ell\")",
-   "expected": 6.342957130358705e-10
-  },
-  {
    "formula": "=CONVERT(-3,\"ang\",\"m\")",
    "expected": -3e-10
-  },
-  {
-   "formula": "=CONVERT(7.25,\"ell\",\"ly\")",
-   "expected": 8.759101661353482e-16
-  },
-  {
-   "formula": "=CONVERT(7.25,\"ell\",\"m\")",
-   "expected": 8.28675
-  },
-  {
-   "formula": "=CONVERT(7.25,\"ell\",\"survey_mi\")",
-   "expected": 0.005149137428977273
   },
   {
    "formula": "=CONVERT(7.25,\"ell\",\"ang\")",
    "expected": 82867500000.0
   },
   {
+   "formula": "=CONVERT(7.25,\"ell\",\"survey_mi\")",
+   "expected": 0.005149137428977273
+  },
+  {
+   "formula": "=CONVERT(7.25,\"ell\",\"m\")",
+   "expected": 8.28675
+  },
+  {
+   "formula": "=CONVERT(7.25,\"ell\",\"ly\")",
+   "expected": 8.759101661353482e-16
+  },
+  {
    "formula": "=CONVERT(-3,\"ell\",\"m\")",
    "expected": -3.429
+  },
+  {
+   "formula": "=CONVERT(7.25,\"ly\",\"parsec\")",
+   "expected": 2.2228601050963874
   },
   {
    "formula": "=CONVERT(7.25,\"ly\",\"survey_mi\")",
@@ -81295,16 +81955,16 @@
    "expected": 6.000900780945827e+16
   },
   {
-   "formula": "=CONVERT(7.25,\"ly\",\"parsec\")",
-   "expected": 2.2228601050963874
-  },
-  {
    "formula": "=CONVERT(-3,\"ly\",\"m\")",
    "expected": -2.83821914177424e+16
   },
   {
    "formula": "=CONVERT(7.25,\"parsec\",\"ly\")",
    "expected": 23.646337382856036
+  },
+  {
+   "formula": "=CONVERT(7.25,\"parsec\",\"pc\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"parsec\",\"m\")",
@@ -81315,12 +81975,12 @@
    "expected": 139007680905799.72
   },
   {
-   "formula": "=CONVERT(7.25,\"parsec\",\"pc\")",
-   "expected": 7.25
-  },
-  {
    "formula": "=CONVERT(-3,\"parsec\",\"m\")",
    "expected": -9.25703274384466e+16
+  },
+  {
+   "formula": "=CONVERT(7.25,\"pc\",\"parsec\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"pc\",\"survey_mi\")",
@@ -81329,10 +81989,6 @@
   {
    "formula": "=CONVERT(7.25,\"pc\",\"m\")",
    "expected": 2.237116246429126e+17
-  },
-  {
-   "formula": "=CONVERT(7.25,\"pc\",\"parsec\")",
-   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"pc\",\"Pica\")",
@@ -81347,12 +82003,12 @@
    "expected": 8.288743141552211e-20
   },
   {
-   "formula": "=CONVERT(7.25,\"Pica\",\"m\")",
-   "expected": 0.0025576388888888892
-  },
-  {
    "formula": "=CONVERT(7.25,\"Pica\",\"survey_mi\")",
    "expected": 1.589239947215208e-06
+  },
+  {
+   "formula": "=CONVERT(7.25,\"Pica\",\"m\")",
+   "expected": 0.0025576388888888892
   },
   {
    "formula": "=CONVERT(7.25,\"Pica\",\"pica\")",
@@ -81415,24 +82071,20 @@
    "expected": -4828.041656083312
   },
   {
-   "formula": "=CONVERT(7.25,\"yr\",\"s\")",
-   "expected": 228792600.0
+   "formula": "=CONVERT(7.25,\"yr\",\"yr\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"yr\",\"day\")",
    "expected": 2648.0625
   },
   {
-   "formula": "=CONVERT(7.25,\"yr\",\"yr\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"yr\",\"s\")",
+   "expected": 228792600.0
   },
   {
    "formula": "=CONVERT(-3,\"yr\",\"yr\")",
    "expected": -3.0
-  },
-  {
-   "formula": "=CONVERT(7.25,\"day\",\"s\")",
-   "expected": 626400.0
   },
   {
    "formula": "=CONVERT(7.25,\"day\",\"d\")",
@@ -81443,56 +82095,52 @@
    "expected": 0.019849418206707735
   },
   {
-   "formula": "=CONVERT(-3,\"day\",\"yr\")",
-   "expected": -0.008213552361396304
-  },
-  {
-   "formula": "=CONVERT(7.25,\"d\",\"day\")",
-   "expected": 7.25
-  },
-  {
-   "formula": "=CONVERT(7.25,\"d\",\"s\")",
+   "formula": "=CONVERT(7.25,\"day\",\"s\")",
    "expected": 626400.0
   },
   {
-   "formula": "=CONVERT(7.25,\"d\",\"hr\")",
-   "expected": 174.0
+   "formula": "=CONVERT(-3,\"day\",\"yr\")",
+   "expected": -0.008213552361396304
   },
   {
    "formula": "=CONVERT(7.25,\"d\",\"yr\")",
    "expected": 0.019849418206707735
   },
   {
-   "formula": "=CONVERT(-3,\"d\",\"yr\")",
-   "expected": -0.008213552361396304
+   "formula": "=CONVERT(7.25,\"d\",\"day\")",
+   "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"hr\",\"s\")",
-   "expected": 26100.0
+   "formula": "=CONVERT(7.25,\"d\",\"hr\")",
+   "expected": 174.0
+  },
+  {
+   "formula": "=CONVERT(7.25,\"d\",\"s\")",
+   "expected": 626400.0
+  },
+  {
+   "formula": "=CONVERT(-3,\"d\",\"yr\")",
+   "expected": -0.008213552361396304
   },
   {
    "formula": "=CONVERT(7.25,\"hr\",\"d\")",
    "expected": 0.3020833333333333
   },
   {
-   "formula": "=CONVERT(7.25,\"hr\",\"mn\")",
-   "expected": 435.0
-  },
-  {
    "formula": "=CONVERT(7.25,\"hr\",\"yr\")",
    "expected": 0.0008270590919461555
   },
   {
+   "formula": "=CONVERT(7.25,\"hr\",\"mn\")",
+   "expected": 435.0
+  },
+  {
+   "formula": "=CONVERT(7.25,\"hr\",\"s\")",
+   "expected": 26100.0
+  },
+  {
    "formula": "=CONVERT(-3,\"hr\",\"yr\")",
    "expected": -0.00034223134839151266
-  },
-  {
-   "formula": "=CONVERT(7.25,\"mn\",\"hr\")",
-   "expected": 0.12083333333333333
-  },
-  {
-   "formula": "=CONVERT(7.25,\"mn\",\"s\")",
-   "expected": 435.0
   },
   {
    "formula": "=CONVERT(7.25,\"mn\",\"min\")",
@@ -81503,8 +82151,24 @@
    "expected": 1.3784318199102593e-05
   },
   {
+   "formula": "=CONVERT(7.25,\"mn\",\"hr\")",
+   "expected": 0.12083333333333333
+  },
+  {
+   "formula": "=CONVERT(7.25,\"mn\",\"s\")",
+   "expected": 435.0
+  },
+  {
    "formula": "=CONVERT(-3,\"mn\",\"yr\")",
    "expected": -5.703855806525211e-06
+  },
+  {
+   "formula": "=CONVERT(7.25,\"min\",\"yr\")",
+   "expected": 1.3784318199102593e-05
+  },
+  {
+   "formula": "=CONVERT(7.25,\"min\",\"mn\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"min\",\"sec\")",
@@ -81515,20 +82179,8 @@
    "expected": 435.0
   },
   {
-   "formula": "=CONVERT(7.25,\"min\",\"mn\")",
-   "expected": 7.25
-  },
-  {
-   "formula": "=CONVERT(7.25,\"min\",\"yr\")",
-   "expected": 1.3784318199102593e-05
-  },
-  {
    "formula": "=CONVERT(-3,\"min\",\"yr\")",
    "expected": -5.703855806525211e-06
-  },
-  {
-   "formula": "=CONVERT(7.25,\"sec\",\"s\")",
-   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"sec\",\"min\")",
@@ -81539,8 +82191,16 @@
    "expected": 2.297386366517099e-07
   },
   {
+   "formula": "=CONVERT(7.25,\"sec\",\"s\")",
+   "expected": 7.25
+  },
+  {
    "formula": "=CONVERT(-3,\"sec\",\"yr\")",
    "expected": -9.506426344208685e-08
+  },
+  {
+   "formula": "=CONVERT(7.25,\"s\",\"yr\")",
+   "expected": 2.297386366517099e-07
   },
   {
    "formula": "=CONVERT(7.25,\"s\",\"sec\")",
@@ -81551,15 +82211,11 @@
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"s\",\"yr\")",
-   "expected": 2.297386366517099e-07
-  },
-  {
    "formula": "=CONVERT(-3,\"s\",\"yr\")",
    "expected": -9.506426344208685e-08
   },
   {
-   "formula": "=CONVERT(7.25,\"Pa\",\"p\")",
+   "formula": "=CONVERT(7.25,\"Pa\",\"Pa\")",
    "expected": 7.25
   },
   {
@@ -81567,7 +82223,7 @@
    "expected": 0.05437947199605231
   },
   {
-   "formula": "=CONVERT(7.25,\"Pa\",\"Pa\")",
+   "formula": "=CONVERT(7.25,\"Pa\",\"p\")",
    "expected": 7.25
   },
   {
@@ -81575,23 +82231,23 @@
    "expected": -3.0
   },
   {
-   "formula": "=CONVERT(7.25,\"p\",\"atm\")",
-   "expected": 7.155193683691092e-05
+   "formula": "=CONVERT(7.25,\"p\",\"Pa\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"p\",\"Torr\")",
    "expected": 0.05437947199605231
   },
   {
-   "formula": "=CONVERT(7.25,\"p\",\"Pa\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"p\",\"atm\")",
+   "expected": 7.155193683691092e-05
   },
   {
    "formula": "=CONVERT(-3,\"p\",\"Pa\")",
    "expected": -3.0
   },
   {
-   "formula": "=CONVERT(7.25,\"atm\",\"p\")",
+   "formula": "=CONVERT(7.25,\"atm\",\"Pa\")",
    "expected": 734606.25
   },
   {
@@ -81603,7 +82259,7 @@
    "expected": 5510.0
   },
   {
-   "formula": "=CONVERT(7.25,\"atm\",\"Pa\")",
+   "formula": "=CONVERT(7.25,\"atm\",\"p\")",
    "expected": 734606.25
   },
   {
@@ -81611,60 +82267,64 @@
    "expected": -303975.0
   },
   {
-   "formula": "=CONVERT(7.25,\"at\",\"mmHg\")",
-   "expected": 5510.015226294235
-  },
-  {
-   "formula": "=CONVERT(7.25,\"at\",\"atm\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"at\",\"Pa\")",
+   "expected": 734606.25
   },
   {
    "formula": "=CONVERT(7.25,\"at\",\"Torr\")",
    "expected": 5510.0
   },
   {
-   "formula": "=CONVERT(7.25,\"at\",\"Pa\")",
-   "expected": 734606.25
+   "formula": "=CONVERT(7.25,\"at\",\"atm\")",
+   "expected": 7.25
+  },
+  {
+   "formula": "=CONVERT(7.25,\"at\",\"mmHg\")",
+   "expected": 5510.015226294235
   },
   {
    "formula": "=CONVERT(-3,\"at\",\"Pa\")",
    "expected": -303975.0
   },
   {
-   "formula": "=CONVERT(7.25,\"mmHg\",\"psi\")",
-   "expected": 0.14019122920508542
+   "formula": "=CONVERT(7.25,\"mmHg\",\"Pa\")",
+   "expected": 966.5845
   },
   {
    "formula": "=CONVERT(7.25,\"mmHg\",\"at\")",
    "expected": 0.00953944732297064
   },
   {
-   "formula": "=CONVERT(7.25,\"mmHg\",\"Torr\")",
-   "expected": 7.249979965457686
+   "formula": "=CONVERT(7.25,\"mmHg\",\"psi\")",
+   "expected": 0.14019122920508542
   },
   {
-   "formula": "=CONVERT(7.25,\"mmHg\",\"Pa\")",
-   "expected": 966.5845
+   "formula": "=CONVERT(7.25,\"mmHg\",\"Torr\")",
+   "expected": 7.249979965457686
   },
   {
    "formula": "=CONVERT(-3,\"mmHg\",\"Pa\")",
    "expected": -399.966
   },
   {
-   "formula": "=CONVERT(7.25,\"psi\",\"mmHg\")",
-   "expected": 374.93429723129435
+   "formula": "=CONVERT(7.25,\"psi\",\"Pa\")",
+   "expected": 49986.990375470625
   },
   {
    "formula": "=CONVERT(7.25,\"psi\",\"Torr\")",
    "expected": 374.93326114342636
   },
   {
-   "formula": "=CONVERT(7.25,\"psi\",\"Pa\")",
-   "expected": 49986.990375470625
+   "formula": "=CONVERT(7.25,\"psi\",\"mmHg\")",
+   "expected": 374.93429723129435
   },
   {
    "formula": "=CONVERT(-3,\"psi\",\"Pa\")",
    "expected": -20684.271879505086
+  },
+  {
+   "formula": "=CONVERT(7.25,\"Torr\",\"Pa\")",
+   "expected": 966.5871710526316
   },
   {
    "formula": "=CONVERT(7.25,\"Torr\",\"psi\")",
@@ -81675,16 +82335,8 @@
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"Torr\",\"Pa\")",
-   "expected": 966.5871710526316
-  },
-  {
    "formula": "=CONVERT(-3,\"Torr\",\"Pa\")",
    "expected": -399.9671052631579
-  },
-  {
-   "formula": "=CONVERT(7.25,\"N\",\"N\")",
-   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"N\",\"dyn\")",
@@ -81695,20 +82347,24 @@
    "expected": 739.294254408998
   },
   {
+   "formula": "=CONVERT(7.25,\"N\",\"N\")",
+   "expected": 7.25
+  },
+  {
    "formula": "=CONVERT(-3,\"N\",\"N\")",
    "expected": -3.0
   },
   {
-   "formula": "=CONVERT(7.25,\"dyn\",\"N\")",
-   "expected": 7.25e-05
+   "formula": "=CONVERT(7.25,\"dyn\",\"dy\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"dyn\",\"pond\")",
    "expected": 0.00739294254408998
   },
   {
-   "formula": "=CONVERT(7.25,\"dyn\",\"dy\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"dyn\",\"N\")",
+   "expected": 7.25e-05
   },
   {
    "formula": "=CONVERT(-3,\"dyn\",\"N\")",
@@ -81719,10 +82375,6 @@
    "expected": 1.629864837472901e-05
   },
   {
-   "formula": "=CONVERT(7.25,\"dy\",\"N\")",
-   "expected": 7.25e-05
-  },
-  {
    "formula": "=CONVERT(7.25,\"dy\",\"pond\")",
    "expected": 0.00739294254408998
   },
@@ -81731,28 +82383,28 @@
    "expected": 7.25
   },
   {
+   "formula": "=CONVERT(7.25,\"dy\",\"N\")",
+   "expected": 7.25e-05
+  },
+  {
    "formula": "=CONVERT(-3,\"dy\",\"N\")",
    "expected": -3e-05
-  },
-  {
-   "formula": "=CONVERT(7.25,\"lbf\",\"N\")",
-   "expected": 32.24960671063863
-  },
-  {
-   "formula": "=CONVERT(7.25,\"lbf\",\"pond\")",
-   "expected": 3288.5446825000004
   },
   {
    "formula": "=CONVERT(7.25,\"lbf\",\"dy\")",
    "expected": 3224960.6710638627
   },
   {
-   "formula": "=CONVERT(-3,\"lbf\",\"N\")",
-   "expected": -13.344664845781502
+   "formula": "=CONVERT(7.25,\"lbf\",\"pond\")",
+   "expected": 3288.5446825000004
   },
   {
-   "formula": "=CONVERT(7.25,\"pond\",\"N\")",
-   "expected": 0.0710982125
+   "formula": "=CONVERT(7.25,\"lbf\",\"N\")",
+   "expected": 32.24960671063863
+  },
+  {
+   "formula": "=CONVERT(-3,\"lbf\",\"N\")",
+   "expected": -13.344664845781502
   },
   {
    "formula": "=CONVERT(7.25,\"pond\",\"pond\")",
@@ -81763,28 +82415,28 @@
    "expected": 0.015983514008403626
   },
   {
+   "formula": "=CONVERT(7.25,\"pond\",\"N\")",
+   "expected": 0.0710982125
+  },
+  {
    "formula": "=CONVERT(-3,\"pond\",\"N\")",
    "expected": -0.02941995
-  },
-  {
-   "formula": "=CONVERT(7.25,\"J\",\"btu\")",
-   "expected": 0.006871674122271549
-  },
-  {
-   "formula": "=CONVERT(7.25,\"J\",\"J\")",
-   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"J\",\"e\")",
    "expected": 72500000.0
   },
   {
-   "formula": "=CONVERT(-3,\"J\",\"J\")",
-   "expected": -3.0
+   "formula": "=CONVERT(7.25,\"J\",\"J\")",
+   "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"e\",\"btu\")",
-   "expected": 6.871674122271549e-10
+   "formula": "=CONVERT(7.25,\"J\",\"btu\")",
+   "expected": 0.006871674122271549
+  },
+  {
+   "formula": "=CONVERT(-3,\"J\",\"J\")",
+   "expected": -3.0
   },
   {
    "formula": "=CONVERT(7.25,\"e\",\"J\")",
@@ -81795,8 +82447,16 @@
    "expected": 1.732791586998088e-07
   },
   {
+   "formula": "=CONVERT(7.25,\"e\",\"btu\")",
+   "expected": 6.871674122271549e-10
+  },
+  {
    "formula": "=CONVERT(-3,\"e\",\"J\")",
    "expected": -3e-07
+  },
+  {
+   "formula": "=CONVERT(7.25,\"c\",\"e\")",
+   "expected": 303340000.0
   },
   {
    "formula": "=CONVERT(7.25,\"c\",\"btu\")",
@@ -81809,10 +82469,6 @@
   {
    "formula": "=CONVERT(7.25,\"c\",\"cal\")",
    "expected": 7.2451514282984615
-  },
-  {
-   "formula": "=CONVERT(7.25,\"c\",\"e\")",
-   "expected": 303340000.0
   },
   {
    "formula": "=CONVERT(-3,\"c\",\"J\")",
@@ -81839,16 +82495,16 @@
    "expected": -12.5604
   },
   {
+   "formula": "=CONVERT(7.25,\"eV\",\"ev\")",
+   "expected": 7.25
+  },
+  {
    "formula": "=CONVERT(7.25,\"eV\",\"btu\")",
    "expected": 1.1009634705029838e-21
   },
   {
    "formula": "=CONVERT(7.25,\"eV\",\"J\")",
    "expected": 1.1615779530749998e-18
-  },
-  {
-   "formula": "=CONVERT(7.25,\"eV\",\"ev\")",
-   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"eV\",\"cal\")",
@@ -81863,6 +82519,10 @@
    "expected": 4.326949149611532e-25
   },
   {
+   "formula": "=CONVERT(7.25,\"ev\",\"btu\")",
+   "expected": 1.1009634705029838e-21
+  },
+  {
    "formula": "=CONVERT(7.25,\"ev\",\"J\")",
    "expected": 1.1615779530749998e-18
   },
@@ -81871,20 +82531,8 @@
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"ev\",\"btu\")",
-   "expected": 1.1009634705029838e-21
-  },
-  {
    "formula": "=CONVERT(-3,\"ev\",\"J\")",
    "expected": -4.806529461e-19
-  },
-  {
-   "formula": "=CONVERT(7.25,\"HPh\",\"btu\")",
-   "expected": 18447.143437919174
-  },
-  {
-   "formula": "=CONVERT(7.25,\"HPh\",\"J\")",
-   "expected": 19462766.648297254
   },
   {
    "formula": "=CONVERT(7.25,\"HPh\",\"ev\")",
@@ -81895,16 +82543,16 @@
    "expected": 7.249999999999999
   },
   {
+   "formula": "=CONVERT(7.25,\"HPh\",\"J\")",
+   "expected": 19462766.648297254
+  },
+  {
+   "formula": "=CONVERT(7.25,\"HPh\",\"btu\")",
+   "expected": 18447.143437919174
+  },
+  {
    "formula": "=CONVERT(-3,\"HPh\",\"J\")",
    "expected": -8053558.613088518
-  },
-  {
-   "formula": "=CONVERT(7.25,\"hh\",\"HPh\")",
-   "expected": 7.249999999999999
-  },
-  {
-   "formula": "=CONVERT(7.25,\"hh\",\"J\")",
-   "expected": 19462766.648297254
   },
   {
    "formula": "=CONVERT(7.25,\"hh\",\"Wh\")",
@@ -81915,36 +82563,36 @@
    "expected": 18447.143437919174
   },
   {
+   "formula": "=CONVERT(7.25,\"hh\",\"J\")",
+   "expected": 19462766.648297254
+  },
+  {
+   "formula": "=CONVERT(7.25,\"hh\",\"HPh\")",
+   "expected": 7.249999999999999
+  },
+  {
    "formula": "=CONVERT(-3,\"hh\",\"J\")",
    "expected": -8053558.613088518
-  },
-  {
-   "formula": "=CONVERT(7.25,\"Wh\",\"btu\")",
-   "expected": 24.73802684017758
-  },
-  {
-   "formula": "=CONVERT(7.25,\"Wh\",\"J\")",
-   "expected": 26100.0
   },
   {
    "formula": "=CONVERT(7.25,\"Wh\",\"hh\")",
    "expected": 0.009722410149563952
   },
   {
+   "formula": "=CONVERT(7.25,\"Wh\",\"J\")",
+   "expected": 26100.0
+  },
+  {
    "formula": "=CONVERT(7.25,\"Wh\",\"wh\")",
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(-3,\"Wh\",\"J\")",
-   "expected": -10800.0
-  },
-  {
-   "formula": "=CONVERT(7.25,\"wh\",\"btu\")",
+   "formula": "=CONVERT(7.25,\"Wh\",\"btu\")",
    "expected": 24.73802684017758
   },
   {
-   "formula": "=CONVERT(7.25,\"wh\",\"J\")",
-   "expected": 26100.0
+   "formula": "=CONVERT(-3,\"Wh\",\"J\")",
+   "expected": -10800.0
   },
   {
    "formula": "=CONVERT(7.25,\"wh\",\"Wh\")",
@@ -81955,16 +82603,16 @@
    "expected": 19250.372096136627
   },
   {
+   "formula": "=CONVERT(7.25,\"wh\",\"J\")",
+   "expected": 26100.0
+  },
+  {
+   "formula": "=CONVERT(7.25,\"wh\",\"btu\")",
+   "expected": 24.73802684017758
+  },
+  {
    "formula": "=CONVERT(-3,\"wh\",\"J\")",
    "expected": -10800.0
-  },
-  {
-   "formula": "=CONVERT(7.25,\"flb\",\"btu\")",
-   "expected": 0.00931673911006019
-  },
-  {
-   "formula": "=CONVERT(7.25,\"flb\",\"J\")",
-   "expected": 9.829680125402653
   },
   {
    "formula": "=CONVERT(7.25,\"flb\",\"BTU\")",
@@ -81975,27 +82623,35 @@
    "expected": 0.002730466701500737
   },
   {
+   "formula": "=CONVERT(7.25,\"flb\",\"J\")",
+   "expected": 9.829680125402653
+  },
+  {
+   "formula": "=CONVERT(7.25,\"flb\",\"btu\")",
+   "expected": 0.00931673911006019
+  },
+  {
    "formula": "=CONVERT(-3,\"flb\",\"J\")",
    "expected": -4.0674538449942
-  },
-  {
-   "formula": "=CONVERT(7.25,\"BTU\",\"btu\")",
-   "expected": 7.250000000000001
-  },
-  {
-   "formula": "=CONVERT(7.25,\"BTU\",\"J\")",
-   "expected": 7649.154931495002
   },
   {
    "formula": "=CONVERT(7.25,\"BTU\",\"flb\")",
    "expected": 5641.7271514282465
   },
   {
+   "formula": "=CONVERT(7.25,\"BTU\",\"J\")",
+   "expected": 7649.154931495002
+  },
+  {
+   "formula": "=CONVERT(7.25,\"BTU\",\"btu\")",
+   "expected": 7.250000000000001
+  },
+  {
    "formula": "=CONVERT(-3,\"BTU\",\"J\")",
    "expected": -3165.16755786
   },
   {
-   "formula": "=CONVERT(7.25,\"btu\",\"btu\")",
+   "formula": "=CONVERT(7.25,\"btu\",\"BTU\")",
    "expected": 7.250000000000001
   },
   {
@@ -82003,7 +82659,7 @@
    "expected": 7649.154931495002
   },
   {
-   "formula": "=CONVERT(7.25,\"btu\",\"BTU\")",
+   "formula": "=CONVERT(7.25,\"btu\",\"btu\")",
    "expected": 7.250000000000001
   },
   {
@@ -82011,7 +82667,7 @@
    "expected": -3165.16755786
   },
   {
-   "formula": "=CONVERT(7.25,\"HP\",\"HP\")",
+   "formula": "=CONVERT(7.25,\"HP\",\"h\")",
    "expected": 7.25
   },
   {
@@ -82019,7 +82675,7 @@
    "expected": 5406.324068971459
   },
   {
-   "formula": "=CONVERT(7.25,\"HP\",\"h\")",
+   "formula": "=CONVERT(7.25,\"HP\",\"HP\")",
    "expected": 7.25
   },
   {
@@ -82027,20 +82683,28 @@
    "expected": -3.0
   },
   {
-   "formula": "=CONVERT(7.25,\"h\",\"HP\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"h\",\"PS\")",
+   "expected": 7.350555074324
   },
   {
    "formula": "=CONVERT(7.25,\"h\",\"w\")",
    "expected": 5406.324068971459
   },
   {
-   "formula": "=CONVERT(7.25,\"h\",\"PS\")",
-   "expected": 7.350555074324
+   "formula": "=CONVERT(7.25,\"h\",\"HP\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(-3,\"h\",\"HP\")",
    "expected": -3.0
+  },
+  {
+   "formula": "=CONVERT(7.25,\"PS\",\"h\")",
+   "expected": 7.1508205119916
+  },
+  {
+   "formula": "=CONVERT(7.25,\"PS\",\"w\")",
+   "expected": 5332.3659375
   },
   {
    "formula": "=CONVERT(7.25,\"PS\",\"W\")",
@@ -82051,32 +82715,28 @@
    "expected": 7.1508205119916
   },
   {
-   "formula": "=CONVERT(7.25,\"PS\",\"w\")",
-   "expected": 5332.3659375
-  },
-  {
-   "formula": "=CONVERT(7.25,\"PS\",\"h\")",
-   "expected": 7.1508205119916
-  },
-  {
    "formula": "=CONVERT(-3,\"PS\",\"HP\")",
    "expected": -2.958960211858593
-  },
-  {
-   "formula": "=CONVERT(7.25,\"W\",\"HP\")",
-   "expected": 0.009722410149563952
-  },
-  {
-   "formula": "=CONVERT(7.25,\"W\",\"w\")",
-   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"W\",\"PS\")",
    "expected": 0.009857256725453307
   },
   {
+   "formula": "=CONVERT(7.25,\"W\",\"w\")",
+   "expected": 7.25
+  },
+  {
+   "formula": "=CONVERT(7.25,\"W\",\"HP\")",
+   "expected": 0.009722410149563952
+  },
+  {
    "formula": "=CONVERT(-3,\"W\",\"HP\")",
    "expected": -0.004023066268785083
+  },
+  {
+   "formula": "=CONVERT(7.25,\"w\",\"w\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"w\",\"W\")",
@@ -82087,36 +82747,36 @@
    "expected": 0.009722410149563952
   },
   {
-   "formula": "=CONVERT(7.25,\"w\",\"w\")",
-   "expected": 7.25
-  },
-  {
    "formula": "=CONVERT(-3,\"w\",\"HP\")",
    "expected": -0.004023066268785083
-  },
-  {
-   "formula": "=CONVERT(7.25,\"T\",\"ga\")",
-   "expected": 72500.0
   },
   {
    "formula": "=CONVERT(7.25,\"T\",\"T\")",
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(-3,\"T\",\"T\")",
-   "expected": -3.0
+   "formula": "=CONVERT(7.25,\"T\",\"ga\")",
+   "expected": 72500.0
   },
   {
-   "formula": "=CONVERT(7.25,\"ga\",\"ga\")",
-   "expected": 7.25
+   "formula": "=CONVERT(-3,\"T\",\"T\")",
+   "expected": -3.0
   },
   {
    "formula": "=CONVERT(7.25,\"ga\",\"T\")",
    "expected": 0.000725
   },
   {
+   "formula": "=CONVERT(7.25,\"ga\",\"ga\")",
+   "expected": 7.25
+  },
+  {
    "formula": "=CONVERT(-3,\"ga\",\"T\")",
    "expected": -0.0003
+  },
+  {
+   "formula": "=CONVERT(7.25,\"C\",\"cel\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"C\",\"Reau\")",
@@ -82127,12 +82787,12 @@
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"C\",\"cel\")",
-   "expected": 7.25
-  },
-  {
    "formula": "=CONVERT(-3,\"C\",\"C\")",
    "expected": -3.0
+  },
+  {
+   "formula": "=CONVERT(7.25,\"cel\",\"F\")",
+   "expected": 45.05
   },
   {
    "formula": "=CONVERT(7.25,\"cel\",\"Reau\")",
@@ -82143,10 +82803,6 @@
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"cel\",\"F\")",
-   "expected": 45.05
-  },
-  {
    "formula": "=CONVERT(-3,\"cel\",\"C\")",
    "expected": -3.0
   },
@@ -82155,28 +82811,20 @@
    "expected": -13.75
   },
   {
-   "formula": "=CONVERT(7.25,\"F\",\"C\")",
-   "expected": -13.75
+   "formula": "=CONVERT(7.25,\"F\",\"fah\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"F\",\"Reau\")",
    "expected": -11.0
   },
   {
-   "formula": "=CONVERT(7.25,\"F\",\"fah\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"F\",\"C\")",
+   "expected": -13.75
   },
   {
    "formula": "=CONVERT(-3,\"F\",\"C\")",
    "expected": -19.444444444444443
-  },
-  {
-   "formula": "=CONVERT(7.25,\"fah\",\"Reau\")",
-   "expected": -11.0
-  },
-  {
-   "formula": "=CONVERT(7.25,\"fah\",\"C\")",
-   "expected": -13.75
   },
   {
    "formula": "=CONVERT(7.25,\"fah\",\"F\")",
@@ -82187,28 +82835,44 @@
    "expected": 259.4
   },
   {
+   "formula": "=CONVERT(7.25,\"fah\",\"Reau\")",
+   "expected": -11.0
+  },
+  {
+   "formula": "=CONVERT(7.25,\"fah\",\"C\")",
+   "expected": -13.75
+  },
+  {
    "formula": "=CONVERT(-3,\"fah\",\"C\")",
    "expected": -19.444444444444443
-  },
-  {
-   "formula": "=CONVERT(7.25,\"K\",\"Reau\")",
-   "expected": -212.72
-  },
-  {
-   "formula": "=CONVERT(7.25,\"K\",\"C\")",
-   "expected": -265.9
-  },
-  {
-   "formula": "=CONVERT(7.25,\"K\",\"kel\")",
-   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"K\",\"fah\")",
    "expected": -446.61999999999995
   },
   {
+   "formula": "=CONVERT(7.25,\"K\",\"Reau\")",
+   "expected": -212.72
+  },
+  {
+   "formula": "=CONVERT(7.25,\"K\",\"kel\")",
+   "expected": 7.25
+  },
+  {
+   "formula": "=CONVERT(7.25,\"K\",\"C\")",
+   "expected": -265.9
+  },
+  {
    "formula": "=CONVERT(-3,\"K\",\"C\")",
    "expected": -276.15
+  },
+  {
+   "formula": "=CONVERT(7.25,\"kel\",\"K\")",
+   "expected": 7.25
+  },
+  {
+   "formula": "=CONVERT(7.25,\"kel\",\"Rank\")",
+   "expected": 13.05
   },
   {
    "formula": "=CONVERT(7.25,\"kel\",\"Reau\")",
@@ -82219,14 +82883,6 @@
    "expected": -265.9
   },
   {
-   "formula": "=CONVERT(7.25,\"kel\",\"Rank\")",
-   "expected": 13.05
-  },
-  {
-   "formula": "=CONVERT(7.25,\"kel\",\"K\")",
-   "expected": 7.25
-  },
-  {
    "formula": "=CONVERT(-3,\"kel\",\"C\")",
    "expected": -276.15
   },
@@ -82235,16 +82891,20 @@
    "expected": -215.29777777777778
   },
   {
-   "formula": "=CONVERT(7.25,\"Rank\",\"C\")",
-   "expected": -269.1222222222222
-  },
-  {
    "formula": "=CONVERT(7.25,\"Rank\",\"kel\")",
    "expected": 4.027777777777778
   },
   {
+   "formula": "=CONVERT(7.25,\"Rank\",\"C\")",
+   "expected": -269.1222222222222
+  },
+  {
    "formula": "=CONVERT(-3,\"Rank\",\"C\")",
    "expected": -274.81666666666666
+  },
+  {
+   "formula": "=CONVERT(7.25,\"Reau\",\"Rank\")",
+   "expected": 507.98249999999996
   },
   {
    "formula": "=CONVERT(7.25,\"Reau\",\"Reau\")",
@@ -82255,12 +82915,12 @@
    "expected": 9.0625
   },
   {
-   "formula": "=CONVERT(7.25,\"Reau\",\"Rank\")",
-   "expected": 507.98249999999996
-  },
-  {
    "formula": "=CONVERT(-3,\"Reau\",\"C\")",
    "expected": -3.75
+  },
+  {
+   "formula": "=CONVERT(7.25,\"tsp\",\"tspm\")",
+   "expected": 7.1469363109375
   },
   {
    "formula": "=CONVERT(7.25,\"tsp\",\"tsp\")",
@@ -82271,12 +82931,12 @@
    "expected": 3.154895923755787e-05
   },
   {
-   "formula": "=CONVERT(7.25,\"tsp\",\"tspm\")",
-   "expected": 7.1469363109375
-  },
-  {
    "formula": "=CONVERT(-3,\"tsp\",\"tsp\")",
    "expected": -3.0
+  },
+  {
+   "formula": "=CONVERT(7.25,\"tspm\",\"tbs\")",
+   "expected": 2.451516645883617
   },
   {
    "formula": "=CONVERT(7.25,\"tspm\",\"tsp\")",
@@ -82287,20 +82947,8 @@
    "expected": 3.200391671634903e-05
   },
   {
-   "formula": "=CONVERT(7.25,\"tspm\",\"tbs\")",
-   "expected": 2.451516645883617
-  },
-  {
    "formula": "=CONVERT(-3,\"tspm\",\"tsp\")",
    "expected": -3.04326204316587
-  },
-  {
-   "formula": "=CONVERT(7.25,\"tbs\",\"oz\")",
-   "expected": 3.625
-  },
-  {
-   "formula": "=CONVERT(7.25,\"tbs\",\"tsp\")",
-   "expected": 21.75
   },
   {
    "formula": "=CONVERT(7.25,\"tbs\",\"tspm\")",
@@ -82311,8 +82959,20 @@
    "expected": 9.464687771267361e-05
   },
   {
+   "formula": "=CONVERT(7.25,\"tbs\",\"tsp\")",
+   "expected": 21.75
+  },
+  {
+   "formula": "=CONVERT(7.25,\"tbs\",\"oz\")",
+   "expected": 3.625
+  },
+  {
    "formula": "=CONVERT(-3,\"tbs\",\"tsp\")",
    "expected": -9.0
+  },
+  {
+   "formula": "=CONVERT(7.25,\"oz\",\"tbs\")",
+   "expected": 14.5
   },
   {
    "formula": "=CONVERT(7.25,\"oz\",\"tsp\")",
@@ -82327,12 +82987,16 @@
    "expected": 0.90625
   },
   {
-   "formula": "=CONVERT(7.25,\"oz\",\"tbs\")",
-   "expected": 14.5
-  },
-  {
    "formula": "=CONVERT(-3,\"oz\",\"tsp\")",
    "expected": -18.0
+  },
+  {
+   "formula": "=CONVERT(7.25,\"cup\",\"MTON\")",
+   "expected": 0.0015143500434027777
+  },
+  {
+   "formula": "=CONVERT(7.25,\"cup\",\"tsp\")",
+   "expected": 348.0
   },
   {
    "formula": "=CONVERT(7.25,\"cup\",\"oz\")",
@@ -82343,28 +83007,20 @@
    "expected": 3.625
   },
   {
-   "formula": "=CONVERT(7.25,\"cup\",\"tsp\")",
-   "expected": 348.0
-  },
-  {
-   "formula": "=CONVERT(7.25,\"cup\",\"MTON\")",
-   "expected": 0.0015143500434027777
-  },
-  {
    "formula": "=CONVERT(-3,\"cup\",\"tsp\")",
    "expected": -144.0
   },
   {
-   "formula": "=CONVERT(7.25,\"pt\",\"us_pt\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"pt\",\"MTON\")",
+   "expected": 0.0030287000868055554
   },
   {
    "formula": "=CONVERT(7.25,\"pt\",\"tsp\")",
    "expected": 696.0
   },
   {
-   "formula": "=CONVERT(7.25,\"pt\",\"MTON\")",
-   "expected": 0.0030287000868055554
+   "formula": "=CONVERT(7.25,\"pt\",\"us_pt\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"pt\",\"cup\")",
@@ -82375,8 +83031,8 @@
    "expected": -288.0
   },
   {
-   "formula": "=CONVERT(7.25,\"us_pt\",\"pt\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"us_pt\",\"uk_pt\")",
+   "expected": 6.036887838560169
   },
   {
    "formula": "=CONVERT(7.25,\"us_pt\",\"tsp\")",
@@ -82387,32 +83043,36 @@
    "expected": 0.0030287000868055554
   },
   {
-   "formula": "=CONVERT(7.25,\"us_pt\",\"uk_pt\")",
-   "expected": 6.036887838560169
+   "formula": "=CONVERT(7.25,\"us_pt\",\"pt\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(-3,\"us_pt\",\"tsp\")",
    "expected": -288.0
   },
   {
-   "formula": "=CONVERT(7.25,\"uk_pt\",\"qt\")",
-   "expected": 4.353443479955099
+   "formula": "=CONVERT(7.25,\"uk_pt\",\"MTON\")",
+   "expected": 0.0036373171436256796
   },
   {
    "formula": "=CONVERT(7.25,\"uk_pt\",\"tsp\")",
    "expected": 835.8611481513791
   },
   {
-   "formula": "=CONVERT(7.25,\"uk_pt\",\"MTON\")",
-   "expected": 0.0036373171436256796
-  },
-  {
    "formula": "=CONVERT(7.25,\"uk_pt\",\"us_pt\")",
    "expected": 8.706886959910198
   },
   {
+   "formula": "=CONVERT(7.25,\"uk_pt\",\"qt\")",
+   "expected": 4.353443479955099
+  },
+  {
    "formula": "=CONVERT(-3,\"uk_pt\",\"tsp\")",
    "expected": -345.8735785453983
+  },
+  {
+   "formula": "=CONVERT(7.25,\"qt\",\"uk_pt\")",
+   "expected": 12.073775677120338
   },
   {
    "formula": "=CONVERT(7.25,\"qt\",\"tsp\")",
@@ -82427,16 +83087,8 @@
    "expected": 6.036887838560169
   },
   {
-   "formula": "=CONVERT(7.25,\"qt\",\"uk_pt\")",
-   "expected": 12.073775677120338
-  },
-  {
    "formula": "=CONVERT(-3,\"qt\",\"tsp\")",
    "expected": -576.0
-  },
-  {
-   "formula": "=CONVERT(7.25,\"uk_qt\",\"qt\")",
-   "expected": 8.706886959910198
   },
   {
    "formula": "=CONVERT(7.25,\"uk_qt\",\"tsp\")",
@@ -82451,16 +83103,20 @@
    "expected": 2.1767217399775496
   },
   {
+   "formula": "=CONVERT(7.25,\"uk_qt\",\"qt\")",
+   "expected": 8.706886959910198
+  },
+  {
    "formula": "=CONVERT(-3,\"uk_qt\",\"tsp\")",
    "expected": -691.7471570907966
   },
   {
-   "formula": "=CONVERT(7.25,\"gal\",\"tsp\")",
-   "expected": 5568.0
-  },
-  {
    "formula": "=CONVERT(7.25,\"gal\",\"uk_gal\")",
    "expected": 6.036887838560169
+  },
+  {
+   "formula": "=CONVERT(7.25,\"gal\",\"tsp\")",
+   "expected": 5568.0
   },
   {
    "formula": "=CONVERT(7.25,\"gal\",\"MTON\")",
@@ -82475,28 +83131,28 @@
    "expected": -2304.0
   },
   {
-   "formula": "=CONVERT(7.25,\"uk_gal\",\"MTON\")",
-   "expected": 0.029098537149005437
-  },
-  {
    "formula": "=CONVERT(7.25,\"uk_gal\",\"tsp\")",
    "expected": 6686.889185211033
   },
   {
-   "formula": "=CONVERT(7.25,\"uk_gal\",\"l\")",
-   "expected": 32.9591525
+   "formula": "=CONVERT(7.25,\"uk_gal\",\"MTON\")",
+   "expected": 0.029098537149005437
   },
   {
    "formula": "=CONVERT(7.25,\"uk_gal\",\"gal\")",
    "expected": 8.706886959910198
   },
   {
+   "formula": "=CONVERT(7.25,\"uk_gal\",\"l\")",
+   "expected": 32.9591525
+  },
+  {
    "formula": "=CONVERT(-3,\"uk_gal\",\"tsp\")",
    "expected": -2766.9886283631863
   },
   {
-   "formula": "=CONVERT(7.25,\"l\",\"L\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"l\",\"uk_gal\")",
+   "expected": 1.5947770501683862
   },
   {
    "formula": "=CONVERT(7.25,\"l\",\"tsp\")",
@@ -82507,8 +83163,8 @@
    "expected": 0.006400783343269807
   },
   {
-   "formula": "=CONVERT(7.25,\"l\",\"uk_gal\")",
-   "expected": 1.5947770501683862
+   "formula": "=CONVERT(7.25,\"l\",\"L\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(-3,\"l\",\"tsp\")",
@@ -82563,20 +83219,16 @@
    "expected": 1.4709099875301703e-24
   },
   {
-   "formula": "=CONVERT(7.25,\"ang3\",\"MTON\")",
-   "expected": 6.400783343269806e-30
-  },
-  {
    "formula": "=CONVERT(7.25,\"ang3\",\"ang^3\")",
    "expected": 7.249999999999999
   },
   {
-   "formula": "=CONVERT(-3,\"ang3\",\"tsp\")",
-   "expected": -6.08652408633174e-25
+   "formula": "=CONVERT(7.25,\"ang3\",\"MTON\")",
+   "expected": 6.400783343269806e-30
   },
   {
-   "formula": "=CONVERT(7.25,\"ang^3\",\"ft3\")",
-   "expected": 2.5603133373079226e-28
+   "formula": "=CONVERT(-3,\"ang3\",\"tsp\")",
+   "expected": -6.08652408633174e-25
   },
   {
    "formula": "=CONVERT(7.25,\"ang^3\",\"ang3\")",
@@ -82591,20 +83243,24 @@
    "expected": 6.400783343269806e-30
   },
   {
+   "formula": "=CONVERT(7.25,\"ang^3\",\"ft3\")",
+   "expected": 2.5603133373079226e-28
+  },
+  {
    "formula": "=CONVERT(-3,\"ang^3\",\"tsp\")",
    "expected": -6.08652408633174e-25
   },
   {
-   "formula": "=CONVERT(7.25,\"ft3\",\"tsp\")",
-   "expected": 41651.53246753247
+   "formula": "=CONVERT(7.25,\"ft3\",\"ft^3\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"ft3\",\"MTON\")",
    "expected": 0.18125
   },
   {
-   "formula": "=CONVERT(7.25,\"ft3\",\"ft^3\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"ft3\",\"tsp\")",
+   "expected": 41651.53246753247
   },
   {
    "formula": "=CONVERT(7.25,\"ft3\",\"ang^3\")",
@@ -82615,24 +83271,28 @@
    "expected": -17235.116883116883
   },
   {
-   "formula": "=CONVERT(7.25,\"ft^3\",\"ft3\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"ft^3\",\"MTON\")",
+   "expected": 0.18125
   },
   {
    "formula": "=CONVERT(7.25,\"ft^3\",\"tsp\")",
    "expected": 41651.53246753247
   },
   {
-   "formula": "=CONVERT(7.25,\"ft^3\",\"MTON\")",
-   "expected": 0.18125
-  },
-  {
    "formula": "=CONVERT(7.25,\"ft^3\",\"in3\")",
    "expected": 12528.0
   },
   {
+   "formula": "=CONVERT(7.25,\"ft^3\",\"ft3\")",
+   "expected": 7.25
+  },
+  {
    "formula": "=CONVERT(-3,\"ft^3\",\"tsp\")",
    "expected": -17235.116883116883
+  },
+  {
+   "formula": "=CONVERT(7.25,\"in3\",\"ft^3\")",
+   "expected": 0.004195601851851851
   },
   {
    "formula": "=CONVERT(7.25,\"in3\",\"in^3\")",
@@ -82647,16 +83307,8 @@
    "expected": 0.00010489004629629629
   },
   {
-   "formula": "=CONVERT(7.25,\"in3\",\"ft^3\")",
-   "expected": 0.004195601851851851
-  },
-  {
    "formula": "=CONVERT(-3,\"in3\",\"tsp\")",
    "expected": -9.974025974025974
-  },
-  {
-   "formula": "=CONVERT(7.25,\"in^3\",\"in3\")",
-   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"in^3\",\"ly3\")",
@@ -82669,6 +83321,10 @@
   {
    "formula": "=CONVERT(7.25,\"in^3\",\"MTON\")",
    "expected": 0.00010489004629629629
+  },
+  {
+   "formula": "=CONVERT(7.25,\"in^3\",\"in3\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(-3,\"in^3\",\"tsp\")",
@@ -82719,12 +83375,12 @@
    "expected": 8.561778666202387e-48
   },
   {
-   "formula": "=CONVERT(7.25,\"m3\",\"tsp\")",
-   "expected": 1470909.9875301705
-  },
-  {
    "formula": "=CONVERT(7.25,\"m3\",\"m^3\")",
    "expected": 7.25
+  },
+  {
+   "formula": "=CONVERT(7.25,\"m3\",\"tsp\")",
+   "expected": 1470909.9875301705
   },
   {
    "formula": "=CONVERT(7.25,\"m3\",\"MTON\")",
@@ -82733,10 +83389,6 @@
   {
    "formula": "=CONVERT(-3,\"m3\",\"tsp\")",
    "expected": -608652.4086331739
-  },
-  {
-   "formula": "=CONVERT(7.25,\"m^3\",\"mi3\")",
-   "expected": 1.739367499697226e-09
   },
   {
    "formula": "=CONVERT(7.25,\"m^3\",\"tsp\")",
@@ -82751,20 +83403,24 @@
    "expected": 7.25
   },
   {
+   "formula": "=CONVERT(7.25,\"m^3\",\"mi3\")",
+   "expected": 1.739367499697226e-09
+  },
+  {
    "formula": "=CONVERT(-3,\"m^3\",\"tsp\")",
    "expected": -608652.4086331739
   },
   {
-   "formula": "=CONVERT(7.25,\"mi3\",\"mi^3\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"mi3\",\"m^3\")",
+   "expected": 30219318234.444202
   },
   {
    "formula": "=CONVERT(7.25,\"mi3\",\"tsp\")",
    "expected": 6131020276882286.0
   },
   {
-   "formula": "=CONVERT(7.25,\"mi3\",\"m^3\")",
-   "expected": 30219318234.444202
+   "formula": "=CONVERT(7.25,\"mi3\",\"mi^3\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"mi3\",\"MTON\")",
@@ -82779,10 +83435,6 @@
    "expected": 39525376000.0
   },
   {
-   "formula": "=CONVERT(7.25,\"mi^3\",\"mi3\")",
-   "expected": 7.25
-  },
-  {
    "formula": "=CONVERT(7.25,\"mi^3\",\"tsp\")",
    "expected": 6131020276882286.0
   },
@@ -82791,32 +83443,32 @@
    "expected": 26679628800.0
   },
   {
+   "formula": "=CONVERT(7.25,\"mi^3\",\"mi3\")",
+   "expected": 7.25
+  },
+  {
    "formula": "=CONVERT(-3,\"mi^3\",\"tsp\")",
    "expected": -2536973907675428.5
-  },
-  {
-   "formula": "=CONVERT(7.25,\"yd3\",\"mi^3\")",
-   "expected": 1.3298418717129979e-09
-  },
-  {
-   "formula": "=CONVERT(7.25,\"yd3\",\"tsp\")",
-   "expected": 1124591.3766233767
-  },
-  {
-   "formula": "=CONVERT(7.25,\"yd3\",\"MTON\")",
-   "expected": 4.89375
   },
   {
    "formula": "=CONVERT(7.25,\"yd3\",\"yd^3\")",
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(-3,\"yd3\",\"tsp\")",
-   "expected": -465348.1558441559
+   "formula": "=CONVERT(7.25,\"yd3\",\"MTON\")",
+   "expected": 4.89375
   },
   {
-   "formula": "=CONVERT(7.25,\"yd^3\",\"Nmi3\")",
-   "expected": 8.726170847875024e-10
+   "formula": "=CONVERT(7.25,\"yd3\",\"tsp\")",
+   "expected": 1124591.3766233767
+  },
+  {
+   "formula": "=CONVERT(7.25,\"yd3\",\"mi^3\")",
+   "expected": 1.3298418717129979e-09
+  },
+  {
+   "formula": "=CONVERT(-3,\"yd3\",\"tsp\")",
+   "expected": -465348.1558441559
   },
   {
    "formula": "=CONVERT(7.25,\"yd^3\",\"yd3\")",
@@ -82831,16 +83483,12 @@
    "expected": 4.89375
   },
   {
+   "formula": "=CONVERT(7.25,\"yd^3\",\"Nmi3\")",
+   "expected": 8.726170847875024e-10
+  },
+  {
    "formula": "=CONVERT(-3,\"yd^3\",\"tsp\")",
    "expected": -465348.1558441559
-  },
-  {
-   "formula": "=CONVERT(7.25,\"Nmi3\",\"tsp\")",
-   "expected": 9343488252358650.0
-  },
-  {
-   "formula": "=CONVERT(7.25,\"Nmi3\",\"MTON\")",
-   "expected": 40658942070.381226
   },
   {
    "formula": "=CONVERT(7.25,\"Nmi3\",\"Nmi^3\")",
@@ -82851,16 +83499,24 @@
    "expected": 60235469733.89811
   },
   {
+   "formula": "=CONVERT(7.25,\"Nmi3\",\"tsp\")",
+   "expected": 9343488252358650.0
+  },
+  {
+   "formula": "=CONVERT(7.25,\"Nmi3\",\"MTON\")",
+   "expected": 40658942070.381226
+  },
+  {
    "formula": "=CONVERT(-3,\"Nmi3\",\"tsp\")",
    "expected": -3866271000975993.5
   },
   {
-   "formula": "=CONVERT(7.25,\"Nmi^3\",\"Pica3\")",
-   "expected": 1.048956052139296e+21
-  },
-  {
    "formula": "=CONVERT(7.25,\"Nmi^3\",\"Nmi3\")",
    "expected": 7.25
+  },
+  {
+   "formula": "=CONVERT(7.25,\"Nmi^3\",\"Pica3\")",
+   "expected": 1.048956052139296e+21
   },
   {
    "formula": "=CONVERT(7.25,\"Nmi^3\",\"tsp\")",
@@ -82875,31 +83531,31 @@
    "expected": -3866271000975993.5
   },
   {
-   "formula": "=CONVERT(7.25,\"Pica3\",\"MTON\")",
-   "expected": 2.810197142283316e-10
+   "formula": "=CONVERT(7.25,\"Pica3\",\"Nmi^3\")",
+   "expected": 5.010934432648658e-20
   },
   {
    "formula": "=CONVERT(7.25,\"Pica3\",\"tsp\")",
    "expected": 6.4578768282472e-05
   },
   {
-   "formula": "=CONVERT(7.25,\"Pica3\",\"Picapt3\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"Pica3\",\"MTON\")",
+   "expected": 2.810197142283316e-10
   },
   {
-   "formula": "=CONVERT(7.25,\"Pica3\",\"Nmi^3\")",
-   "expected": 5.010934432648658e-20
+   "formula": "=CONVERT(7.25,\"Pica3\",\"Picapt3\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(-3,\"Pica3\",\"tsp\")",
    "expected": -2.672224894447117e-05
   },
   {
-   "formula": "=CONVERT(7.25,\"Picapt3\",\"Pica3\")",
+   "formula": "=CONVERT(7.25,\"Picapt3\",\"Pica^3\")",
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"Picapt3\",\"Pica^3\")",
+   "formula": "=CONVERT(7.25,\"Picapt3\",\"Pica3\")",
    "expected": 7.25
   },
   {
@@ -82915,20 +83571,20 @@
    "expected": -2.672224894447117e-05
   },
   {
-   "formula": "=CONVERT(7.25,\"Pica^3\",\"Picapt^3\")",
-   "expected": 7.25
-  },
-  {
    "formula": "=CONVERT(7.25,\"Pica^3\",\"tsp\")",
    "expected": 6.4578768282472e-05
+  },
+  {
+   "formula": "=CONVERT(7.25,\"Pica^3\",\"MTON\")",
+   "expected": 2.810197142283316e-10
   },
   {
    "formula": "=CONVERT(7.25,\"Pica^3\",\"Picapt3\")",
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"Pica^3\",\"MTON\")",
-   "expected": 2.810197142283316e-10
+   "formula": "=CONVERT(7.25,\"Pica^3\",\"Picapt^3\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(-3,\"Pica^3\",\"tsp\")",
@@ -82943,40 +83599,36 @@
    "expected": 6.4578768282472e-05
   },
   {
-   "formula": "=CONVERT(7.25,\"Picapt^3\",\"GRT\")",
-   "expected": 1.1240788569133263e-10
-  },
-  {
    "formula": "=CONVERT(7.25,\"Picapt^3\",\"MTON\")",
    "expected": 2.810197142283316e-10
+  },
+  {
+   "formula": "=CONVERT(7.25,\"Picapt^3\",\"GRT\")",
+   "expected": 1.1240788569133263e-10
   },
   {
    "formula": "=CONVERT(-3,\"Picapt^3\",\"tsp\")",
    "expected": -2.672224894447117e-05
   },
   {
-   "formula": "=CONVERT(7.25,\"GRT\",\"tsp\")",
-   "expected": 4165153.2467532465
+   "formula": "=CONVERT(7.25,\"GRT\",\"regton\")",
+   "expected": 7.249999999999999
   },
   {
-   "formula": "=CONVERT(7.25,\"GRT\",\"Picapt^3\")",
-   "expected": 467605094399.99994
+   "formula": "=CONVERT(7.25,\"GRT\",\"tsp\")",
+   "expected": 4165153.2467532465
   },
   {
    "formula": "=CONVERT(7.25,\"GRT\",\"MTON\")",
    "expected": 18.125
   },
   {
-   "formula": "=CONVERT(7.25,\"GRT\",\"regton\")",
-   "expected": 7.249999999999999
+   "formula": "=CONVERT(7.25,\"GRT\",\"Picapt^3\")",
+   "expected": 467605094399.99994
   },
   {
    "formula": "=CONVERT(-3,\"GRT\",\"tsp\")",
    "expected": -1723511.6883116884
-  },
-  {
-   "formula": "=CONVERT(7.25,\"regton\",\"GRT\")",
-   "expected": 7.249999999999999
   },
   {
    "formula": "=CONVERT(7.25,\"regton\",\"tsp\")",
@@ -82987,8 +83639,16 @@
    "expected": 18.125
   },
   {
+   "formula": "=CONVERT(7.25,\"regton\",\"GRT\")",
+   "expected": 7.249999999999999
+  },
+  {
    "formula": "=CONVERT(-3,\"regton\",\"tsp\")",
    "expected": -1723511.6883116884
+  },
+  {
+   "formula": "=CONVERT(7.25,\"MTON\",\"regton\")",
+   "expected": 2.9
   },
   {
    "formula": "=CONVERT(7.25,\"MTON\",\"tsp\")",
@@ -82997,10 +83657,6 @@
   {
    "formula": "=CONVERT(7.25,\"MTON\",\"MTON\")",
    "expected": 7.25
-  },
-  {
-   "formula": "=CONVERT(7.25,\"MTON\",\"regton\")",
-   "expected": 2.9
   },
   {
    "formula": "=CONVERT(-3,\"MTON\",\"tsp\")",
@@ -83023,6 +83679,10 @@
    "expected": -3.0
   },
   {
+   "formula": "=CONVERT(7.25,\"us_acre\",\"ang2\")",
+   "expected": 2.933982642158833e+24
+  },
+  {
    "formula": "=CONVERT(7.25,\"us_acre\",\"uk_acre\")",
    "expected": 7.250029000087001
   },
@@ -83031,16 +83691,8 @@
    "expected": 35090.14036042109
   },
   {
-   "formula": "=CONVERT(7.25,\"us_acre\",\"ang2\")",
-   "expected": 2.933982642158833e+24
-  },
-  {
    "formula": "=CONVERT(-3,\"us_acre\",\"uk_acre\")",
    "expected": -3.000012000036
-  },
-  {
-   "formula": "=CONVERT(7.25,\"ang2\",\"ang^2\")",
-   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"ang2\",\"uk_acre\")",
@@ -83051,6 +83703,10 @@
    "expected": 1.7915068495880522e-23
   },
   {
+   "formula": "=CONVERT(7.25,\"ang2\",\"ang^2\")",
+   "expected": 7.25
+  },
+  {
    "formula": "=CONVERT(7.25,\"ang2\",\"yd^2\")",
    "expected": 8.670927835682832e-20
   },
@@ -83059,68 +83715,64 @@
    "expected": -7.41316144401496e-24
   },
   {
-   "formula": "=CONVERT(7.25,\"ang^2\",\"uk_acre\")",
-   "expected": 1.7915140156369488e-23
-  },
-  {
    "formula": "=CONVERT(7.25,\"ang^2\",\"ar\")",
    "expected": 7.25e-22
-  },
-  {
-   "formula": "=CONVERT(7.25,\"ang^2\",\"yd^2\")",
-   "expected": 8.670927835682832e-20
   },
   {
    "formula": "=CONVERT(7.25,\"ang^2\",\"ang2\")",
    "expected": 7.25
   },
   {
+   "formula": "=CONVERT(7.25,\"ang^2\",\"uk_acre\")",
+   "expected": 1.7915140156369488e-23
+  },
+  {
+   "formula": "=CONVERT(7.25,\"ang^2\",\"yd^2\")",
+   "expected": 8.670927835682832e-20
+  },
+  {
    "formula": "=CONVERT(-3,\"ang^2\",\"uk_acre\")",
    "expected": -7.41316144401496e-24
-  },
-  {
-   "formula": "=CONVERT(7.25,\"ar\",\"ang^2\")",
-   "expected": 7.25e+22
-  },
-  {
-   "formula": "=CONVERT(7.25,\"ar\",\"uk_acre\")",
-   "expected": 0.17915140156369488
   },
   {
    "formula": "=CONVERT(7.25,\"ar\",\"ft2\")",
    "expected": 7803.835052114549
   },
   {
+   "formula": "=CONVERT(7.25,\"ar\",\"uk_acre\")",
+   "expected": 0.17915140156369488
+  },
+  {
    "formula": "=CONVERT(7.25,\"ar\",\"yd^2\")",
    "expected": 867.0927835682833
+  },
+  {
+   "formula": "=CONVERT(7.25,\"ar\",\"ang^2\")",
+   "expected": 7.25e+22
   },
   {
    "formula": "=CONVERT(-3,\"ar\",\"uk_acre\")",
    "expected": -0.0741316144401496
   },
   {
-   "formula": "=CONVERT(7.25,\"ft2\",\"uk_acre\")",
-   "expected": 0.00016643709825528007
-  },
-  {
    "formula": "=CONVERT(7.25,\"ft2\",\"ar\")",
    "expected": 0.0067354704
   },
   {
-   "formula": "=CONVERT(7.25,\"ft2\",\"ft^2\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"ft2\",\"uk_acre\")",
+   "expected": 0.00016643709825528007
   },
   {
    "formula": "=CONVERT(7.25,\"ft2\",\"yd^2\")",
    "expected": 0.8055555555555556
   },
   {
-   "formula": "=CONVERT(-3,\"ft2\",\"uk_acre\")",
-   "expected": -6.887052341597796e-05
+   "formula": "=CONVERT(7.25,\"ft2\",\"ft^2\")",
+   "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"ft^2\",\"uk_acre\")",
-   "expected": 0.00016643709825528007
+   "formula": "=CONVERT(-3,\"ft2\",\"uk_acre\")",
+   "expected": -6.887052341597796e-05
   },
   {
    "formula": "=CONVERT(7.25,\"ft^2\",\"ft2\")",
@@ -83131,6 +83783,10 @@
    "expected": 6.7354704e-05
   },
   {
+   "formula": "=CONVERT(7.25,\"ft^2\",\"uk_acre\")",
+   "expected": 0.00016643709825528007
+  },
+  {
    "formula": "=CONVERT(7.25,\"ft^2\",\"yd^2\")",
    "expected": 0.8055555555555556
   },
@@ -83139,16 +83795,16 @@
    "expected": -6.887052341597796e-05
   },
   {
-   "formula": "=CONVERT(7.25,\"ha\",\"yd^2\")",
-   "expected": 86709.27835682832
+   "formula": "=CONVERT(7.25,\"ha\",\"ft^2\")",
+   "expected": 780383.5052114548
   },
   {
    "formula": "=CONVERT(7.25,\"ha\",\"uk_acre\")",
    "expected": 17.915140156369485
   },
   {
-   "formula": "=CONVERT(7.25,\"ha\",\"ft^2\")",
-   "expected": 780383.5052114548
+   "formula": "=CONVERT(7.25,\"ha\",\"yd^2\")",
+   "expected": 86709.27835682832
   },
   {
    "formula": "=CONVERT(7.25,\"ha\",\"in2\")",
@@ -83159,88 +83815,88 @@
    "expected": -7.4131614440149605
   },
   {
-   "formula": "=CONVERT(7.25,\"in2\",\"uk_acre\")",
-   "expected": 1.1558131823283339e-06
-  },
-  {
-   "formula": "=CONVERT(7.25,\"in2\",\"yd^2\")",
-   "expected": 0.0055941358024691355
-  },
-  {
    "formula": "=CONVERT(7.25,\"in2\",\"ha\")",
    "expected": 4.67741e-07
+  },
+  {
+   "formula": "=CONVERT(7.25,\"in2\",\"uk_acre\")",
+   "expected": 1.1558131823283339e-06
   },
   {
    "formula": "=CONVERT(7.25,\"in2\",\"in^2\")",
    "expected": 7.25
   },
   {
+   "formula": "=CONVERT(7.25,\"in2\",\"yd^2\")",
+   "expected": 0.0055941358024691355
+  },
+  {
    "formula": "=CONVERT(-3,\"in2\",\"uk_acre\")",
    "expected": -4.782675237220692e-07
-  },
-  {
-   "formula": "=CONVERT(7.25,\"in^2\",\"uk_acre\")",
-   "expected": 1.1558131823283339e-06
-  },
-  {
-   "formula": "=CONVERT(7.25,\"in^2\",\"ly2\")",
-   "expected": 5.225839891965967e-35
-  },
-  {
-   "formula": "=CONVERT(7.25,\"in^2\",\"yd^2\")",
-   "expected": 0.0055941358024691355
   },
   {
    "formula": "=CONVERT(7.25,\"in^2\",\"in2\")",
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(-3,\"in^2\",\"uk_acre\")",
-   "expected": -4.782675237220692e-07
+   "formula": "=CONVERT(7.25,\"in^2\",\"uk_acre\")",
+   "expected": 1.1558131823283339e-06
   },
   {
-   "formula": "=CONVERT(7.25,\"ly2\",\"yd^2\")",
-   "expected": 7.7609504704216e+32
+   "formula": "=CONVERT(7.25,\"in^2\",\"yd^2\")",
+   "expected": 0.0055941358024691355
+  },
+  {
+   "formula": "=CONVERT(7.25,\"in^2\",\"ly2\")",
+   "expected": 5.225839891965967e-35
+  },
+  {
+   "formula": "=CONVERT(-3,\"in^2\",\"uk_acre\")",
+   "expected": -4.782675237220692e-07
   },
   {
    "formula": "=CONVERT(7.25,\"ly2\",\"uk_acre\")",
    "expected": 1.603502163310248e+29
   },
   {
+   "formula": "=CONVERT(7.25,\"ly2\",\"in^2\")",
+   "expected": 1.0058191809666394e+36
+  },
+  {
    "formula": "=CONVERT(7.25,\"ly2\",\"ly^2\")",
    "expected": 7.250000000000001
   },
   {
-   "formula": "=CONVERT(7.25,\"ly2\",\"in^2\")",
-   "expected": 1.0058191809666394e+36
+   "formula": "=CONVERT(7.25,\"ly2\",\"yd^2\")",
+   "expected": 7.7609504704216e+32
   },
   {
    "formula": "=CONVERT(-3,\"ly2\",\"uk_acre\")",
    "expected": -6.635181365421715e+28
   },
   {
-   "formula": "=CONVERT(7.25,\"ly^2\",\"uk_acre\")",
-   "expected": 1.603502163310248e+29
-  },
-  {
    "formula": "=CONVERT(7.25,\"ly^2\",\"ly2\")",
    "expected": 7.250000000000001
-  },
-  {
-   "formula": "=CONVERT(7.25,\"ly^2\",\"yd^2\")",
-   "expected": 7.7609504704216e+32
   },
   {
    "formula": "=CONVERT(7.25,\"ly^2\",\"m2\")",
    "expected": 6.489143027924371e+32
   },
   {
+   "formula": "=CONVERT(7.25,\"ly^2\",\"uk_acre\")",
+   "expected": 1.603502163310248e+29
+  },
+  {
+   "formula": "=CONVERT(7.25,\"ly^2\",\"yd^2\")",
+   "expected": 7.7609504704216e+32
+  },
+  {
    "formula": "=CONVERT(-3,\"ly^2\",\"uk_acre\")",
    "expected": -6.635181365421715e+28
   },
   {
-   "formula": "=CONVERT(7.25,\"m2\",\"yd^2\")",
-   "expected": 8.670927835682832
+   "formula": "=CONVERT(7.25,\"m2\",\"m^2\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"m2\",\"uk_acre\")",
@@ -83251,36 +83907,32 @@
    "expected": 8.100068032683314e-32
   },
   {
-   "formula": "=CONVERT(7.25,\"m2\",\"m^2\")",
-   "expected": 7.25
+   "formula": "=CONVERT(7.25,\"m2\",\"yd^2\")",
+   "expected": 8.670927835682832
   },
   {
    "formula": "=CONVERT(-3,\"m2\",\"uk_acre\")",
    "expected": -0.000741316144401496
   },
   {
-   "formula": "=CONVERT(7.25,\"m^2\",\"Morgen\")",
-   "expected": 0.0029000000000000002
+   "formula": "=CONVERT(7.25,\"m^2\",\"m2\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"m^2\",\"uk_acre\")",
    "expected": 0.0017915140156369487
   },
   {
+   "formula": "=CONVERT(7.25,\"m^2\",\"Morgen\")",
+   "expected": 0.0029000000000000002
+  },
+  {
    "formula": "=CONVERT(7.25,\"m^2\",\"yd^2\")",
    "expected": 8.670927835682832
   },
   {
-   "formula": "=CONVERT(7.25,\"m^2\",\"m2\")",
-   "expected": 7.25
-  },
-  {
    "formula": "=CONVERT(-3,\"m^2\",\"uk_acre\")",
    "expected": -0.000741316144401496
-  },
-  {
-   "formula": "=CONVERT(7.25,\"Morgen\",\"uk_acre\")",
-   "expected": 4.478785039092371
   },
   {
    "formula": "=CONVERT(7.25,\"Morgen\",\"m^2\")",
@@ -83291,6 +83943,10 @@
    "expected": 0.006998101623581831
   },
   {
+   "formula": "=CONVERT(7.25,\"Morgen\",\"uk_acre\")",
+   "expected": 4.478785039092371
+  },
+  {
    "formula": "=CONVERT(7.25,\"Morgen\",\"yd^2\")",
    "expected": 21677.31958920708
   },
@@ -83299,52 +83955,52 @@
    "expected": -1.8532903610037401
   },
   {
-   "formula": "=CONVERT(7.25,\"mi2\",\"uk_acre\")",
-   "expected": 4640.0
-  },
-  {
    "formula": "=CONVERT(7.25,\"mi2\",\"mi^2\")",
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"mi2\",\"yd^2\")",
-   "expected": 22457600.0
+   "formula": "=CONVERT(7.25,\"mi2\",\"uk_acre\")",
+   "expected": 4640.0
   },
   {
    "formula": "=CONVERT(7.25,\"mi2\",\"Morgen\")",
    "expected": 7510.9655199744
   },
   {
-   "formula": "=CONVERT(-3,\"mi2\",\"uk_acre\")",
-   "expected": -1920.0
+   "formula": "=CONVERT(7.25,\"mi2\",\"yd^2\")",
+   "expected": 22457600.0
   },
   {
-   "formula": "=CONVERT(7.25,\"mi^2\",\"uk_acre\")",
-   "expected": 4640.0
+   "formula": "=CONVERT(-3,\"mi2\",\"uk_acre\")",
+   "expected": -1920.0
   },
   {
    "formula": "=CONVERT(7.25,\"mi^2\",\"mi2\")",
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"mi^2\",\"Nmi2\")",
-   "expected": 5.474617890161357
+   "formula": "=CONVERT(7.25,\"mi^2\",\"uk_acre\")",
+   "expected": 4640.0
   },
   {
    "formula": "=CONVERT(7.25,\"mi^2\",\"yd^2\")",
    "expected": 22457600.0
   },
   {
+   "formula": "=CONVERT(7.25,\"mi^2\",\"Nmi2\")",
+   "expected": 5.474617890161357
+  },
+  {
    "formula": "=CONVERT(-3,\"mi^2\",\"uk_acre\")",
    "expected": -1920.0
   },
   {
-   "formula": "=CONVERT(7.25,\"Nmi2\",\"uk_acre\")",
-   "expected": 6144.721088289233
-  },
-  {
    "formula": "=CONVERT(7.25,\"Nmi2\",\"mi^2\")",
    "expected": 9.601126700451927
+  },
+  {
+   "formula": "=CONVERT(7.25,\"Nmi2\",\"uk_acre\")",
+   "expected": 6144.721088289233
   },
   {
    "formula": "=CONVERT(7.25,\"Nmi2\",\"yd^2\")",
@@ -83363,24 +84019,20 @@
    "expected": 6144.721088289233
   },
   {
-   "formula": "=CONVERT(7.25,\"Nmi^2\",\"Pica2\")",
-   "expected": 199810143121086.28
+   "formula": "=CONVERT(7.25,\"Nmi^2\",\"yd^2\")",
+   "expected": 29740450.06731989
   },
   {
    "formula": "=CONVERT(7.25,\"Nmi^2\",\"Nmi2\")",
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"Nmi^2\",\"yd^2\")",
-   "expected": 29740450.06731989
+   "formula": "=CONVERT(7.25,\"Nmi^2\",\"Pica2\")",
+   "expected": 199810143121086.28
   },
   {
    "formula": "=CONVERT(-3,\"Nmi^2\",\"uk_acre\")",
    "expected": -2542.6432089472687
-  },
-  {
-   "formula": "=CONVERT(7.25,\"Pica2\",\"Picapt2\")",
-   "expected": 7.25
   },
   {
    "formula": "=CONVERT(7.25,\"Pica2\",\"uk_acre\")",
@@ -83395,6 +84047,10 @@
    "expected": 2.63062220861064e-13
   },
   {
+   "formula": "=CONVERT(7.25,\"Pica2\",\"Picapt2\")",
+   "expected": 7.25
+  },
+  {
    "formula": "=CONVERT(-3,\"Pica2\",\"uk_acre\")",
    "expected": -9.225839577972011e-11
   },
@@ -83407,19 +84063,19 @@
    "expected": 2.2295778980099032e-10
   },
   {
-   "formula": "=CONVERT(7.25,\"Picapt2\",\"Pica2\")",
-   "expected": 7.25
-  },
-  {
    "formula": "=CONVERT(7.25,\"Picapt2\",\"yd^2\")",
    "expected": 1.0791157026367932e-06
+  },
+  {
+   "formula": "=CONVERT(7.25,\"Picapt2\",\"Pica2\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(-3,\"Picapt2\",\"uk_acre\")",
    "expected": -9.225839577972011e-11
   },
   {
-   "formula": "=CONVERT(7.25,\"Pica^2\",\"Picapt2\")",
+   "formula": "=CONVERT(7.25,\"Pica^2\",\"Picapt^2\")",
    "expected": 7.25
   },
   {
@@ -83431,7 +84087,7 @@
    "expected": 1.0791157026367932e-06
   },
   {
-   "formula": "=CONVERT(7.25,\"Pica^2\",\"Picapt^2\")",
+   "formula": "=CONVERT(7.25,\"Pica^2\",\"Picapt2\")",
    "expected": 7.25
   },
   {
@@ -83459,16 +84115,16 @@
    "expected": -9.225839577972011e-11
   },
   {
+   "formula": "=CONVERT(7.25,\"yd2\",\"Picapt^2\")",
+   "expected": 48708864.0
+  },
+  {
    "formula": "=CONVERT(7.25,\"yd2\",\"uk_acre\")",
    "expected": 0.0014979338842975205
   },
   {
    "formula": "=CONVERT(7.25,\"yd2\",\"yd^2\")",
    "expected": 7.249999999999999
-  },
-  {
-   "formula": "=CONVERT(7.25,\"yd2\",\"Picapt^2\")",
-   "expected": 48708864.0
   },
   {
    "formula": "=CONVERT(-3,\"yd2\",\"uk_acre\")",
@@ -83491,24 +84147,24 @@
    "expected": -0.0006198347107438017
   },
   {
-   "formula": "=CONVERT(7.25,\"bit\",\"bit\")",
-   "expected": 7.25
-  },
-  {
    "formula": "=CONVERT(7.25,\"bit\",\"byte\")",
    "expected": 0.90625
+  },
+  {
+   "formula": "=CONVERT(7.25,\"bit\",\"bit\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(-3,\"bit\",\"bit\")",
    "expected": -3.0
   },
   {
-   "formula": "=CONVERT(7.25,\"byte\",\"bit\")",
-   "expected": 58.0
-  },
-  {
    "formula": "=CONVERT(7.25,\"byte\",\"byte\")",
    "expected": 7.25
+  },
+  {
+   "formula": "=CONVERT(7.25,\"byte\",\"bit\")",
+   "expected": 58.0
   },
   {
    "formula": "=CONVERT(-3,\"byte\",\"bit\")",
@@ -83531,16 +84187,16 @@
    "expected": -3.0
   },
   {
-   "formula": "=CONVERT(7.25,\"kn\",\"m/h\")",
-   "expected": 13427.000000000002
-  },
-  {
    "formula": "=CONVERT(7.25,\"kn\",\"admkn\")",
    "expected": 7.245367972095594
   },
   {
    "formula": "=CONVERT(7.25,\"kn\",\"mph\")",
    "expected": 8.343150998170684
+  },
+  {
+   "formula": "=CONVERT(7.25,\"kn\",\"m/h\")",
+   "expected": 13427.000000000002
   },
   {
    "formula": "=CONVERT(-3,\"kn\",\"admkn\")",
@@ -83551,10 +84207,6 @@
    "expected": 7.25
   },
   {
-   "formula": "=CONVERT(7.25,\"m/h\",\"kn\")",
-   "expected": 0.003914686825053995
-  },
-  {
    "formula": "=CONVERT(7.25,\"m/h\",\"admkn\")",
    "expected": 0.003912185730073215
   },
@@ -83563,36 +84215,40 @@
    "expected": 0.004504941143720671
   },
   {
+   "formula": "=CONVERT(7.25,\"m/h\",\"kn\")",
+   "expected": 0.003914686825053995
+  },
+  {
    "formula": "=CONVERT(-3,\"m/h\",\"admkn\")",
    "expected": -0.0016188354745130542
-  },
-  {
-   "formula": "=CONVERT(7.25,\"m/hr\",\"m/h\")",
-   "expected": 7.25
-  },
-  {
-   "formula": "=CONVERT(7.25,\"m/hr\",\"admkn\")",
-   "expected": 0.003912185730073215
   },
   {
    "formula": "=CONVERT(7.25,\"m/hr\",\"m/s\")",
    "expected": 0.002013888888888889
   },
   {
+   "formula": "=CONVERT(7.25,\"m/hr\",\"admkn\")",
+   "expected": 0.003912185730073215
+  },
+  {
    "formula": "=CONVERT(7.25,\"m/hr\",\"mph\")",
    "expected": 0.004504941143720671
+  },
+  {
+   "formula": "=CONVERT(7.25,\"m/hr\",\"m/h\")",
+   "expected": 7.25
   },
   {
    "formula": "=CONVERT(-3,\"m/hr\",\"admkn\")",
    "expected": -0.0016188354745130542
   },
   {
-   "formula": "=CONVERT(7.25,\"m/s\",\"m/hr\")",
-   "expected": 26100.0
-  },
-  {
    "formula": "=CONVERT(7.25,\"m/s\",\"m/sec\")",
    "expected": 7.25
+  },
+  {
+   "formula": "=CONVERT(7.25,\"m/s\",\"m/hr\")",
+   "expected": 26100.0
   },
   {
    "formula": "=CONVERT(7.25,\"m/s\",\"admkn\")",
@@ -83607,12 +84263,12 @@
    "expected": -5.827807708246996
   },
   {
-   "formula": "=CONVERT(7.25,\"m/sec\",\"admkn\")",
-   "expected": 14.083868628263573
-  },
-  {
    "formula": "=CONVERT(7.25,\"m/sec\",\"m/s\")",
    "expected": 7.25
+  },
+  {
+   "formula": "=CONVERT(7.25,\"m/sec\",\"admkn\")",
+   "expected": 14.083868628263573
   },
   {
    "formula": "=CONVERT(7.25,\"m/sec\",\"mph\")",
@@ -127893,6 +128549,39 @@
   }
  ],
  "uncalculated": [
-  94
+  94,
+  6757,
+  6758,
+  6760,
+  6761,
+  6762,
+  6764,
+  6765,
+  6766,
+  6768,
+  6769,
+  6770,
+  6772,
+  6773,
+  6774,
+  6776,
+  6777,
+  6778,
+  6780,
+  6781,
+  6782,
+  6784,
+  6785,
+  6786,
+  6788,
+  6789,
+  6790,
+  6792,
+  6793,
+  6794,
+  6796,
+  6797,
+  6798,
+  6800
  ]
 }
