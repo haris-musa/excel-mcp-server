@@ -10,7 +10,6 @@ from openpyxl.worksheet.worksheet import Worksheet
 from pivot_cases import SOURCES
 
 from excel_mcp.calc.engine import Engine
-from excel_mcp.calc.values import ExcelError
 from excel_mcp.config import Limits
 from excel_mcp.operations import pivot
 from excel_mcp.operations.pivot import PivotRequest
@@ -35,8 +34,7 @@ def calculated(workbook: Workbook, sheet: Worksheet, area: CellRange) -> dict[st
     ):
         for cell in row:
             if cell.data_type == "f":
-                result = engine.calculate(sheet, cell.row, cell.column)
-                found[cell.coordinate] = result.code if isinstance(result, ExcelError) else result
+                found[cell.coordinate] = engine.calculate(sheet, cell.row, cell.column)
     return found
 
 

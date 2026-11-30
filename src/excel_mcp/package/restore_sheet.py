@@ -125,6 +125,9 @@ def _cell_edit(restorer: "Restorer", mark: CellMark) -> CellEdit:
             kind, text = cached
             attrs = _TYPE_ATTRIBUTE.sub("", attrs) + ("" if kind == "n" else f' t="{kind}"')
             body = _EMPTY_VALUE.sub("", body) + f"<v>{escape(text)}</v>"
+        if mark.empty_text and unchanged:
+            attrs = _TYPE_ATTRIBUTE.sub("", attrs) + ' t="inlineStr"'
+            body = "<is><t></t></is>"
         extra = (f' cm="{cm}"' if cm else "") + (f' vm="{vm}"' if vm else "")
         return attrs + extra, body
 

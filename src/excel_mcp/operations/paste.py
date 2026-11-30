@@ -6,6 +6,7 @@ from copy import copy
 from typing import Any, Literal
 
 from openpyxl.cell.cell import Cell
+from openpyxl.cell.rich_text import CellRichText
 from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token
 from openpyxl.formula.translate import Translator
@@ -93,6 +94,9 @@ def _paste_content(
         if isinstance(value, ExcelError):
             cell.value = value.code
             cell.data_type = "e"
+        elif value == "":
+            # A nonempty rich-text container prevents openpyxl writing a blank cell.
+            cell.value = CellRichText([""])
         else:
             cell.value = _serial(value) if isinstance(value, dt.date) else value
             if isinstance(value, str):

@@ -14,7 +14,6 @@ from typing import BinaryIO, TypeVar, cast
 from xml.etree.ElementTree import ParseError
 
 from openpyxl import Workbook, load_workbook
-from openpyxl.cell.rich_text import CellRichText
 from openpyxl.chart import AreaChart
 from openpyxl.workbook.properties import CalcProperties
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
@@ -360,20 +359,7 @@ def serialize(workbook: Workbook, max_bytes: int, lazy: LazyEdit | None) -> byte
         package.prepare(workbook)
         if lazy:
             lazy.freeze(workbook)
-        empty_text = [
-            cell
-            for sheet in workbook.worksheets
-            for cell in held_cells(sheet).values()
-            if cell.data_type == "s" and cell.value == ""
-        ]
-        # openpyxl otherwise writes an empty <c> and Excel sees a blank cell.
-        for cell in empty_text:
-            cell.value = CellRichText([""])
-        try:
-            workbook.save(buffer)
-        finally:
-            for cell in empty_text:
-                cell.value = ""
+        workbook.save(buffer)
     except Exception as error:
         # openpyxl reports invalid workbook states with many exception types.
         raise WorkbookError(f"Could not save the workbook: {error}") from None

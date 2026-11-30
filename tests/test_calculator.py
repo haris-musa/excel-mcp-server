@@ -95,6 +95,10 @@ async def test_paste_values_preserves_error_type(tmp_path: Path) -> None:
             {"path": path.name, "sheet": "Sheet", "range": "A1:A3", "at": "B1", "paste": "values"},
         )
         assert not result.is_error, result.content
+        edited = await client.call_tool(
+            "write_range", {"path": path.name, "sheet": "Sheet", "at": "C3", "rows": [[123]]}
+        )
+        assert not edited.is_error, edited.content
     actual = load_workbook(path)
     try:
         assert actual.active["B1"].data_type == "e"

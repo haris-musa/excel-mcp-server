@@ -61,6 +61,10 @@ _SHEET_RELS = {
 }
 _MARKED_CELL = re.compile(rb'<c\s[^>]*?\s(?:cm|vm)="[^"]*"[^>]*?(/?)>')
 _VALUE = re.compile(r"<v>(.*?)</v>", re.S)
+_EMPTY_INLINE = re.compile(
+    rb"<c\s([^>]*)>\s*<is>\s*(?:<r>\s*)?"
+    rb"(?:<t\s*/>|<t>\s*</t>)\s*(?:</r>\s*)?</is>\s*</c>"
+)
 _EXTENSION_LIST = re.compile(r"<extLst>.*</extLst>", re.S)
 
 
@@ -89,6 +93,21 @@ def capture_sheet(reader: Reader, name: str, sheet: Worksheet, keep_vml: bool) -
     package.links = reader.links(name, lambda rel: _keeps(rel, referenced, comments))
     if b' cm="' in data or b' vm="' in data:
         package.marks = _marks(data, sheet)
+    if b"inlineStr" in data:
+        marked = {id(mark.cell): mark for mark in package.marks}
+        for found in _EMPTY_INLINE.finditer(data):
+            values = attributes(found[1].decode("utf-8"))
+            if values.get("t") != "inlineStr" or "r" not in values:
+                continue
+            cell = sheet._cells.get(coordinate_to_tuple(values["r"]))
+            if isinstance(cell, Cell) and cell.value == "":
+                mark = marked.get(id(cell))
+                if mark is None:
+                    package.marks.append(
+                        CellMark(cell, value=(cell.value, cell.data_type), empty_text=True)
+                    )
+                else:
+                    mark.empty_text = True
     for rel in reader.rels(name):
         if rel.id in comments and rel.target in reader.names:
             if keep_vml:

@@ -60,6 +60,7 @@ class CellMark:
     value: Any = None
     cached: tuple[str, str] | None = None
     spill: list[tuple[Cell, Any]] = field(default_factory=list)
+    empty_text: bool = False
 
 
 @dataclass(eq=False)
