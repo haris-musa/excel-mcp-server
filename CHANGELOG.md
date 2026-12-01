@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.3.8] - 2026-12-01
+
 ### Fixed
 
 - `export_csv` with `formatted` shows a cell in an elapsed-time format such as `[h]:mm` as Excel
@@ -875,7 +877,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.7...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.8...HEAD
+[2.3.8]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.7...v2.3.8
 [2.3.7]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.6...v2.3.7
 [2.3.6]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.5...v2.3.6
 [2.3.5]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.4...v2.3.5
