@@ -396,6 +396,44 @@ async def test_export_formatted_shows_elapsed_time_as_excel_does(
     )
 
 
+async def test_export_formatted_writes_hashes_where_excel_cannot_show_a_number(
+    call: ToolCall, files: Path
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.title = "Odd"
+    column = [
+        (-0.5, "[h]:mm"),
+        (3000000, "[h]:mm"),
+        (-1, "yyyy-mm-dd"),
+        (50, "[>100]0;[<0]0"),
+        (-0.5, "h:mm"),
+    ]
+    for row, (value, number_format) in enumerate(column, start=1):
+        sheet.cell(row, 1, value).number_format = number_format
+    workbook.save(files / "odd.xlsx")
+    await call(
+        "export_csv", path="odd.xlsx", sheet="Odd", csv_path="out.csv", formatted=True
+    )  # Excel's own Save As CSV writes 255 #s for each, whatever the column width
+    assert (files / "out.csv").read_bytes().decode("utf-8") == ("#" * 255 + "\r\n") * 5
+
+
+async def test_export_formatted_refuses_a_format_excel_shows_inconsistently(
+    call_error: ToolCall, files: Path
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.cell(1, 1, 1.5).number_format = "d [h]:mm"
+    workbook.save(files / "days.xlsx")
+    message = await call_error(
+        "export_csv", path="days.xlsx", sheet="Sheet", csv_path="out.csv", formatted=True
+    )
+    assert "A1 cannot be written as displayed" in message
+    assert "formatted=false" in message
+
+
 async def test_export_computes_formulas_and_pads_ranges(
     call: ToolCall, rich: Path, files: Path
 ) -> None:

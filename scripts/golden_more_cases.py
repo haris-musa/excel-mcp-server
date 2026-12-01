@@ -3567,3 +3567,15 @@ MORE += [
     f'=INDIRECT("Data!C{_AR_CELL}")',
     f'=INDIRECT("Data!C{_FW_CELL}")',
 ]
+
+# Elapsed-time formats ([h], [m], [s]) alone, mixed with date parts, and M after seconds.
+_ELAPSED_VALUES = ["1.5", "2.7654321", "-0.5", "3000000"]
+_ELAPSED_FORMATS = [
+    "[h]", "[hh]", "[h]\"\"h\"\"", "\"\"x\"\"[h]", " [h]", "[s].0", "[s].00", "[h]:mm:ss;@",
+    "[h]:mm AM/PM", "[h] AM/PM", "[h]:[mm]", "[h] [s]", "h [h]", "h [mm]", "h:mm [ss]",
+    "d [h]:mm", "dd [hh]:mm:ss", "yyyy-mm-dd [h]", "mmm [h]", "m [s]", "s [h]", "mm:ss [h]",
+    "[mm] h", "[ss] h", "[mm]:ss h", "[s] m", "[h] d", "[h] m", "[h]:mm d", "[h] mm s",
+    "[m] ss.0 m", "[h] ss m", "s m", "s mm", "ss d m", "ss \"\"x\"\" m", "yy s m", "m s m",
+    "mm:ss m", "h:mm:ss m", "ss mmm",
+]  # fmt: skip
+MORE += [f'=TEXT({v},"{f}")' for f in _ELAPSED_FORMATS for v in _ELAPSED_VALUES]

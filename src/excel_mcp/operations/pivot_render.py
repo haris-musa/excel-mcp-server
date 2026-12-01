@@ -4,7 +4,7 @@ import datetime as dt
 from dataclasses import dataclass
 
 from excel_mcp.calc.textformat import format_number
-from excel_mcp.calc.values import ExcelError, UncalculableError
+from excel_mcp.calc.values import ExcelError, FormulaError, UncalculableError
 from excel_mcp.operations.pivot_axis import Axis, Line, axis_items
 from excel_mcp.operations.pivot_fields import AxisField, item_text
 from excel_mcp.operations.pivot_options import Layout
@@ -192,6 +192,8 @@ def _caption(field: AxisField, position: int) -> str:
         figure = serial(value) if isinstance(value, dt.datetime) else value
         try:
             return format_number(figure, field.number_format)
+        except FormulaError:  # a number the format cannot show, such as a negative date
+            return ""
         except UncalculableError:  # a format the calculator cannot write; Excel rewrites it
             pass
     return item_text(value)

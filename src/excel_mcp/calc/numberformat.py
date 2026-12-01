@@ -20,6 +20,7 @@ _DATE_WORD = re.compile(
     r"(?i:yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|AM/PM|A/P)|ee|e"
 )
 _HAS_DATE = re.compile(r"(?i:[ydhsm]|AM/PM|A/P)|e|§")
+_TIME_RANK = {"h": 3, "m": 2, "s": 1}
 _LITERALS = set("$-+/():!^&'~{}<>= ")
 _SYSTEM_FORMATS = {"F800": "d mmmm, yyyy", "F400": "h:mm:ss AM/PM"}
 _MONTHS = [
@@ -157,9 +158,10 @@ def format_value(value: float | str, fmt: str) -> str:
         return ""
     negative = value < 0 and minus
     if kinds & {"date", "elapsed"}:
-        lone = _lone_minutes_or_seconds(section.items)
+        lone = _lone_elapsed(section.items)
         if value < 0 and not lone:
             raise FormulaError(VALUE)
+        _check_elapsed(section.items)
         return section.prefix + _date(value, section.items, lone, negative=value < 0)
     magnitude = abs(value)
     if ("num", "@") in section.items:
@@ -440,10 +442,39 @@ def _digits_of(count: int) -> str:
     return str(kept) + "0" * (len(text) - 15)
 
 
-def _lone_minutes_or_seconds(items: list[Item]) -> bool:
-    """[m], [mm], [s] or [ss] alone count units without Excel's limits on dates."""
+def _lone_elapsed(items: list[Item]) -> bool:
+    """[h], [m] or [s] alone, without fractions of a second, count past Excel's date limits."""
     marks = [item for item in items if item[0] in ("date", "elapsed")]
-    return len(marks) == 1 and marks[0][0] == "elapsed" and marks[0][1][0] in "ms"
+    return len(marks) == 1 and marks[0][0] == "elapsed" and not _subsecond_digits(items)
+
+
+def _check_elapsed(items: list[Item]) -> None:
+    """Refuse the elapsed-time formats that Excel refuses or shows inconsistently.
+
+    Excel gives #VALUE! for two elapsed units, an elapsed unit with AM/PM, or a time unit at
+    least as large before it. Any other date part before it, or a larger time unit after it,
+    makes Excel show numbers that follow no rule.
+    """
+    marks = [i for i, (kind, _) in enumerate(items) if kind in ("date", "elapsed")]
+    elapsed = [i for i in marks if items[i][0] == "elapsed"]
+    if not elapsed:
+        return
+    if len(elapsed) > 1 or any(items[i][1].lower() in ("am/pm", "a/p") for i in marks):
+        raise FormulaError(VALUE)
+    rank = _TIME_RANK[items[elapsed[0]][1][0].lower()]
+    before = [i for i in marks if i < elapsed[0]]
+    if any(_time_rank(items, i) >= rank for i in before):
+        raise FormulaError(VALUE)
+    if before or any(_time_rank(items, i) > rank for i in marks if i > elapsed[0]):
+        raise UncalculableError("an elapsed-time format that Excel shows inconsistently")
+
+
+def _time_rank(items: list[Item], index: int) -> int:
+    """3 for hours, 2 for minutes, 1 for seconds, 0 for a date part."""
+    unit = items[index][1].lower()
+    if unit in ("m", "mm") and items[index][0] == "date" and not _is_minute(items, index):
+        return 0
+    return _TIME_RANK.get(unit[0], 0)
 
 
 def _date(value: float, items: list[Item], lone: bool = False, *, negative: bool = False) -> str:
@@ -499,11 +530,18 @@ def _subsecond_digits(items: list[Item]) -> int:
 
 
 def _is_minute(items: list[Item], index: int) -> bool:
-    def units(group: list[Item]) -> list[str]:
-        return [i[1].lower()[0] for i in group if i[0] in ("date", "elapsed")]
-
-    before, after = units(items[:index]), units(items[index + 1 :])
-    return bool((before and before[-1] == "h") or (after and after[0] == "s"))
+    """M or MM is a minute after an hour, before a second, or after a second if no minute came
+    first; otherwise it is a month."""
+    marks = [i for i, (kind, _) in enumerate(items) if kind in ("date", "elapsed")]
+    before = [i for i in marks if i < index]
+    after = [i for i in marks if i > index]
+    if before and items[before[-1]][1][0].lower() == "h":
+        return True
+    if after and items[after[0]][0] == "date" and items[after[0]][1].lower() in ("s", "ss"):
+        return True  # not before an elapsed [s], which Excel reads as a month and a duration
+    return any(items[i][1][0].lower() == "s" for i in before) and not any(
+        _time_rank(items, i) == _TIME_RANK["m"] for i in before
+    )
 
 
 def _date_part(

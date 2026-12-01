@@ -110,6 +110,15 @@ FLAGS = {
         [dt.timedelta(hours=36), dt.timedelta(hours=1.5)],
         {**DATES, "containsString": "0"},
     ),
+    "durations and a negative one": (
+        [dt.timedelta(hours=36), dt.timedelta(hours=-12)],
+        {
+            "containsSemiMixedTypes": "0",
+            "containsString": "0",
+            "containsDate": "1",
+            "containsMixedTypes": "1",
+        },
+    ),
     "only blanks": (
         [None, None],
         {"containsNonDate": "0", "containsString": "0", "containsBlank": "1"},
@@ -231,6 +240,24 @@ async def test_row_labels_of_every_type_and_figures_over_text_booleans_and_error
         ["(blank)", 6, 1, 6, 6, 6],
         ["Grand Total", NA, NA, NA, NA, NA],
     ]
+
+
+async def test_a_negative_duration_stays_a_number_with_the_caption_excel_gives_it(
+    call: ToolCall, files: Path
+) -> None:
+    rows = [["Hours", "Kind", "N"], [-0.5, "a", 1], [1.5, "b", 2], [-0.5, "b", 3]]
+    path = book(files, rows)
+    workbook = load_workbook(files / path)
+    for row in range(2, 5):
+        workbook["Data"].cell(row, 1).number_format = "[h]:mm"
+    workbook.save(files / path)
+    await make(call, path, rows, row_fields=["Hours", "Kind"], value_fields=[{"field": "N"}])
+    # A date before 1900 in the cache stopped Excel from opening the file.
+    assert "1899-12-29" not in part(files, path, "xl/pivotCache/pivotCacheDefinition1.xml")
+    half_day = dt.timedelta(hours=12)
+    assert grid(files, path, "A2:A6") == [
+        [-half_day], [None], [" Total"], [3 * half_day], ["36:00 Total"]
+    ]  # fmt: skip
 
 
 async def test_records_are_written_with_the_type_of_each_cell(call: ToolCall, files: Path) -> None:
