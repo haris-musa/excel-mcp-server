@@ -407,9 +407,20 @@ executables trusted by the server operator. Extra arguments can be supplied with
 With an external calculator configured, value reads and formula-dependent edits
 use its results. Edits are recalculated before publication, including spills. A
 calculation failure leaves the original file intact and is reported to the caller.
-Goal Seek and the `evaluate` mode of Trace Formula currently need capabilities
-outside this XLSX protocol and return an explicit error. Dependency tracing is
-still available.
+External calculators can also support two optional operations. The server still sends
+one XLSX on stdin. These operations return UTF-8 JSON on stdout. The arguments below
+follow any `--calculator-arg` values and precede any selected profile argument.
+
+| Arguments | JSON result |
+| --- | --- |
+| `--goal-seek SHEET FORMULA_CELL CHANGING_CELL TARGET` | `converged` (boolean), `value` (proposed numeric input), `result` (formula value), `iterations` (1–100) |
+| `--evaluate-formula SHEET CELL LIMIT` | `steps` (ordered `{"expr": "…", "value": "…"}` entries, including the final value), `more` (count of omitted steps) |
+
+Both operations may return `{"error": "reason"}` for a workbook or formula they cannot handle.
+An executable that does not implement an operation can exit nonzero. The server reports
+that failure. Goal Seek writes the proposed input only if the recalculated workbook
+still reaches the target within 0.001. Formula evaluation only reads the workbook.
+Dependency tracing remains available for all calculators.
 
 An operator can register optional profile arguments with
 `--calculator-profile PROFILE=ARG`. A client may then send the configured name in

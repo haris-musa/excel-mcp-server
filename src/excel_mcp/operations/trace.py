@@ -13,7 +13,7 @@ from excel_mcp.calc.dependencies import Dependents, Rect, precedents
 from excel_mcp.calc.engine import Engine
 from excel_mcp.calc.steps import evaluate, sheet_text, shown
 from excel_mcp.calc.values import UncalculableError
-from excel_mcp.errors import InvalidArgumentError
+from excel_mcp.errors import InvalidArgumentError, WorkbookError
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, CellRange, parse_range
 from excel_mcp.workspace import Workspace, get_sheet
 
@@ -48,10 +48,20 @@ def trace_formula(
     if direction == "evaluate" and (area.size != 1 or all_levels):
         raise InvalidArgumentError("evaluate takes one cell and no all_levels.")
     if direction == "evaluate" and workspace.calculator is not None:
-        raise InvalidArgumentError(
-            "Step-by-step evaluation is unavailable with the configured calculator. "
-            "Read the current result or trace the precedent cells."
-        )
+        with workspace.read_lazy(path) as (_, formulas):
+            home = get_sheet(formulas, sheet)
+            cell = home.cell(area.min_row, area.min_col)
+            if cell.data_type != "f":
+                raise InvalidArgumentError(f"{range} holds no formula.")
+            trace = workspace.calculator.formula_tool(
+                workspace.resolve_existing(path),
+                ("--evaluate-formula", home.title, cell.coordinate, str(MAX_STEPS)),
+                "evaluate the formula",
+                Trace,
+            )
+        if not 1 <= len(trace.steps) <= MAX_STEPS or trace.more < 0 or trace.cells or trace.unknown:
+            raise WorkbookError("The configured calculator returned an invalid formula trace.")
+        return trace
     limit = workspace.limits.max_cells
     with workspace.read_lazy(path) as (stored, formulas):
         engine = Engine(stored, formulas, workspace.display(workspace.resolve(path)))

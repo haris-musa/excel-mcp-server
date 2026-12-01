@@ -1,16 +1,22 @@
 """Goal Seek: change one cell until a formula elsewhere reaches a value."""
 
+import io
+import math
+from datetime import date, time, timedelta
+
+from openpyxl import load_workbook
 from openpyxl.cell.cell import Cell, MergedCell
+from openpyxl.utils.datetime import to_excel
 from openpyxl.worksheet.worksheet import Worksheet
 from pydantic import BaseModel
 
 from excel_mcp.calc.cells import CellKey, constant
 from excel_mcp.calc.dependencies import Dependents, Rect, precedents
 from excel_mcp.calc.engine import Engine
-from excel_mcp.calc.solver import seek
+from excel_mcp.calc.solver import MAX_CHANGE, MAX_ITERATIONS, seek
 from excel_mcp.calc.steps import shown
 from excel_mcp.calc.values import Scalar, UncalculableError
-from excel_mcp.errors import InvalidArgumentError, LimitExceededError
+from excel_mcp.errors import InvalidArgumentError, LimitExceededError, WorkbookError
 from excel_mcp.refs import CellRange, parse_cell
 from excel_mcp.workspace import Workspace, get_sheet
 
@@ -30,11 +36,10 @@ def goal_seek(
 ) -> GoalSeekResult:
     """Find the value for ``changing_cell`` that makes the formula in ``cell`` equal ``target``,
     and store it there when the search converged."""
+    if not math.isfinite(target):
+        raise InvalidArgumentError("Goal Seek needs a finite target number.")
     if workspace.calculator is not None:
-        raise InvalidArgumentError(
-            "Goal Seek is unavailable with the configured calculator. Try different input "
-            "values and read the recalculated formula, or use Goal Seek in Excel."
-        )
+        return _external_seek(workspace, path, sheet, cell, target, changing_cell)
     with workspace.read_lazy(path) as (stored, formulas):
         engine = Engine(stored, formulas, workspace.display(workspace.resolve(path)))
         problem = _Problem(engine, workspace, get_sheet(formulas, sheet), cell, changing_cell)
@@ -57,6 +62,73 @@ def goal_seek(
         return result
     with workspace.edit(path) as workbook:
         get_sheet(workbook, sheet)[changing_cell].value = value
+    return result
+
+
+class _WorkbookUnchangedError(Exception):
+    def __init__(self, result: GoalSeekResult) -> None:
+        self.result = result
+
+
+def _external_seek(
+    workspace: Workspace, path: str, sheet: str, cell: str, target: float, changing_cell: str
+) -> GoalSeekResult:
+    calculator = workspace.calculator
+    assert calculator is not None
+
+    def verify(content: bytes) -> None:
+        output = load_workbook(io.BytesIO(content), read_only=True, data_only=True)
+        try:
+            value = output[sheet][cell].value
+            if isinstance(value, date | time | timedelta):
+                value = to_excel(value, output.epoch)
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, int | float)
+                or abs(value - target) >= MAX_CHANGE
+                or not math.isfinite(value)
+            ):
+                raise WorkbookError(
+                    f"Goal Seek could not verify {cell} after recalculation. "
+                    f"{changing_cell} was not changed."
+                )
+            result.result = float(value)
+        finally:
+            output.close()
+
+    try:
+        # Keep the candidate search and its verified write under the same workbook lock.
+        with workspace.edit(path, after_calculation=verify) as workbook:
+            home = get_sheet(workbook, sheet)
+            goal = home.cell(*parse_cell(cell))
+            if goal.data_type != "f":
+                raise InvalidArgumentError(f"{cell} holds no formula to set to a value.")
+            changing, _ = _input(home, *parse_cell(changing_cell), changing_cell)
+            result = calculator.formula_tool(
+                workspace.resolve_existing(path),
+                ("--goal-seek", home.title, goal.coordinate, changing.coordinate, repr(target)),
+                "run Goal Seek",
+                GoalSeekResult,
+            )
+            if (
+                not math.isfinite(result.value)
+                or not math.isfinite(result.result)
+                or not 1 <= result.iterations <= MAX_ITERATIONS
+                or (result.converged and not abs(result.result - target) < MAX_CHANGE)
+            ):
+                raise WorkbookError(
+                    "The configured calculator returned an invalid Goal Seek result."
+                )
+            if not result.converged:
+                result.note = (
+                    f"Goal Seek did not reach the target. {changing_cell} was not changed."
+                )
+                raise _WorkbookUnchangedError(result)
+            if changing.value == result.value:
+                raise _WorkbookUnchangedError(result)
+            changing.value = result.value
+    except _WorkbookUnchangedError as unchanged:
+        return unchanged.result
     return result
 
 

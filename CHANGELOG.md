@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+- Allow external workbook calculators to run Goal Seek and step-by-step formula evaluation.
+  Goal Seek verifies the result before saving the workbook.
+
 ## [2.3.7] - 2026-11-26
 
 ### Fixed
