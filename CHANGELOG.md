@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.3.9] - 2026-12-03
+
 ### Fixed
 
 - Text that becomes a number (in `replace_cells`, text to columns in `transform_range`, filter
@@ -888,7 +890,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.8...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.9...HEAD
+[2.3.9]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.8...v2.3.9
 [2.3.8]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.7...v2.3.8
 [2.3.7]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.6...v2.3.7
 [2.3.6]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.5...v2.3.6
