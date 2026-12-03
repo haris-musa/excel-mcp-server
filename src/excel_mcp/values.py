@@ -115,7 +115,9 @@ def typed_value(
     if _THOUSANDS.fullmatch(stripped):
         return _number(stripped.replace(",", "")), "#,##0" + _decimals(stripped)
     if _PERCENT.fullmatch(stripped):
-        return _number(stripped[:-1]) / 100, "0" + _decimals(stripped[:-1]) + "%"
+        # Shifting the decimal point keeps 0.7% at 0.007; dividing the float gives
+        # 0.006999999999999999. Adding 0.0 turns a negative zero into 0.
+        return float(Decimal(stripped[:-1]).scaleb(-2)) + 0.0, "0" + _decimals(stripped[:-1]) + "%"
     value = to_cell(folded, sheet_names)
     return (text, None) if value == folded else (value, date_number_format(value))
 

@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Typing a percentage with a decimal point into a cell stores the number that was typed: `0.7%`
+  is `0.007`, not `0.006999999999999999`.
+
 ## [2.3.8] - 2026-12-01
 
 ### Fixed

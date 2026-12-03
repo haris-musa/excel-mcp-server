@@ -90,6 +90,21 @@ def test_typing_reads_the_digits_excel_reads(text: str, expected: tuple[object, 
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
+        ("0.7%", (0.007, "0.0%")),
+        ("1.1%", (0.011, "0.0%")),
+        ("0.07%", (0.0007, "0.00%")),
+        ("-0%", (0.0, "0%")),
+    ],
+)
+def test_a_percentage_is_stored_as_the_decimal_that_was_typed(
+    text: str, expected: tuple[object, object]
+) -> None:
+    assert typed_value(text, ["Sheet1"]) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
         ("123".translate(ARABIC_INDIC), (123, None)),
         ("2026-01-31".translate(ARABIC_INDIC), (dt.date(2026, 1, 31), "yyyy-mm-dd")),
         ("123".translate(FULLWIDTH), ("123".translate(FULLWIDTH), None)),
