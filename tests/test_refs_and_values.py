@@ -1,6 +1,7 @@
 import datetime as dt
 
 import pytest
+from openpyxl.styles.numbers import BUILTIN_FORMATS
 
 from excel_mcp.errors import InvalidArgumentError, UnsafeFormulaError
 from excel_mcp.operations.csv_values import typed_field
@@ -73,7 +74,7 @@ def test_dates_in_other_digits_stay_text(text: str) -> None:
     ("text", "expected"),
     [
         ("123".translate(ARABIC_INDIC), (123, None)),
-        ("1,234.5".translate(ARABIC_INDIC), (1234.5, "#,##0.0")),
+        ("1,234.5".translate(ARABIC_INDIC), (1234.5, "#,##0.00")),
         ("50%".translate(ARABIC_INDIC), (0.5, "0%")),
         ("2026-01-31".translate(ARABIC_INDIC), (dt.date(2026, 1, 31), "yyyy-mm-dd")),
         ("1" + "5".translate(THAI), (15, None)),
@@ -85,6 +86,65 @@ def test_dates_in_other_digits_stay_text(text: str) -> None:
 )
 def test_typing_reads_the_digits_excel_reads(text: str, expected: tuple[object, object]) -> None:
     assert typed_value(text, ["Sheet1"]) == expected
+
+
+CURRENCY = BUILTIN_FORMATS[6]
+CURRENCY_CENTS = BUILTIN_FORMATS[8]
+
+
+# Each value and format as Excel stores them when the text is typed into a General cell.
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("0.7%", (0.007, "0.00%")),  # the decimal typed, not 0.7 / 100 = 0.006999999999999999
+        ("1.1%", (0.011, "0.00%")),
+        ("0.07%", (0.0007, "0.00%")),
+        ("12.345%", (0.12345, "0.00%")),
+        ("5.%", (0.05, "0.00%")),
+        ("12%", (0.12, "0%")),
+        ("-0%", (0.0, "0%")),
+        ("7 %", (0.07, "0%")),
+        ("% 7", (0.07, "0%")),
+        ("% -5", (-0.05, "0%")),
+        ("1,234%", (12.34, "0%")),
+        ("(5%)", (-0.05, "0%")),
+        ("1,234.5", (1234.5, "#,##0.00")),
+        ("1,234.", (1234.0, "#,##0.00")),
+        ("1,234", (1234, "#,##0")),
+        ("(1,234)", (-1234, "#,##0")),
+        ("- 1,234", (-1234, "#,##0")),
+        ("1e3", (1000.0, "0.00E+00")),
+        ("1,234e2", (123400.0, "0.00E+00")),
+        ("$1e3", (1000.0, "0.00E+00")),
+        ("1e308", ("1e308", None)),
+        ("1e-309", (0.0, "0.00E+00")),
+        ("$5", (5, CURRENCY)),
+        ("$ 5", (5, CURRENCY)),
+        ("-$5", (-5, CURRENCY)),
+        ("$-5", (-5, CURRENCY)),
+        ("($5)", (-5, CURRENCY)),
+        ("$(5)", (-5, CURRENCY)),
+        ("$5.", (5.0, CURRENCY_CENTS)),
+        ("($1,234.5)", (-1234.5, CURRENCY_CENTS)),
+        ("(5)", (-5, None)),
+        ("( 5 )", (-5, None)),
+        ("1 1/2", (1.5, "# ?/?")),
+        ("1 3/16", (1.1875, "# ??/??")),
+        ("1 10/3", (4.333333333333334, "# ?/?")),
+        ("(1 1/2)", (-1.5, "# ?/?")),
+        ("1 1/2%", (0.015, "0.00%")),
+        ("$1 1/2", (1.5, "# ?/?")),
+    ],
+)
+def test_typing_reads_numbers_as_excel_does(text: str, expected: tuple[object, object]) -> None:
+    assert typed_value(text, ["Sheet1"]) == expected
+
+
+@pytest.mark.parametrize(
+    "text", ["(-5)", "-(5)", "--5", "$5%", "5%$", "5$", "0.5%%", "1 234", "1,23", "1  1/2", "1 1/0"]
+)
+def test_typing_keeps_as_text_what_excel_keeps_as_text(text: str) -> None:
+    assert typed_value(text, ["Sheet1"]) == (text, None)
 
 
 @pytest.mark.parametrize(

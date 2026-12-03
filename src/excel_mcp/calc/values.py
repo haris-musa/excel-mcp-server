@@ -9,6 +9,7 @@ from typing import Any
 
 from excel_mcp.calc.dateparts import LAST_SERIAL, serial_day
 from excel_mcp.digits import ascii_digits
+from excel_mcp.number_text import read_number
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW
 
 DATE_ORIGIN = dt.date(1899, 12, 30)
@@ -183,8 +184,6 @@ def date_to_serial(date: dt.date) -> int:
 
 
 # Each pattern reads a run of digits one way only, so a failed match takes linear time.
-_PLAIN_NUMBER = re.compile(r"(\d+(?:\.\d*)?|\.\d+)([eE][+-]?\d+)?", re.ASCII)
-_THOUSANDS = re.compile(r"\d{1,3}(,\d{3})+(\.\d*)?", re.ASCII)
 _ISO_DATE = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})", re.ASCII)
 _TIME = re.compile(r"(\d{1,2}):(\d{2})(?::(\d{2}))?", re.ASCII)
 
@@ -204,19 +203,9 @@ def parse_number(text: str) -> float | None:
     body = text.strip()
     if not body:
         return None
-    percent = body.endswith("%")
-    if percent:
-        body = body[:-1].rstrip()
-    sign = ""
-    if body[:1] in ("+", "-"):
-        sign, body = body[0], body[1:].lstrip()
-    body = body.removeprefix("$")
-    if _THOUSANDS.fullmatch(body):
-        body = body.replace(",", "")
-    if _PLAIN_NUMBER.fullmatch(body):
-        number = plain_number(sign + body)
-        return None if number is None else number / 100 if percent else number
-    if not percent and not sign and (moment := _parse_date_time(body)) is not None:
+    if (reading := read_number(body)) is not None:
+        return plain_number(str(reading.number))
+    if body[:1] not in "+-$(%" and (moment := _parse_date_time(body)) is not None:
         return moment
     if len(text) <= MAX_DATE_TEXT and _DATE_TEXT.search(text):
         raise UncalculableError("text that Excel may read as a date")

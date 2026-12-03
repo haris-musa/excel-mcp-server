@@ -16,15 +16,13 @@ from openpyxl.worksheet.formula import ArrayFormula
 from excel_mcp.digits import ascii_digits
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.formulas import storable_formula
+from excel_mcp.number_text import number_value, read_number
 
 CellValue = str | int | float | bool | None
 
 # ASCII digits only: Python's \d also matches digits that Excel and fromisoformat do not read.
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 _ISO_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?", re.ASCII)
-_NUMBER = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?", re.ASCII)
-_THOUSANDS = re.compile(r"[+-]?\d{1,3}(,\d{3})+(\.\d+)?", re.ASCII)
-_PERCENT = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)%", re.ASCII)
 
 DATE_FORMAT = "yyyy-mm-dd"
 DATETIME_FORMAT = "yyyy-mm-dd hh:mm:ss"
@@ -100,7 +98,7 @@ def typed_value(
 ) -> tuple[CellValue | dt.date | dt.datetime, str | None]:
     """What Excel stores when ``text`` is typed into a General cell, and the format it applies.
 
-    Numbers (also with thousands separators or a percent sign), TRUE/FALSE, ISO dates and
+    Numbers in the forms Excel reads (see number_text), TRUE/FALSE, ISO dates and
     formulas become values; anything else stays text. Like Excel, it reads the native digits
     of scripts such as Arabic or Devanagari as digits.
     """
@@ -110,22 +108,7 @@ def typed_value(
     stripped = folded.strip()
     if stripped.upper() in ("TRUE", "FALSE"):
         return stripped.upper() == "TRUE", None
-    if _NUMBER.fullmatch(stripped):
-        return _number(stripped), None
-    if _THOUSANDS.fullmatch(stripped):
-        return _number(stripped.replace(",", "")), "#,##0" + _decimals(stripped)
-    if _PERCENT.fullmatch(stripped):
-        return _number(stripped[:-1]) / 100, "0" + _decimals(stripped[:-1]) + "%"
+    if (reading := read_number(stripped)) is not None:
+        return number_value(reading), reading.number_format
     value = to_cell(folded, sheet_names)
     return (text, None) if value == folded else (value, date_number_format(value))
-
-
-def _number(text: str) -> int | float:
-    if text.lstrip("+-").isdigit() and len(text.lstrip("+-")) <= 15:
-        return int(text)
-    return float(text)
-
-
-def _decimals(number: str) -> str:
-    fraction = number.partition(".")[2]
-    return "." + "0" * len(fraction) if fraction else ""

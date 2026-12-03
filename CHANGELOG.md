@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Text that becomes a number (in `replace_cells`, text to columns in `transform_range`, filter
+  criteria, `import_csv` and `VALUE`) is read the way Excel reads it, as recorded from Excel:
+  - a percentage stores the decimal that was written: `0.7%` is `0.007`, not
+    `0.006999999999999999` (reported in #295 by @mokshupadhyay);
+  - a decimal point gives `0.00%` and `#,##0.00`, as Excel formats them, not one zero per
+    digit typed;
+  - `$5`, `($5)`, `(5)`, `7 %`, `% 7`, exponents such as `1e3` and fractions such as `1 1/2`
+    become numbers with the format Excel gives them, instead of staying text.
+
 ## [2.3.8] - 2026-12-01
 
 ### Fixed

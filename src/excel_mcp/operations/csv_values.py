@@ -5,12 +5,11 @@ including text that starts with '=', '+' or '@', stays text.
 """
 
 import datetime as dt
-import math
 import re
-from functools import cache
 from typing import Literal
 
 from excel_mcp.digits import ascii_digits
+from excel_mcp.number_text import number_value, read_number
 from excel_mcp.values import CellValue, date_number_format
 
 DateOrder = Literal["ymd", "dmy", "mdy"]
@@ -18,7 +17,7 @@ DateOrder = Literal["ymd", "dmy", "mdy"]
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 _ISO_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?", re.ASCII)
 _NUMERIC_DATE = re.compile(r"(\d{1,2})([/.-])(\d{1,2})\2(\d{4})", re.ASCII)
-_LEADING_ZERO = re.compile(r"-?0\d", re.ASCII)
+_LEADING_ZERO = re.compile(r"(?<![\d.,eE])0\d", re.ASCII)
 _EXCEL_PRECISION = 15
 
 Typed = tuple[CellValue | dt.date | dt.datetime, str | None]
@@ -36,48 +35,18 @@ def typed_field(text: str, decimal: str, date_order: DateOrder) -> Typed:
     return text, None
 
 
-@cache
-def _patterns(decimal: str) -> tuple[re.Pattern[str], re.Pattern[str], re.Pattern[str]]:
-    point = re.escape(decimal)
-    group = re.escape("," if decimal == "." else ".")
-    unsigned = rf"(\d+({point}\d*)?|{point}\d+)"
-    return (
-        re.compile(rf"-?{unsigned}([eE][+-]?\d+)?", re.ASCII),
-        re.compile(rf"-?\d{{1,3}}({group}\d{{3}})+({point}\d+)?", re.ASCII),
-        re.compile(rf"-?{unsigned}%", re.ASCII),
-    )
-
-
 def _number(text: str, decimal: str) -> Typed | None:
     """A number as Excel reads it, except that text of digits Excel would alter stays text.
 
-    That is leading zeros ('007') and more than 15 digits, which Excel rounds.
+    That is leading zeros ('007') and more than 15 digits, which Excel rounds. A leading '+'
+    also stays text, as every field that starts like a formula does.
     """
-    if _LEADING_ZERO.match(text) or sum(c.isdigit() for c in re.split("[eE]", text)[0]) > 15:
+    if text.startswith("+") or _LEADING_ZERO.search(text):
         return None
-    plain, grouped, percent = _patterns(decimal)
-    group = "," if decimal == "." else "."
-    if plain.fullmatch(text):
-        number, number_format = _parse(text, decimal), None
-    elif grouped.fullmatch(text):
-        number = _parse(text.replace(group, ""), decimal)
-        number_format = "#,##0" + _places(text, decimal)
-    elif percent.fullmatch(text):
-        number = _parse(text[:-1], decimal) / 100
-        number_format = "0" + _places(text[:-1], decimal) + "%"
-    else:
+    if sum(c.isdigit() for c in re.split("[eE]", text)[0]) > _EXCEL_PRECISION:
         return None
-    return (number, number_format) if math.isfinite(number) else None
-
-
-def _parse(text: str, decimal: str) -> int | float:
-    canonical = text.replace(decimal, ".")
-    return float(canonical) if re.search(r"[.eE]", canonical) else int(canonical)
-
-
-def _places(text: str, decimal: str) -> str:
-    fraction = text.partition(decimal)[2]
-    return "." + "0" * len(fraction) if fraction else ""
+    reading = read_number(text, decimal)
+    return None if reading is None else (number_value(reading), reading.number_format)
 
 
 def _moment(text: str, date_order: DateOrder) -> dt.date | dt.datetime | None:

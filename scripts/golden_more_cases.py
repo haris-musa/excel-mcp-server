@@ -3579,3 +3579,12 @@ _ELAPSED_FORMATS = [
     "mm:ss m", "h:mm:ss m", "ss mmm",
 ]  # fmt: skip
 MORE += [f'=TEXT({v},"{f}")' for f in _ELAPSED_FORMATS for v in _ELAPSED_VALUES]
+
+# Text read as a number: percent, currency, parentheses, exponents and fractions.
+_NUMBER_TEXTS = [
+    "0.7%", "1.1%", "0.07%", "12.5%", "-1.5%", "5.%", "7 %", "% 7", "% -5", "(5%)", "1,234%",
+    "$5", "$ 5", "-$5", "$-5", "($5)", "$(5)", "$1,234.5", "(5)", "( 5 )", "(1,234)", "- 5",
+    "1e3", "1,234e2", "$1e3", "0e308", "1e-309", "1 1/2", "1 3/16", "1 10/3", "(1 1/2)",
+    "1 1/2%", "$1 1/2", "-1 1/2", "1,234 1/2", "(-5)", "-(5)", "$5%", "1 1/0", "1  1/2",
+]  # fmt: skip
+MORE += [f'=VALUE("{t}")' for t in _NUMBER_TEXTS] + [f'="{t}"*1' for t in _NUMBER_TEXTS[:12]]

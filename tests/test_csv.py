@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from mcp import Client
 from openpyxl import Workbook, load_workbook
+from openpyxl.styles.numbers import BUILTIN_FORMATS
 
 from excel_mcp.config import Limits, Settings
 from excel_mcp.server import create_server
@@ -46,7 +47,7 @@ async def test_fields_become_numbers_booleans_dates_and_text(
     ]  # fmt: skip
     sheet = _sheet(files)
     assert sheet["C2"].number_format == "#,##0.00"
-    assert sheet["G2"].number_format == "0.0%"
+    assert sheet["G2"].number_format == "0.00%"
     assert sheet["E2"].number_format == "yyyy-mm-dd"
     assert sheet["E2"].is_date and sheet["F2"].is_date
 
@@ -99,7 +100,22 @@ async def test_decimal_comma_and_semicolon_delimiter(
     await _import(call, files, 'a;b;c\r\n"1.234,5";2,5;1.5\r\n', decimal=",")
     sheet = _sheet(files)
     assert [cell.value for cell in sheet[2]] == [1234.5, 2.5, "1.5"]
-    assert sheet["A2"].number_format == "#,##0.0"
+    assert sheet["A2"].number_format == "#,##0.00"
+
+
+async def test_numbers_are_read_as_excel_reads_them_when_it_opens_a_csv(
+    call: ToolCall, sample: Path, files: Path
+) -> None:
+    fields = ["0.7%", "$1,234.5", "(5)", "% 7", "1e3", "1 3/16", "(1,234)", "1,234.5"]
+    await _import(call, files, ",".join(f'"{field}"' for field in fields) + "\r\n")
+    sheet = _sheet(files)
+    assert [cell.value for cell in sheet[1]] == [
+        0.007, 1234.5, -5, 0.07, 1000.0, 1.1875, -1234, 1234.5
+    ]  # fmt: skip
+    assert [cell.number_format for cell in sheet[1]] == [
+        "0.00%", BUILTIN_FORMATS[8], "General", "0%", "0.00E+00", "# ??/??",
+        "#,##0", "#,##0.00",
+    ]  # fmt: skip
 
 
 async def test_as_text_keeps_every_field_text(call: ToolCall, sample: Path, files: Path) -> None:
