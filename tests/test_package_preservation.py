@@ -13,6 +13,7 @@ from openpyxl.worksheet.table import Table
 
 from tests.conftest import ToolCall
 from tests.package_builders import (
+    declare_r_on_sheets,
     threaded_sheets_workbook,
     threaded_workbook,
     value_metadata_workbook,
@@ -149,6 +150,18 @@ async def test_form_controls_and_notes_share_the_vml_drawing(call: ToolCall, fil
     assert all(f"_x0000_s{number}" in vml for number in controls)
     assert sum(1 for k, _ in relationships(parts, part).values() if k == "ctrlProp") == 2
     assert "<legacyDrawing " in sheet and "<controls>" in sheet
+
+
+async def test_threaded_comments_survive_when_sheets_declare_r(call: ToolCall, files: Path) -> None:
+    """A workbook saved by openpyxl with lxml installed declares ``r`` on each ``<sheet>``."""
+    threaded_workbook(files / "source.xlsx")
+    declare_r_on_sheets(files / "source.xlsx", files / "book.xlsx")
+    await call("insert_rows_or_columns", **BOOK, sheet="Data", axis="rows", start=1, count=2)
+    parts = read_parts(files / "book.xlsx")
+    threads = text(parts, "xl/threadedComments/threadedComment1.xml")
+
+    assert re.findall(r'<threadedComment ref="([A-Z]+\d+)"', threads) == ["B4", "B4", "C5"]
+    assert_package_is_consistent(parts)
 
 
 async def test_threaded_comments_follow_their_notes(call: ToolCall, files: Path) -> None:

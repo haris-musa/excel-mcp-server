@@ -176,9 +176,15 @@ def tags(document: Scan, name: str) -> list[dict[str, str]]:
 
 
 def rel_id(values: dict[str, str], document: Scan) -> str:
-    """The relationship id (``r:id``) among the attributes of a tag of ``document``."""
-    prefix = next((p for p, uri in document.namespaces.items() if uri == REL_NS), None)
-    return values.get(f"{prefix}:id", "") if prefix else ""
+    """The relationship id (``r:id``) among the attributes of a tag of ``document``.
+
+    The prefix may be declared on the root or on the tag itself: openpyxl writes
+    ``<sheet xmlns:r="..." r:id="...">`` when lxml is installed.
+    """
+    own = {name[6:]: uri for name, uri in values.items() if name.startswith("xmlns:")}
+    scope = {**document.namespaces, **own}
+    prefixes = [prefix for prefix, uri in scope.items() if uri == REL_NS and prefix]
+    return next((values[f"{p}:id"] for p in prefixes if f"{p}:id" in values), "")
 
 
 _ROOT_TAG = re.compile(r"<[A-Za-z_][^\s>/]*[^>]*?(/?)>")

@@ -39,6 +39,17 @@ def _rewrite(
             out.writestr(name, content)
 
 
+def declare_r_on_sheets(source: Path, target: Path) -> None:
+    """Copy a workbook, declaring the relationships prefix on each ``<sheet>`` of workbook.xml
+    instead of on its root, as openpyxl writes it when lxml is installed."""
+    r = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+    with zipfile.ZipFile(source) as archive:
+        workbook = archive.read("xl/workbook.xml").decode("utf-8")
+    assert "<sheet " in workbook
+    moved = workbook.replace(" " + r, "").replace("<sheet ", f"<sheet {r} ")
+    _rewrite(source, target, {}, {"xl/workbook.xml": (re.escape(workbook), moved)})
+
+
 def threaded_workbook(path: Path) -> None:
     """A workbook with two threaded comments (one with a reply) and a plain note.
 
