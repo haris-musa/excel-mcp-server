@@ -12,7 +12,7 @@ All notable changes to this project are documented here. The format follows
   than on the root, as openpyxl writes it when lxml is installed, can be edited again: editing a
   large sheet, or any edit that has content to put back, failed with "Unexpected error"
   (`KeyError: ''`), and content openpyxl cannot model, such as threaded comments, was dropped on
-  save.
+  save (#300, reported and fixed by @maxishk).
 
 ## [2.3.9] - 2026-12-03
 
