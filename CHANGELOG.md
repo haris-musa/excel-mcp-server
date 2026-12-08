@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A workbook whose `xl/workbook.xml` declares the relationships prefix on each `<sheet>` rather
+  than on the root, as openpyxl writes it when lxml is installed, can be edited again: editing a
+  large sheet, or any edit that has content to put back, failed with "Unexpected error"
+  (`KeyError: ''`), and content openpyxl cannot model, such as threaded comments, was dropped on
+  save.
+
 ## [2.3.9] - 2026-12-03
 
 ### Fixed

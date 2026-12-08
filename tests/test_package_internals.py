@@ -11,17 +11,20 @@ from excel_mcp.errors import WorkbookError
 from excel_mcp.package import Link, Part, state_of, vml
 from excel_mcp.package import extensions as ext
 from excel_mcp.package.metadata import Metadata
-from excel_mcp.package.opc import ContentTypes, Rel, parse_rels, resolve, write_rels
+from excel_mcp.package.opc import ContentTypes, Package, Rel, parse_rels, resolve, write_rels
 from excel_mcp.package.patch import insertions, splice
-from excel_mcp.package.restore import Restorer
+from excel_mcp.package.restore import Restorer, sheet_parts
 from excel_mcp.package.scan import (
+    rel_id,
     relationship_ids,
     remap_relationship_ids,
     scan,
+    tags,
     with_namespaces,
 )
 from excel_mcp.paths import PathPolicy
 from excel_mcp.workspace import Workspace
+from tests.package_builders import declare_r_on_sheets
 from tests.package_support import assert_package_is_consistent, read_parts, relationships, text
 
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -234,3 +237,29 @@ def test_parts_made_while_saving_get_names_of_their_own(tmp_path: Path) -> None:
         for n in range(20)
     }
     assert len(names) == 20
+
+
+def test_rel_id_reads_a_prefix_declared_on_the_tag() -> None:
+    """openpyxl declares ``r`` on each ``<sheet>`` instead of the root when lxml is installed."""
+    document = scan(
+        b'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheets>'
+        + f'<sheet xmlns:r="{R}" name="A" sheetId="1" r:id="rId1"/>'.encode()
+        + f'<sheet xmlns:rel="{R}" name="B" sheetId="2" rel:id="rId2"/>'.encode()
+        + b'<sheet name="C" sheetId="3" r:id="rId3" xmlns:r="urn:other"/>'
+        + b"</sheets></workbook>"
+    )
+
+    assert [rel_id(values, document) for values in tags(document, "sheet")] == ["rId1", "rId2", ""]
+
+
+def test_sheet_parts_of_a_workbook_that_declares_r_on_each_sheet(tmp_path: Path) -> None:
+    workbook = Workbook()
+    workbook.worksheets[0].title = "Data"
+    workbook.create_sheet("Notes")
+    workbook.save(tmp_path / "book.xlsx")
+    declare_r_on_sheets(tmp_path / "book.xlsx", tmp_path / "moved.xlsx")
+
+    assert sheet_parts(Package((tmp_path / "moved.xlsx").read_bytes())) == {
+        "Data": "xl/worksheets/sheet1.xml",
+        "Notes": "xl/worksheets/sheet2.xml",
+    }
