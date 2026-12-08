@@ -3,6 +3,7 @@
 import base64
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 from mcp import Client
@@ -14,6 +15,8 @@ from tests.conftest import ToolCall
 from tests.package_support import read_parts
 
 pytestmark = pytest.mark.anyio
+
+DC = "http://purl.org/dc/elements/1.1/"
 
 
 def _core(path: Path) -> str:
@@ -47,7 +50,8 @@ async def test_new_workbooks_name_no_creator_and_edits_keep_the_one_there(
         "set_workbook_settings", path="new.xlsx", settings={"doc_properties": {"author": "Ada"}}
     )
     await call("write_range", path="new.xlsx", sheet="Sheet1", at="A1", rows=[[1]])
-    assert "<dc:creator>Ada</dc:creator>" in _core(files / "new.xlsx")
+    creator = ElementTree.fromstring(_core(files / "new.xlsx")).findtext(f"{{{DC}}}creator")
+    assert creator == "Ada"
 
 
 async def test_a_file_without_a_creator_gets_none_added(call: ToolCall, sample: Path) -> None:

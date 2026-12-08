@@ -2,6 +2,7 @@
 
 import zipfile
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 from openpyxl import Workbook, load_workbook
@@ -11,6 +12,8 @@ from tests.conftest import ToolCall
 from tests.package_support import read_parts, sheet_part, text
 
 pytestmark = pytest.mark.anyio
+
+MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 
 BOOK = {"path": "book.xlsx"}
 
@@ -63,8 +66,8 @@ async def test_a_result_the_calculator_cannot_reproduce_is_dropped(
     sheet.parent.save(book)  # type: ignore[union-attr]
     await call("write_range", **BOOK, sheet="S", at="G1", rows=[[1]])
 
-    anchor = text(read_parts(book), sheet_part(read_parts(book), "S"))
-    assert "<v>" not in anchor.split('r="D1"')[1].split("</c>")[0]
+    sheet_xml = ElementTree.fromstring(text(read_parts(book), sheet_part(read_parts(book), "S")))
+    assert not sheet_xml.findtext(f".//{{{MAIN}}}c[@r='D1']/{{{MAIN}}}v")
 
 
 async def test_edits_ask_excel_to_recalculate_when_it_opens_the_file(

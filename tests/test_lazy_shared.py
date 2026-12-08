@@ -72,7 +72,7 @@ def share(path: Path, group: int, columns: str, first: int, last: int, sheet: st
 
     xml = parts[name].decode()
     xml = _CELL.sub(convert, xml)
-    xml = re.sub(r"(</f>|<f[^>]*/>)<v ?/>", r"\1<v>1</v>", xml)
+    xml = re.sub(r"(</f>|<f[^>]*/>)<v(?: ?/>|></v>)", r"\1<v>1</v>", xml)
     parts[name] = xml.encode()
     with ZipFile(path, "w") as archive:
         for part, content in parts.items():
