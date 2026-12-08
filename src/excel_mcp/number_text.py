@@ -3,6 +3,10 @@
 US English forms, as recorded from Excel: thousands separators, a percent sign before or
 after the number, a leading dollar sign, parentheses for a negative number, an exponent, and
 a whole number with a fraction such as ``1 1/2``. Dates are not read here.
+
+With a decimal comma (European CSV files), an amount may also carry a euro sign before or after
+it, as German, Dutch or Irish Excel reads it: ``1.698,53 €``, ``€ 1.234,5``; a no-break space
+before the sign counts as a space.
 """
 
 import re
@@ -13,6 +17,9 @@ from functools import cache
 
 _SCIENTIFIC = "0.00E+00"
 _CURRENCY = '"$"#,##0{0}_);[Red]("$"#,##0{0})'  # built-in formats 6 and 8
+_EURO_AFTER = '#,##0{0} "€"'
+_EURO_BEFORE = '"€" #,##0{0}'
+_SPACE = r"[\s\u00a0]*"
 
 
 @dataclass(frozen=True)
@@ -26,14 +33,16 @@ class NumberText:
 def _pattern(decimal: str) -> re.Pattern[str]:
     point = re.escape(decimal)
     group = re.escape("," if decimal == "." else ".")
+    euro_before = rf"(?P<euro_before>€{_SPACE})?" if decimal == "," else ""
+    euro_after = rf"(?P<euro_after>{_SPACE}€)?" if decimal == "," else ""
     return re.compile(
-        rf"""(?P<open>\(\s*)?(?P<sign>[+-]\s*)?(?P<currency>\$\s*)?(?P<inner>\(\s*)?
+        rf"""(?P<open>\(\s*)?(?P<sign>[+-]\s*)?(?P<currency>\$\s*)?{euro_before}(?P<inner>\(\s*)?
         (?P<pre>%\s*)?(?P<lead>[+-]\s*)?
         (?:(?P<whole>\d{{1,3}}(?:{group}\d{{3}})+|\d+)
            (?:\ (?P<over>\d+)/(?P<under>\d+)|(?P<point>{point}\d*))?
          |(?P<fraction>{point}\d+))
         (?P<exponent>[eE][+-]?\d+)?
-        (?P<post>\s*%)?(?P<inner_close>\s*\))?(?P<close>\s*\))?""",
+        (?P<post>\s*%)?{euro_after}(?P<inner_close>\s*\))?(?P<close>\s*\))?""",
         re.ASCII | re.VERBOSE,
     )
 
@@ -82,7 +91,10 @@ def _consistent(match: re.Match[str]) -> bool:
     percent = match["pre"] or match["post"]
     if opened != closed or opened > 1 or opened + signs > 1:
         return False
-    if (match["pre"] and match["post"]) or (percent and match["currency"]):
+    euro = match.groupdict().get("euro_before") or match.groupdict().get("euro_after")
+    if (match["pre"] and match["post"]) or (percent and (match["currency"] or euro)):
+        return False
+    if euro and (match["currency"] or (match["euro_before"] and match["euro_after"])):
         return False
     if match["lead"] and not (match["currency"] or match["inner"] or match["pre"]):
         return False
@@ -99,6 +111,10 @@ def _format(match: re.Match[str], has_point: bool) -> str | None:
         return "# ?/?" if int(match["under"]) < 10 else "# ??/??"
     if match["currency"]:
         return _CURRENCY.format(places)
+    if match.groupdict().get("euro_after"):
+        return _EURO_AFTER.format(places)
+    if match.groupdict().get("euro_before"):
+        return _EURO_BEFORE.format(places)
     if "," in (match["whole"] or "") or "." in (match["whole"] or ""):
         return f"#,##0{places}"
     return None
