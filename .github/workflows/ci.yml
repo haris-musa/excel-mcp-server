@@ -55,6 +55,23 @@ jobs:
       - run: uv sync --locked
       - run: uv run pytest
 
+  # openpyxl writes XML through lxml when it is installed, as it is in many users'
+  # environments, and that XML is formatted differently.
+  test-lxml:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run --with lxml pytest
+
   docker:
     runs-on: ubuntu-latest
     permissions:

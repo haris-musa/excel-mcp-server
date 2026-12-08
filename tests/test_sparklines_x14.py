@@ -12,7 +12,13 @@ import pytest
 
 from excel_mcp.package import extensions as ext
 from tests.conftest import ToolCall
-from tests.package_support import assert_package_is_consistent, read_parts, sheet_part, text
+from tests.package_support import (
+    assert_package_is_consistent,
+    compact,
+    read_parts,
+    sheet_part,
+    text,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -27,7 +33,7 @@ COLORS = (
 
 def _sheet_xml(path: Path, sheet: str = "Data") -> str:
     parts = read_parts(path)
-    return text(parts, sheet_part(parts, sheet))
+    return compact(text(parts, sheet_part(parts, sheet)))
 
 
 def _groups(path: Path, sheet: str = "Data") -> list[str]:
@@ -260,8 +266,8 @@ async def test_a_default_data_bar_is_what_excel_writes(call: ToolCall, sample: P
     xml = _sheet_xml(sample)
     guid = re.search(r"<x14:id>(\{[^}]*\})</x14:id>", xml)[1]  # type: ignore[index]
     assert (
-        '<cfRule type="dataBar" priority="1"><dataBar><cfvo type="min" /><cfvo type="max" />'
-        '<color rgb="FF638EC6" /></dataBar>'
+        '<cfRule type="dataBar" priority="1"><dataBar><cfvo type="min"/><cfvo type="max"/>'
+        '<color rgb="FF638EC6"/></dataBar>'
     ) in xml
     assert _x14_rules(sample) == [
         '<x14:conditionalFormatting xmlns:xm="http://schemas.microsoft.com/office/excel/2006/main">'
@@ -284,8 +290,8 @@ async def test_a_data_bar_with_every_option_is_what_excel_writes(
         rule={"type": "data_bar", **BAR_NEGATIVES},
     )
     xml = _sheet_xml(sample)
-    assert '<dataBar showValue="0"><cfvo type="num" val="-5" />' in xml
-    assert '<cfvo type="percent" val="90" /><color rgb="FF00FF00" />' in xml
+    assert '<dataBar showValue="0"><cfvo type="num" val="-5"/>' in xml
+    assert '<cfvo type="percent" val="90"/><color rgb="FF00FF00"/>' in xml
     (rule,) = _x14_rules(sample)
     assert (
         '<x14:dataBar minLength="0" maxLength="100" border="1" gradient="0" '
@@ -308,7 +314,7 @@ async def test_automatic_and_formula_scale_points(call: ToolCall, sample: Path) 
         "border_color": "000000",
     }
     await call("add_conditional_format", **BOOK, sheet="Data", range="C2:C5", rule=rule)
-    assert '<cfvo type="min" /><cfvo type="formula" val="$F$1" />' in _sheet_xml(sample)
+    assert '<cfvo type="min"/><cfvo type="formula" val="$F$1"/>' in _sheet_xml(sample)
     (extended,) = _x14_rules(sample)
     assert '<x14:cfvo type="autoMin"/><x14:cfvo type="formula"><xm:f>$F$1</xm:f>' in extended
     assert '<x14:axisColor rgb="FF000000"/>' in extended and "axisPosition" not in extended

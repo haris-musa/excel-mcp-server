@@ -53,13 +53,17 @@ def make_sales(path: Path, *, stored: bool) -> None:
             parts = {name: archive.read(name) for name in archive.namelist()}
         xml = parts["xl/worksheets/sheet1.xml"].decode()
         xml = re.sub(
-            r'(<c r="F(\d+)"[^>]*>)<f>D\d+\*E\d+</f><v ?/>',
+            r'(<c r="F(\d+)"[^>]*>)<f>D\d+\*E\d+</f><v(?: ?/>|></v>)',
             lambda m: f"{m[1]}<f>D{m[2]}*E{m[2]}</f><v>{int(m[2]) % 11 * int(m[2]) * 0.5}</v>",
             xml,
         )
-        xml = re.sub(r'(<c r="F62"[^>]*>)<f>D62\*E62</f><v ?/>', r"\1<f>D62*E62</f><v>10</v>", xml)
         xml = re.sub(
-            r'<c r="G62"([^>]*)>(<f>1/0</f>)<v ?/>', r'<c r="G62"\1 t="e">\2<v>#DIV/0!</v>', xml
+            r'(<c r="F62"[^>]*>)<f>D62\*E62</f><v(?: ?/>|></v>)', r"\1<f>D62*E62</f><v>10</v>", xml
+        )
+        xml = re.sub(
+            r'<c r="G62"([^>]*)>(<f>1/0</f>)<v(?: ?/>|></v>)',
+            r'<c r="G62"\1 t="e">\2<v>#DIV/0!</v>',
+            xml,
         )
         parts["xl/worksheets/sheet1.xml"] = xml.encode()
         with ZipFile(path, "w") as archive:
