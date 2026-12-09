@@ -184,7 +184,7 @@ def precedents(
 def _formulas_in(engine: Engine, rect: Rect) -> Iterator[CellKey]:
     title, top, left, bottom, right = rect
     sheet = engine.sheets[title.casefold()]
-    last_row, last_col = extent(sheet)
+    last_row, last_col = engine.extent(sheet)
     for (row, col), cell in stored_in(
         sheet, top, left, min(bottom, last_row), min(right, last_col)
     ):

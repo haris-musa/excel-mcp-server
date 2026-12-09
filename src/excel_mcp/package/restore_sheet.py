@@ -104,7 +104,7 @@ def _threaded_comments(sheet: Worksheet, links: list[Link]) -> list[Link]:
 def _cell_edits(
     restorer: "Restorer", sheet: Worksheet, package: SheetPackage
 ) -> dict[str, CellEdit]:
-    edits = {}
+    edits = {ref: _result_edit(result) for ref, result in package.results.items()}
     for mark in package.marks:
         cell = mark.cell
         if sheet._cells.get((cell.row, cell.column)) is cell:
@@ -122,13 +122,22 @@ def _cell_edit(restorer: "Restorer", mark: CellMark) -> CellEdit:
 
     def edit(attrs: str, body: str) -> tuple[str, str]:
         if cached:
-            kind, text = cached
-            attrs = _TYPE_ATTRIBUTE.sub("", attrs) + ("" if kind == "n" else f' t="{kind}"')
-            body = _EMPTY_VALUE.sub("", body) + f"<v>{escape(text)}</v>"
+            attrs, body = _with_result(cached, attrs, body)
         extra = (f' cm="{cm}"' if cm else "") + (f' vm="{vm}"' if vm else "")
         return attrs + extra, body
 
     return edit
+
+
+def _result_edit(result: tuple[str, str]) -> CellEdit:
+    return lambda attrs, body: _with_result(result, attrs, body)
+
+
+def _with_result(result: tuple[str, str], attrs: str, body: str) -> tuple[str, str]:
+    """A formula cell's attributes and content with ``result`` as its stored value."""
+    kind, text = result
+    attrs = _TYPE_ATTRIBUTE.sub("", attrs) + ("" if kind == "n" else f' t="{kind}"')
+    return attrs, _EMPTY_VALUE.sub("", body) + f"<v>{escape(text)}</v>"
 
 
 def _drawing(restorer: "Restorer", sheet_part: str, package: SheetPackage) -> str | None:

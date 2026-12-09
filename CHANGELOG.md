@@ -13,6 +13,21 @@ All notable changes to this project are documented here. The format follows
   format `"=1+1"`, and the CSV held `=1+1`, which a spreadsheet opening the file runs
   (GHSA-q8w9-f97w-q5j5, reported by @ucsurf). Signed numbers such as `-5` are not prefixed.
 
+### Added
+
+- Edits save each formula with the result the built-in calculator gets for it, as Excel does,
+  so totals show in Excel's Protected View, in previews and in readers such as openpyxl that
+  do not calculate. Excel still recalculates when it opens the file. Formulas the calculator
+  cannot reproduce, those left once about a second of calculating is used up, and those on
+  large sheets that an edit reads only in part are saved without a result, as before (#307,
+  reported by @maxishk).
+
+### Changed
+
+- `read_range` calculates sheets with thousands of formulas that have no saved result many
+  times faster: the calculator no longer goes through every cell of a sheet for each
+  reference it reads.
+
 ### Fixed
 
 - `DATE` counts Excel's 29 February 1900 when the month it starts from is January or February

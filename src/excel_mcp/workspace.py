@@ -197,9 +197,12 @@ class Workspace:
                 with self._damage_as_error(path):
                     yield workbook
                 # Imported here because the calculator imports this module.
+                from excel_mcp.operations.results import store_results
                 from excel_mcp.operations.spill import refresh_spills
 
                 refresh_spills(workbook, self.limits.max_cells)
+                if lazy is None:  # the rows of a large sheet that were not parsed are unknown
+                    store_results(workbook)
                 _pin_hyperlinks(workbook)
                 _check_text_size(workbook, self.limits)
                 save_atomically(workbook, path, self.limits.max_file_bytes, lazy)
