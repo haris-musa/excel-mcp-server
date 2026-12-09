@@ -310,3 +310,31 @@ def test_distribution_inverses_reach_the_ends_of_the_float_range() -> None:
     assert calculate("=T.INV.2T(1E-300,1)") == pytest.approx(6.366197723675814e299, rel=1e-9)
     # About 4e599, beyond the largest float.
     assert calculate("=F.INV.RT(1E-300,1,1)") == "#NUM!"
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("=DATE(1900,2,30)", 61),
+        ("=DATE(1900,1,61)", 61),
+        ("=DATE(1900,1,100)", 100),
+        ("=DATE(0,1,100)", 100),
+        ("=DATE(1901,-10,60)", 91),
+        ("=DATE(1900,1,100)=100", True),
+        ("=DATE(1900,1,2958465)", 2958465),
+        ("=DATE(1900,1,2958466)", "#NUM!"),
+        ("=DATE(1900,1,-1)", "#NUM!"),
+    ],
+)
+def test_date_counts_excels_29_february_1900(formula: str, expected: object) -> None:
+    # Excel's calendar has a 29 February 1900 (serial 60), so day n counted from 1 January 1900
+    # is serial n.
+    assert calculate(formula) == expected
+
+
+@pytest.mark.parametrize(
+    "formula", ["=DATE(1900,2,29)", "=DATE(1900,1,60)", "=DATE(1900,1,0)", "=DATE(1900,0,100)"]
+)
+def test_date_leaves_days_before_march_1900_uncalculated(formula: str) -> None:
+    with pytest.raises(UncalculableError):
+        calculate(formula)

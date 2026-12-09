@@ -13,6 +13,13 @@ All notable changes to this project are documented here. The format follows
   format `"=1+1"`, and the CSV held `=1+1`, which a spreadsheet opening the file runs
   (GHSA-q8w9-f97w-q5j5, reported by @ucsurf). Signed numbers such as `-5` are not prefixed.
 
+### Fixed
+
+- `DATE` counts Excel's 29 February 1900 when the month it starts from is January or February
+  1900. `=DATE(1900,1,100)` gave 101 and now gives 100, as Excel does. A result before 1 March
+  1900, such as `=DATE(1900,2,29)`, or one counted from a month before 1900, such as
+  `=DATE(1900,0,100)`, is left uncalculated, as other dates before 1 March 1900 already are.
+
 ## [2.4.0] - 2026-12-09
 
 ### Security
