@@ -311,6 +311,7 @@ async def test_formulas_calculated_during_an_edit_share_its_budget(files: Path) 
     for row in range(2, 31):
         sheet.append(["N" if row % 2 else "S", row, f"=B{row}*2"])
     workbook.save(files / "formulas.xlsx")
+    workbook.save(files / "again.xlsx")  # the server's save stores the results it calculated
     arguments = {
         "path": "formulas.xlsx",
         "sheet": "Data",
@@ -322,6 +323,7 @@ async def test_formulas_calculated_during_an_edit_share_its_budget(files: Path) 
     cells = 30 * 3 + 30
     failed, message = await call(files, "create_pivot_table", 5 * cells, **arguments)
     assert not failed, message
+    arguments["path"] = "again.xlsx"
     failed, message = await call(files, "create_pivot_table", 2 * cells, **arguments)
     assert failed
     assert "Open the workbook in Excel and save it" in message

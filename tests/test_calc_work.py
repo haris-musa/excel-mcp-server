@@ -12,6 +12,7 @@ import pytest
 from openpyxl import Workbook
 from openpyxl.workbook.defined_name import DefinedName
 
+from excel_mcp import lazy_workbook
 from excel_mcp.calc import engine as engine_module
 from excel_mcp.calc.dynamic import is_dynamic_array
 from excel_mcp.calc.engine import Engine
@@ -168,6 +169,31 @@ def test_the_dependency_scan_reads_each_name_once_per_depth(
 
     assert rectangles == []
     assert len(looked_up) == 6  # 9,331 when every use is expanded
+
+
+def test_the_end_of_a_sheet_is_found_once_while_its_cells_stay_the_same(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # openpyxl finds the last row and column by going through every cell, so finding them for
+    # each reference made calculating a sheet of formulas take time quadratic in its size.
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    for row in range(1, 201):
+        sheet.append([row, f"=A{row}*2+SUM(A:A)"])
+    engine = Engine(Workbook(), workbook)
+    found: list[str] = []
+    extent = lazy_workbook.extent
+
+    def counted_extent(target: Any) -> tuple[int, int]:
+        found.append(target.title)
+        return extent(target)
+
+    monkeypatch.setattr(engine_module, "extent", counted_extent)
+    assert [engine.calculate(sheet, row, 2) for row in (1, 200)] == [20102, 20500]
+    sheet["A201"] = 1
+    assert engine.calculate(sheet, 201, 1) == 1 and engine.extent(sheet) == (201, 2)
+
+    assert len(found) == 2  # once for each number of cells; 600 when found for each reference
 
 
 def test_the_dynamic_array_check_reads_each_name_once() -> None:

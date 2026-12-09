@@ -42,7 +42,8 @@ Excel**, and runs on Windows, macOS and Linux.
 **Formulas and dynamic arrays**
 - Formulas are calculated without Excel by a built-in engine (479 functions, checked
   against more than 25,000 formulas recorded from real Excel), so `read_range` returns values
-  for files that were never opened in Excel
+  for files that were never opened in Excel, and edits save those results with the formulas,
+  so totals show in Excel's Protected View and in previews
 - Dynamic arrays (`FILTER`, `SORT`, `UNIQUE`, `SEQUENCE`, `LET`) are stored as Excel stores
   them and spill into the cells next to them
 - Find out why a number is wrong: trace precedents and dependents across sheets, names and
@@ -316,9 +317,13 @@ Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 ## Limitations
 
-- Formulas are stored in the file, and Excel calculates them when it opens it. So that
-  `read_range` is useful before that, `values` mode calculates formulas that have no saved
-  result with a built-in calculator (479 functions: math, statistics and distributions,
+- Formulas are stored in the file, and Excel calculates them when it opens it. Each edit also
+  saves the result the built-in calculator gets for a formula, so readers that do not
+  calculate (Excel's Protected View, previews, openpyxl) show it. Formulas it cannot
+  reproduce, those left once about a second of calculating is used up, and those on large
+  sheets that an edit reads only in part are saved without a result. So that `read_range` is useful
+  for files that hold no results, `values` mode calculates formulas that have no saved
+  result with the same calculator (479 functions: math, statistics and distributions,
   regression, database, engineering, financial and bond, dates, text, lookup, logical, LET and
   LAMBDA, sorting and filtering). Results Excel saved are
   always preferred. A formula the calculator cannot reproduce exactly as Excel does (an

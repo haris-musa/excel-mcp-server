@@ -18,7 +18,6 @@ from excel_mcp.calc.values import (
     is_number,
     to_int,
 )
-from excel_mcp.lazy_workbook import extent
 
 if TYPE_CHECKING:
     from excel_mcp.calc.engine import Engine
@@ -46,7 +45,7 @@ def _cells(
     found: list[Scalar] = []
     for sheet in engine.sheets_of(node):
         top = node.top or 1
-        last_row, last_column = extent(sheet)
+        last_row, last_column = engine.extent(sheet)
         bottom = node.bottom or max(last_row, top)
         left = node.left or 1
         right = node.right or max(last_column, left)

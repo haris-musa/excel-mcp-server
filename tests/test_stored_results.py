@@ -1,0 +1,120 @@
+"""Formulas are saved with the results the calculator gets for them, as Excel saves them, so
+readers that do not calculate (Protected View, previews, openpyxl) show them."""
+
+from pathlib import Path
+from xml.etree import ElementTree
+
+import pytest
+from openpyxl import Workbook, load_workbook
+
+from excel_mcp.operations import results
+from tests.conftest import ToolCall, lazily
+from tests.package_support import read_parts, sheet_part
+
+pytestmark = pytest.mark.anyio
+
+MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+BUDGET = [
+    ["Item", "Amount"],
+    ["Hardware", 25000],
+    ["Training", 8750.5],
+    ["Licences", 12000],
+    ["Reserve", 3000],
+    ["Total", "=SUM(B2:B5)"],
+]
+
+
+@pytest.fixture
+def book(files: Path) -> Path:
+    workbook = Workbook()
+    workbook.worksheets[0].title = "S"
+    workbook.create_sheet("Other")
+    path = files / "book.xlsx"
+    workbook.save(path)
+    return path
+
+
+async def _write(call: ToolCall, at: str, rows: list[list[object]], sheet: str = "S") -> None:
+    await call("write_range", path="book.xlsx", sheet=sheet, at=at, rows=rows)
+
+
+def _results(path: Path, sheet: str = "S") -> dict[str, object]:
+    return {
+        cell.coordinate: cell.value
+        for row in load_workbook(path, data_only=True)[sheet].iter_rows()
+        for cell in row
+        if cell.value is not None
+    }
+
+
+def _cell(path: Path, ref: str, sheet: str = "S") -> ElementTree.Element:
+    parts = read_parts(path)
+    root = ElementTree.fromstring(parts[sheet_part(parts, sheet)])
+    found = root.find(f".//{{{MAIN}}}c[@r='{ref}']")
+    assert found is not None
+    return found
+
+
+async def test_the_total_is_stored_and_excel_still_recalculates(call: ToolCall, book: Path) -> None:
+    await _write(call, "A1", BUDGET)
+
+    assert _results(book)["B6"] == 48750.5
+    assert load_workbook(book)["S"]["B6"].value == "=SUM(B2:B5)"
+    assert load_workbook(book).calculation.fullCalcOnLoad
+
+
+async def test_results_are_stored_with_the_type_excel_gives_them(
+    call: ToolCall, book: Path
+) -> None:
+    await _write(call, "A1", [[2, 0, "=A1*3", '=A1&"x"', "=A1>1", "=A1/B1", '=""']])
+
+    assert _results(book) == {"A1": 2, "B1": 0, "C1": 6, "D1": "2x", "E1": True, "F1": "#DIV/0!"}
+    kinds = {ref: _cell(book, ref).get("t") for ref in ["C1", "D1", "E1", "F1", "G1"]}
+    assert kinds == {"C1": None, "D1": "str", "E1": "b", "F1": "e", "G1": "str"}
+    assert _cell(book, "G1").findtext(f"{{{MAIN}}}v") == ""
+
+
+async def test_results_follow_the_cells_they_use(call: ToolCall, book: Path) -> None:
+    await _write(call, "A1", BUDGET)
+    await _write(call, "A1", [["=S!B6*2"]], sheet="Other")
+
+    await _write(call, "B2", [[0]])
+
+    assert _results(book)["B6"] == 23750.5
+    assert _results(book, "Other")["A1"] == 47501
+
+
+async def test_a_formula_the_calculator_cannot_reproduce_stores_nothing(
+    call: ToolCall, book: Path
+) -> None:
+    await _write(call, "A1", [[1, "=RAND()", "=B1+A1", '=INFO("osversion")', "=A1+1"]])
+
+    assert _results(book) == {"A1": 1, "E1": 2}
+    assert not _cell(book, "B1").findtext(f"{{{MAIN}}}v")
+
+
+async def test_a_workbook_beyond_the_work_limit_is_saved_without_results(
+    call: ToolCall, book: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(results, "SAVE_WORK", 10)
+    rows = [[n, f"=SUM(A$1:A{n})"] for n in range(1, 41)]
+
+    await _write(call, "A1", rows)
+
+    stored = _results(book)
+    assert all(stored.get(f"B{n}") in (None, n * (n + 1) // 2) for n in range(1, 41))
+    assert stored.get("B40") is None
+    assert load_workbook(book)["S"]["B40"].value == "=SUM(A$1:A40)"
+
+
+async def test_a_large_sheet_edited_in_place_stores_no_results_yet(
+    call: ToolCall, book: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _write(call, "A1", BUDGET)
+    with lazily(monkeypatch):
+        await _write(call, "B2", [[0]])
+
+    assert "B6" not in _results(book)
+    assert (await call("read_range", path="book.xlsx", sheet="S", range="B6"))["values"] == [
+        [23750.5]
+    ]

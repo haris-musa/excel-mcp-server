@@ -25,7 +25,6 @@ from excel_mcp.calc.parser import (
     parse,
 )
 from excel_mcp.calc.values import FormulaError, Scalar, UncalculableError
-from excel_mcp.lazy_workbook import extent
 
 if TYPE_CHECKING:
     from excel_mcp.calc.engine import Engine
@@ -145,8 +144,8 @@ class Scheduler:
                 target,
                 top or 1,
                 left or 1,
-                bottom or extent(target)[0],
-                right or extent(target)[1],
+                bottom or self.engine.extent(target)[0],
+                right or self.engine.extent(target)[1],
             )
 
     def rectangles(

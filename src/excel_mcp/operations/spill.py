@@ -17,7 +17,7 @@ from excel_mcp.package import CellMark, arrays, state_of
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, CellRange, parse_range
 from excel_mcp.values import store_value
 
-_STORED_ERRORS = frozenset(["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"])
+STORED_ERRORS = frozenset(["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"])
 
 
 def spill_formulas(sheet: Worksheet, cells: list[Cell], max_cells: int) -> list[str]:
@@ -128,7 +128,7 @@ def _has_new_errors(grid: Grid) -> bool:
     again when it opens the file, so nothing is stored for the formula.
     """
     return any(
-        isinstance(item, ExcelError) and item.code not in _STORED_ERRORS
+        isinstance(item, ExcelError) and item.code not in STORED_ERRORS
         for line in grid.rows
         for item in line
     )
@@ -152,7 +152,7 @@ def _store(sheet: Worksheet, cell: Cell, formula: str, grid: Grid | None, max_ce
     cell.value = ArrayFormula(str(area), formula)
     mark = CellMark(cell, dynamic=True, value=(cell.value, cell.data_type))
     if grid is not None and fits:
-        mark.cached = _cached(grid.rows[0][0])
+        mark.cached = cached(grid.rows[0][0])
         mark.spill = _fill(sheet, cell, grid)
     package.mark(mark)
     return grid is None or fits
@@ -204,7 +204,7 @@ def _number(value: float) -> int | float:
     return int(number) if number == int(number) and abs(number) < 1e15 else number
 
 
-def _cached(item: Scalar) -> tuple[str, str]:
+def cached(item: Scalar) -> tuple[str, str]:
     """A result as the ``t`` and ``<v>`` Excel stores for a formula cell."""
     stored = _stored(item)
     if isinstance(item, ExcelError):

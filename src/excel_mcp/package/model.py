@@ -81,6 +81,8 @@ class SheetPackage:
     - ``pivot_extensions``: the ``<extLst>`` that closes each PivotTable, by name.
     - ``pivot_fields``: the ``<extLst>`` of a data field or page field of a PivotTable, by
       (pivot name, ``"dataField"`` or ``"pageField"``, position among those fields).
+    - ``results``: the stored results of ordinary formulas as ``(type, text)`` by cell
+      address, set just before saving; openpyxl writes formulas without them.
     - ``namespaces``: prefixes declared on the root of the sheet XML the strings come from.
     """
 
@@ -96,6 +98,7 @@ class SheetPackage:
     pivot_fields: dict[tuple[str, str, int], str] = field(default_factory=dict)
     table_links: dict[str, list[Link]] = field(default_factory=dict)
     marks: list[CellMark] = field(default_factory=list)
+    results: dict[str, tuple[str, str]] = field(default_factory=dict)
     namespaces: dict[str, str] = field(default_factory=dict)
     drawing_namespaces: dict[str, str] = field(default_factory=dict)
     vml_namespaces: dict[str, str] = field(default_factory=dict)

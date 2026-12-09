@@ -60,7 +60,7 @@ from excel_mcp.calc.values import (
     Value,
 )
 from excel_mcp.errors import InvalidArgumentError
-from excel_mcp.lazy_workbook import extent
+from excel_mcp.lazy_workbook import cell_count, extent
 from excel_mcp.refs import parse_range
 from excel_mcp.workspace import worksheets
 from excel_mcp.xlfn import FUTURE_FUNCTIONS
@@ -83,8 +83,15 @@ class Position:
 class Engine:
     """Calculates formula cells of ``formulas``; ``cached`` holds Excel's stored results."""
 
-    def __init__(self, cached: Workbook, formulas: Workbook, filename: str | None = None) -> None:
+    def __init__(
+        self,
+        cached: Workbook,
+        formulas: Workbook,
+        filename: str | None = None,
+        max_work: int | None = None,
+    ) -> None:
         self.workbook = formulas
+        self.max_work = max_work or MAX_WORK
         self.filename = filename
         self.sheets = {ws.title.casefold(): ws for ws in worksheets(formulas)}
         self.cached_sheets = {ws.title.casefold(): ws for ws in worksheets(cached)}
@@ -95,6 +102,7 @@ class Engine:
         self.trees: dict[CellKey, Node] = {}
         self.names: dict[tuple[str, str, str, int, int], tuple[Node, int]] = {}
         self.spills: dict[CellKey, Grid] = {}
+        self.extents: dict[str, tuple[int, tuple[int, int]]] = {}
         self.active: set[CellKey] = set()
         self.work = 0
         self.depth = 0
@@ -251,6 +259,20 @@ class Engine:
             self.here = outer
         return value if not isinstance(value, Grid) else value.rows[0][0]
 
+    def extent(self, sheet: Worksheet) -> tuple[int, int]:
+        """The last row and column that hold a cell, as `lazy_workbook.extent` gives them.
+
+        openpyxl finds them by going through every cell, so they are remembered while the
+        number of cells stays the same: calculating never removes cells, and a spilled result
+        adds some.
+        """
+        count = cell_count(sheet)
+        known = self.extents.get(sheet.title)
+        if known is None or known[0] != count:
+            known = count, extent(sheet)
+            self.extents[sheet.title] = known
+        return known[1]
+
     def sized(self, value: Scalar) -> Scalar:
         """Count produced text against the work limit, so arrays of long text stop."""
         if isinstance(value, str):
@@ -266,7 +288,7 @@ class Engine:
 
     def charge(self, units: int) -> None:
         # A request that is too big is refused without using up what is left for other cells.
-        if self.work + units > MAX_WORK:
+        if self.work + units > self.max_work:
             raise UncalculableError("too much to calculate")
         self.work += units
 
@@ -295,7 +317,7 @@ class Engine:
         for sheet in sheets:
             top = ref.top or 1
             left = ref.left or 1
-            last_row, last_column = extent(sheet)
+            last_row, last_column = self.extent(sheet)
             bottom = ref.bottom or max(last_row, top)
             right = ref.right or max(last_column, left)
             self.charge((bottom - top + 1) * (right - left + 1))
