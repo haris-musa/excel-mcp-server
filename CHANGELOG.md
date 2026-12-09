@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-10
+
 ### Security
 
 - `export_csv` with `formatted=true` prefixes a number whose format shows it as a formula, as
@@ -948,7 +950,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.4.0...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.0...HEAD
+[2.5.0]: https://github.com/haris-musa/excel-mcp-server/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.10...v2.4.0
 [2.3.10]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.9...v2.3.10
 [2.3.9]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.8...v2.3.9
