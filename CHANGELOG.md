@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-09
+
 ### Security
 
 - Defined names built from other defined names can no longer keep a `read_range`,
@@ -19,7 +21,7 @@ All notable changes to this project are documented here. The format follows
 - `import_csv` with `decimal=","` reads amounts with a euro sign as numbers, as German or Dutch
   Excel does when it opens a CSV: `1.698,53 €`, `149,62 €` with a no-break space, and
   `€ 1.234,5` become numbers with the format `#,##0.00 "€"` or `"€" #,##0.00`. They used to stay
-  text, so `SUM` and `SUMIF` skipped them (#304).
+  text, so `SUM` and `SUMIF` skipped them (#304, reported and contributed by @maxishk).
 
 ## [2.3.10] - 2026-12-08
 
@@ -915,7 +917,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.10...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.10...v2.4.0
 [2.3.10]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.9...v2.3.10
 [2.3.9]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.8...v2.3.9
 [2.3.8]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.7...v2.3.8
