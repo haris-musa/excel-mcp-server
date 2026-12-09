@@ -22,6 +22,7 @@ from excel_mcp.operations.pivot_fields import distinct, item_text
 from excel_mcp.operations.pivot_index import sheet_pivots
 from excel_mcp.operations.pivot_options import PivotValue
 from tests.conftest import ToolCall
+from tests.package_support import compact
 
 pytestmark = pytest.mark.anyio
 
@@ -60,7 +61,7 @@ def grid(files: Path, path: str, ref: str) -> list[list[Any]]:
 
 def part(files: Path, path: str, name: str) -> str:
     with zipfile.ZipFile(files / path) as archive:
-        return archive.read(name).decode()
+        return compact(archive.read(name).decode())
 
 
 # What Excel writes in the cache for each kind of column: the sharedItems flags that differ
@@ -265,16 +266,16 @@ async def test_records_are_written_with_the_type_of_each_cell(call: ToolCall, fi
     await make(call, path, MIXED, row_fields=["K"], value_fields=FUNCTIONS[:1])
     records = part(files, path, "xl/pivotCache/pivotCacheRecords1.xml")
     for item in (
-        '<x v="0" />',
-        '<n v="3.5" />',
-        '<s v="x" />',
-        '<b v="1" />',
-        '<e v="#N/A" />',
-        "<m />",
+        '<x v="0"/>',
+        '<n v="3.5"/>',
+        '<s v="x"/>',
+        '<b v="1"/>',
+        '<e v="#N/A"/>',
+        "<m/>",
     ):
         assert item in records
     cache = part(files, path, "xl/pivotCache/pivotCacheDefinition1.xml")
-    assert '<b v="1" />' in cache and '<e v="#N/A" />' in cache and "<d v=" in cache
+    assert '<b v="1"/>' in cache and '<e v="#N/A"/>' in cache and "<d v=" in cache
     assert 'containsMixedTypes="1"' in cache
 
 
@@ -444,7 +445,7 @@ async def test_a_slicer_on_a_mixed_field_lists_and_selects_its_items(
     )
     assert grid(files, path, "A2:B4") == [["x", 8], ["y", 4], ["Grand Total", 12]]
     cache = part(files, path, "xl/pivotCache/pivotCacheDefinition1.xml")
-    assert '<b v="1" />' in cache and '<e v="#N/A" />' in cache
+    assert '<b v="1"/>' in cache and '<e v="#N/A"/>' in cache
     definition = part(files, path, "xl/pivotTables/pivotTable1.xml")
     assert definition.count(' h="1"') == 2
     listed = await call("describe_sheet", path=path, sheet="Out")

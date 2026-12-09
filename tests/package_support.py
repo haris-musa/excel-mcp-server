@@ -25,6 +25,12 @@ def text(parts: dict[str, bytes], name: str) -> str:
     return parts[name].decode("utf-8")
 
 
+def compact(xml: str) -> str:
+    """XML with empty-element tags written one way: openpyxl writes `<a />` with the standard
+    library and `<a/>` when lxml is installed."""
+    return re.sub(r"\s+/>", "/>", xml)
+
+
 def relationships(parts: dict[str, bytes], source: str) -> dict[str, tuple[str, str]]:
     """The relationships of a part as {id: (type, target part name)}."""
     directory, _, name = source.rpartition("/")

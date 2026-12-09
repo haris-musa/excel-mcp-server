@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from openpyxl import load_workbook
 
-from tests.package_support import copy_fixture, relationships
+from tests.package_support import compact, copy_fixture, relationships, text
 from tests.slicer_support import ToolCall, add, named, parts_of
 
 pytestmark = pytest.mark.anyio
@@ -52,7 +52,7 @@ def _check_caches(path: str) -> None:
         assert not any("<x " in items or "<x/>" in items for items in _shared_items(definition))
         stored = len(re.findall(r'<cacheField\b(?![^>]*databaseField="0")', definition))
         first_record = re.search(r"<r>(.*?)</r>", parts[records].decode(), re.S)
-        assert first_record and len(re.findall(r"<\w+ ", first_record[1])) == stored
+        assert first_record and len(re.findall(r"<\w+[\s/]", first_record[1])) == stored
     assert len(set(targets)) == len(targets)
 
 
@@ -72,7 +72,9 @@ async def test_slicers_in_any_order_on_the_fields_of_an_excel_cache(
     definition = next(
         parts[n].decode() for n in parts if "Months (Date)" in parts[n].decode()[:3000]
     )
-    assert '<sharedItems count="3"><s v="A" /><s v="B" /><s v="C" /></sharedItems>' in definition
+    assert '<sharedItems count="3"><s v="A"/><s v="B"/><s v="C"/></sharedItems>' in compact(
+        definition
+    )
 
 
 async def test_every_pivot_cache_is_saved_with_its_own_records(call: ToolCall, files: Path) -> None:
@@ -91,7 +93,7 @@ async def test_every_pivot_cache_is_saved_with_its_own_records(call: ToolCall, f
         )
     _check_caches(path)
     parts = parts_of(path)
-    assert b'<n v="2" /></r>' in parts["xl/pivotCache/pivotCacheRecords2.xml"]
+    assert '<n v="2"/></r>' in compact(text(parts, "xl/pivotCache/pivotCacheRecords2.xml"))
 
 
 async def test_slicers_and_a_timeline_on_a_grouped_date_are_written_as_excel_writes_them(
