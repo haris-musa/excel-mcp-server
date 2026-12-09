@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `export_csv` with `formatted=true` prefixes a number whose format shows it as a formula, as
+  it does text. Text in a number format is shown as it is, so a workbook could give a cell the
+  format `"=1+1"`, and the CSV held `=1+1`, which a spreadsheet opening the file runs
+  (GHSA-q8w9-f97w-q5j5, reported by @ucsurf). Signed numbers such as `-5` are not prefixed.
+
 ## [2.4.0] - 2026-12-09
 
 ### Security

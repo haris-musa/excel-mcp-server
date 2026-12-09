@@ -567,3 +567,48 @@ async def test_csv_tools_are_listed_and_hidden_in_read_only_mode(
     async with Client(create_server(Settings(allowed_dirs=[files], read_only=True))) as read_only:
         names = {tool.name for tool in (await read_only.list_tools()).tools}
     assert not {"import_csv", "export_csv"} & names
+
+
+async def test_export_prefixes_numbers_whose_format_shows_them_as_a_formula(
+    call: ToolCall, files: Path
+) -> None:
+    # Text in a number format is shown as it is, so the format "=1+1" shows any number as
+    # =1+1; the check of the cell's own value never saw that (GHSA-q8w9-f97w-q5j5).
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    cases = [
+        (1, '"=1+1"', "'=1+1"),
+        (1, '"+1+1"', "'+1+1"),
+        (1, '"@SUM(1)"', "'@SUM(1)"),
+        (1, '"-1+1"', "'-1+1"),
+        (1, '"\t=1"', "'\t=1"),
+        (0, '"=A";"=B";"=C"', "'=C"),
+        (45000, '"=1"yyyy', "'=12023"),
+        (5, "+0;-0", "+5"),
+        (-5, "+0;-0", "-5"),
+        (-1234, "0.00E+00", "-1.23E+03"),
+        (-1234, "$#,##0.00", "-$1,234.00"),
+        (-5, '0 "kg"', "-5 kg"),
+        (-0.05, "0%", "-5%"),
+        (-5, "General", "-5"),
+    ]
+    for row, (value, number_format, _) in enumerate(cases, start=1):
+        sheet.cell(row, 1, value).number_format = number_format
+    workbook.save(files / "formats.xlsx")
+
+    for escape, expected in [(True, [shown for *_, shown in cases]), (False, None)]:
+        await call(
+            "export_csv",
+            path="formats.xlsx",
+            sheet="Sheet",
+            csv_path="out.csv",
+            formatted=True,
+            escape_formulas=escape,
+            overwrite=True,
+        )
+        written = (files / "out.csv").read_bytes().decode()
+        fields = [line.strip('"') for line in written.split("\r\n")[:-1]]
+        if expected is None:
+            assert fields[0] == "=1+1" and fields[6] == "=12023"
+        else:
+            assert fields == expected

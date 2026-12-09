@@ -265,7 +265,8 @@ schemas, at about 3.5 characters per token:
   Excel's quote prefix, so editing the cell does not run it; a number such as `-5` is a number.
 - Export writes raw values (full precision, ISO dates) or, with `formatted`, what Excel shows.
   Text cells starting with `=`, `+`, `-` or `@` get a `'` prefix (`escape_formulas`, on by
-  default) so a spreadsheet that opens the file does not run them; numbers are never prefixed.
+  default) so a spreadsheet that opens the file does not run them, and so do numbers that a
+  format shows that way with `formatted`; signed numbers such as `-5` or `+5` are not prefixed.
   Datetimes are written as `2026-01-31T09:30:00`, which Excel opens as text; use `formatted`
   for Excel.
   Use `encoding: utf-8-sig` for a BOM, which Excel needs to show accents when it opens a UTF-8

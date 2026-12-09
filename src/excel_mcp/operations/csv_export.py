@@ -3,6 +3,7 @@
 import csv
 import datetime as dt
 import io
+import re
 from typing import NamedTuple
 
 from openpyxl.styles.numbers import is_date_format, is_timedelta_format
@@ -20,6 +21,9 @@ from excel_mcp.workspace import Workspace, get_streamed_sheet
 
 _EXCEL_PRECISION = 15
 _EXCEL_HASHES = 255  # Excel's Save As CSV writes a cell it cannot show as 255 #s, at any width
+# A number as a format shows it, signed: nothing after the sign that a spreadsheet could read
+# as part of a formula, except the sign of an exponent.
+_SIGNED_NUMBER = re.compile(r"[+-](?:[^=+\-*/^&<>()|!@:;\"\t\r\n]|(?<=\d)E[+-](?=\d))*")
 
 
 class CsvFile(NamedTuple):
@@ -100,14 +104,21 @@ def _field(value: CellValue, number_format: str | None, escape_formulas: bool) -
     if isinstance(value, str):
         shown = _shown_date(value, number_format) if number_format else None
         if shown is not None:
-            return shown
+            return _escaped(shown, escape_formulas)
         return "'" + value if escape_formulas and value.startswith(FORMULA_STARTS) else value
     if number_format:
         number = float(value)
         if is_date_format(number_format) and is_timedelta_format(number_format):
             number /= 86400  # openpyxl read the cell as a duration, which comes out in seconds
-        return _shown(number, number_format)
+        return _escaped(_shown(number, number_format), escape_formulas)
     return str(value) if isinstance(value, int) else f"{value:.{_EXCEL_PRECISION}g}"
+
+
+def _escaped(shown: str, escape_formulas: bool) -> str:
+    """A number as its format shows it, prefixed if text in the format makes it start like a
+    formula (the format "=1+1" shows any number as =1+1); signed numbers stay as they are."""
+    formula_like = shown.startswith(FORMULA_STARTS) and not _SIGNED_NUMBER.fullmatch(shown)
+    return "'" + shown if escape_formulas and formula_like else shown
 
 
 def _shown_date(text: str, number_format: str) -> str | None:

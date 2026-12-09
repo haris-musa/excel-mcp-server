@@ -55,7 +55,8 @@ or anyone who can reach the HTTP endpoint. Its defences are:
   stream. An imported field is never a formula: text starting with `=`, `+`, `-` or `@` is
   stored as text with Excel's quote prefix. `export_csv` prefixes text cells that start with
   those characters (or a tab or carriage return) with `'` by default, so a spreadsheet that
-  opens the file does not run them (CSV injection); numbers are never prefixed.
+  opens the file does not run them (CSV injection). So does a number that a format shows that
+  way (the format `"=1+1"` shows any number as `=1+1`); signed numbers are not prefixed.
 - **Uploads**: `import_workbook` parses every part of the package as XML, whatever its name and
   however its content starts, in constant memory, including defined names, conditional formats,
   data validation, tables and chart references. It rejects packages with duplicate or traversing
