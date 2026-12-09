@@ -2,6 +2,7 @@
 
 import calendar
 import datetime as dt
+import math
 
 from excel_mcp.calc.costs import per_count, per_day
 from excel_mcp.calc.dateparts import LAST_SERIAL, month_day_year, serial_day
@@ -47,19 +48,29 @@ def add_months(date: dt.date, months: int) -> dt.date:
 
 @function("DATE", kind="scalar")
 def date_(year: Scalar, month: Scalar, day: Scalar) -> float:
-    y, m, d = to_int(year), to_int(month), to_int(day)
+    # Excel rounds each argument down, and takes a day beyond a 16-bit integer as 32767.
+    y, m, d = (math.floor(to_number(value)) for value in (year, month, day))
+    if not -32768 <= d <= 32767:
+        d = 32767
     if 0 <= y <= 1899:
         y += 1900
     if not 1900 <= y <= 9999:
         raise FormulaError(NUM)
     y, m0 = divmod(y * 12 + m - 1, 12)
-    if not 1 <= y <= 9999:
+    if not 1900 <= y <= 9999:  # no day is counted from a month before January 1900
         raise FormulaError(NUM)
-    result = dt.date(y, m0 + 1, 1) + dt.timedelta(days=d - 1)
-    serial = float(date_to_serial(result)) if result.year >= 1900 else -1.0
-    if serial < 0:
+    serial = _month_start(dt.date(y, m0 + 1, 1)) + d - 1
+    if not 0 <= serial <= LAST_SERIAL:
         raise FormulaError(NUM)
-    return serial
+    return float(serial)
+
+
+def _month_start(first: dt.date) -> int:
+    """Serial of a month's first day. Excel's calendar has a 29 February 1900, so a day is
+    added by counting serials, and a month before March 1900 starts one serial lower."""
+    if first < dt.date(1900, 3, 1):
+        return (first - dt.date(1899, 12, 31)).days
+    return date_to_serial(first)
 
 
 def _ymd(serial: Scalar) -> tuple[int, int, int]:
