@@ -103,6 +103,34 @@ async def test_decimal_comma_and_semicolon_delimiter(
     assert sheet["A2"].number_format == "#,##0.00"
 
 
+async def test_euro_amounts_with_decimal_comma_are_numbers(
+    call: ToolCall, sample: Path, files: Path
+) -> None:
+    """German Excel reads these as currency when it opens the CSV; Dutch style puts € first."""
+    fields = ["1.698,53 €", "149,62\u00a0€", "-5 €", "€ 1.234,5", "12€", "10,22 %"]
+    await _import(call, files, ";".join(fields) + "\r\n", delimiter="semicolon", decimal=",")
+    sheet = _sheet(files)
+    assert [cell.value for cell in sheet[1]] == [1698.53, 149.62, -5, 1234.5, 12, 0.1022]
+    assert [cell.number_format for cell in sheet[1]][:5] == [
+        '#,##0.00 "€"', '#,##0.00 "€"', '#,##0 "€"', '"€" #,##0.00', '#,##0 "€"'
+    ]  # fmt: skip
+
+
+async def test_euro_stays_text_where_it_is_not_an_amount(
+    call: ToolCall, sample: Path, files: Path
+) -> None:
+    fields = ["1.698,53 € €", "€ 5 €", "5 % €", "$5 €", "5 Euro", "€"]
+    await _import(call, files, ";".join(fields) + "\r\n", delimiter="semicolon", decimal=",")
+    assert [cell.value for cell in _sheet(files)[1]] == fields
+    await call(
+        "import_csv",
+        path="sales.xlsx",
+        csv_path=_csv(files, '"1,698.53 €"\r\n', "us.csv"),
+        sheet="Us",
+    )
+    assert _sheet(files, "Us")["A1"].value == "1,698.53 €"  # the US form keeps its leading $ only
+
+
 async def test_numbers_are_read_as_excel_reads_them_when_it_opens_a_csv(
     call: ToolCall, sample: Path, files: Path
 ) -> None:
