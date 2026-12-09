@@ -158,6 +158,16 @@ class Scheduler:
         spill references count for the cells they point at; those that cannot be worked out
         are added to it.
         """
+        return self._rectangles(node, home, depth, dynamic, set())
+
+    def _rectangles(
+        self,
+        node: Node,
+        home: Worksheet,
+        depth: int,
+        dynamic: list[Call] | None,
+        expanded: set[tuple[str, str, int]],
+    ) -> Iterator[tuple[Worksheet, int | None, int | None, int | None, int | None]]:
         engine = self.engine
         match node:
             case Ref():
@@ -165,18 +175,24 @@ class Scheduler:
                     yield target, node.top, node.left, node.bottom, node.right
             case Name() if depth < MAX_NAME_DEPTH:
                 scope = engine.sheets.get((node.sheet or "").casefold(), home)
+                # Another use of a name at the same depth refers to the same cells. Expanding
+                # every use would take time exponential in the depth of names built from names.
+                name_key = (scope.title, node.name.casefold(), depth)
+                if name_key in expanded:
+                    return
+                expanded.add(name_key)
                 try:
                     inner = parse(engine.lookup_name(scope, node.name))
                 except (UncalculableError, FormulaError):
                     return
-                yield from self.rectangles(inner, home, depth + 1, dynamic)
+                yield from self._rectangles(inner, home, depth + 1, dynamic, expanded)
             case Unary(_, operand) | Percent(operand):
-                yield from self.rectangles(operand, home, depth, dynamic)
+                yield from self._rectangles(operand, home, depth, dynamic, expanded)
             case Binary():
                 base, chain = left_chain(node)
-                yield from self.rectangles(base, home, depth, dynamic)
+                yield from self._rectangles(base, home, depth, dynamic, expanded)
                 for step in chain:
-                    yield from self.rectangles(step.right, home, depth, dynamic)
+                    yield from self._rectangles(step.right, home, depth, dynamic, expanded)
             case Call() if dynamic is not None and node.name in _TARGETS:
                 arguments = node.args
                 try:
@@ -184,15 +200,15 @@ class Scheduler:
                 except (UncalculableError, FormulaError):
                     dynamic.append(node)
                 else:
-                    yield from self.rectangles(target, home, depth, dynamic)
+                    yield from self._rectangles(target, home, depth, dynamic, expanded)
                     if node.name != "INDIRECT":
                         arguments = arguments[1:]
                 for argument in arguments:
-                    yield from self.rectangles(argument, home, depth, dynamic)
+                    yield from self._rectangles(argument, home, depth, dynamic, expanded)
             case Call():
                 for argument in node.args:
-                    yield from self.rectangles(argument, home, depth, dynamic)
+                    yield from self._rectangles(argument, home, depth, dynamic, expanded)
             case ArrayLiteral(rows):
                 for row in rows:
                     for item in row:
-                        yield from self.rectangles(item, home, depth, dynamic)
+                        yield from self._rectangles(item, home, depth, dynamic, expanded)

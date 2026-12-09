@@ -120,15 +120,21 @@ async def test_goal_seek_stops_an_amplified_formula(
     assert (files / "book.xlsx").read_bytes() == before
 
 
-def test_defined_names_built_from_names_count_every_use() -> None:
+def _names_built_from_names(levels: int, uses: int) -> Workbook:
+    """A1 is =level{levels}; each level is the one below it used ``uses`` times."""
     workbook = Workbook()
-    sheet = workbook.worksheets[0]
     workbook.defined_names["level0"] = DefinedName("level0", attr_text="1")
-    for level in range(1, 8):
+    for level in range(1, levels + 1):
         workbook.defined_names[f"level{level}"] = DefinedName(
-            f"level{level}", attr_text="+".join([f"level{level - 1}"] * 6)
+            f"level{level}", attr_text="+".join([f"level{level - 1}"] * uses)
         )
-    sheet["A1"] = "=level7"
+    workbook.worksheets[0]["A1"] = f"=level{levels}"
+    return workbook
+
+
+def test_defined_names_built_from_names_count_every_use() -> None:
+    workbook = _names_built_from_names(7, 6)
+    sheet = workbook.worksheets[0]
     engine = Engine(Workbook(), workbook)
 
     started = time.perf_counter()
@@ -140,6 +146,28 @@ def test_defined_names_built_from_names_count_every_use() -> None:
     assert value in (6.0**7, None)
     assert engine.work >= 6**6
     assert time.perf_counter() - started < 10
+
+
+def test_the_dependency_scan_reads_each_name_once_per_depth(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # The scan ran before any work was counted, so expanding every use of names built from
+    # names took time exponential in their depth whatever the work limit was.
+    workbook = _names_built_from_names(5, 6)
+    sheet = workbook.worksheets[0]
+    engine = Engine(Workbook(), workbook)
+    looked_up: list[str] = []
+    lookup = engine.lookup_name
+
+    def counted_lookup(scope: Any, name: str) -> str:
+        looked_up.append(name)
+        return lookup(scope, name)
+
+    monkeypatch.setattr(engine, "lookup_name", counted_lookup)
+    rectangles = list(engine.scheduler.rectangles(engine.tree(sheet["A1"]), sheet))
+
+    assert rectangles == []
+    assert len(looked_up) == 6  # 9,331 when every use is expanded
 
 
 def test_the_dynamic_array_check_reads_each_name_once() -> None:

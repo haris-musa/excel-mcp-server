@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Defined names built from other defined names can no longer keep a `read_range`,
+  `trace_formula` or `goal_seek` call busy for minutes (GHSA-rrhx-q7vg-p5jc). The scan for the
+  cells a formula depends on expanded every use of a name, which took time exponential in the
+  depth of the names and ran before the work limit counted anything. It now expands each name
+  once per depth.
+
 ### Added
 
 - `import_csv` with `decimal=","` reads amounts with a euro sign as numbers, as German or Dutch
