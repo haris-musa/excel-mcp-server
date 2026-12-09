@@ -2,6 +2,7 @@
 
 import calendar
 import datetime as dt
+import math
 
 from excel_mcp.calc.costs import per_count, per_day
 from excel_mcp.calc.dateparts import LAST_SERIAL, month_day_year, serial_day
@@ -47,19 +48,20 @@ def add_months(date: dt.date, months: int) -> dt.date:
 
 @function("DATE", kind="scalar")
 def date_(year: Scalar, month: Scalar, day: Scalar) -> float:
-    y, m, d = to_int(year), to_int(month), to_int(day)
+    # Excel rounds each argument down, and takes a day beyond a 16-bit integer as 32767.
+    y, m, d = (math.floor(to_number(value)) for value in (year, month, day))
+    if not -32768 <= d <= 32767:
+        d = 32767
     if 0 <= y <= 1899:
         y += 1900
     if not 1900 <= y <= 9999:
         raise FormulaError(NUM)
     y, m0 = divmod(y * 12 + m - 1, 12)
-    if not 1 <= y <= 9999:
+    if not 1900 <= y <= 9999:  # no day is counted from a month before January 1900
         raise FormulaError(NUM)
     serial = _month_start(dt.date(y, m0 + 1, 1)) + d - 1
     if not 0 <= serial <= LAST_SERIAL:
         raise FormulaError(NUM)
-    if serial < 61 or y < 1900:
-        raise UncalculableError("dates before 1900-03-01")
     return float(serial)
 
 

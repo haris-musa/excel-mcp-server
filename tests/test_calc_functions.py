@@ -312,6 +312,7 @@ def test_distribution_inverses_reach_the_ends_of_the_float_range() -> None:
     assert calculate("=F.INV.RT(1E-300,1,1)") == "#NUM!"
 
 
+# Results from Excel 16 on Windows.
 @pytest.mark.parametrize(
     ("formula", "expected"),
     [
@@ -321,20 +322,44 @@ def test_distribution_inverses_reach_the_ends_of_the_float_range() -> None:
         ("=DATE(0,1,100)", 100),
         ("=DATE(1901,-10,60)", 91),
         ("=DATE(1900,1,100)=100", True),
-        ("=DATE(1900,1,2958465)", 2958465),
-        ("=DATE(1900,1,2958466)", "#NUM!"),
+        ("=DATE(1900,2,29)", 60),
+        ("=DATE(1900,1,60)", 60),
+        ("=DATE(1900,2,28)", 59),
+        ("=DATE(1900,1,0)", 0),
+        ("=DATE(1900,1,1)", 1),
+        ("=DATE(1901,-11,1)", 1),
         ("=DATE(1900,1,-1)", "#NUM!"),
+        ("=DATE(1900,0,100)", "#NUM!"),
+        ("=DATE(1900,0,40)", "#NUM!"),
+        ("=DATE(1901,-12,400)", "#NUM!"),
+        ("=DATE(0,0,1)", "#NUM!"),
     ],
 )
 def test_date_counts_excels_29_february_1900(formula: str, expected: object) -> None:
     # Excel's calendar has a 29 February 1900 (serial 60), so day n counted from 1 January 1900
-    # is serial n.
+    # is serial n; it counts no day from a month before January 1900.
     assert calculate(formula) == expected
 
 
 @pytest.mark.parametrize(
-    "formula", ["=DATE(1900,2,29)", "=DATE(1900,1,60)", "=DATE(1900,1,0)", "=DATE(1900,0,100)"]
+    ("formula", "expected"),
+    [
+        ("=DATE(2000,1,-0.5)", 36524),
+        ("=DATE(2000,1,-1.5)", 36523),
+        ("=DATE(2000,1,1.9)", 36526),
+        ("=DATE(2000,-0.5,1)", 36465),
+        ("=DATE(1999.9,1,1)", 36161),
+        ("=DATE(-0.5,1,1)", "#NUM!"),
+        ("=DATE(1900,1,32767)", 32767),
+        ("=DATE(1900,1,2958465)", 32767),
+        ("=DATE(2000,1,32768)", 69292),
+        ("=DATE(2000,1,-32768)", 3757),
+        ("=DATE(2000,1,-32767.5)", 3757),
+        ("=DATE(2000,1,-32769)", 69292),
+        ("=DATE(2000,1,32767.9)", 69292),
+        ("=DATE(9999,12,31)", 2958465),
+        ("=DATE(9999,12,32)", "#NUM!"),
+    ],
 )
-def test_date_leaves_days_before_march_1900_uncalculated(formula: str) -> None:
-    with pytest.raises(UncalculableError):
-        calculate(formula)
+def test_date_rounds_its_arguments_down_and_caps_the_day(formula: str, expected: object) -> None:
+    assert calculate(formula) == expected
