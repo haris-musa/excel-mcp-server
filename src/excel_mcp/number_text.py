@@ -5,7 +5,7 @@ after the number, a leading dollar sign, parentheses for a negative number, an e
 a whole number with a fraction such as ``1 1/2``. Dates are not read here.
 
 With a decimal comma (European CSV files), an amount may also carry a euro sign before or after
-it, as German, Dutch or Irish Excel reads it: ``1.698,53 €``, ``€ 1.234,5``; a no-break space
+it, as German or Dutch Excel reads it: ``1.698,53 €``, ``€ 1.234,5``; a no-break space
 before the sign counts as a space.
 """
 

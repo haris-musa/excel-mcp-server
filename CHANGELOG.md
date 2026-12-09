@@ -8,8 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- `import_csv` with `decimal=","` reads amounts with a euro sign as numbers, as German, Dutch or
-  Irish Excel does when it opens a CSV: `1.698,53 €`, `149,62 €` with a no-break space, and
+- `import_csv` with `decimal=","` reads amounts with a euro sign as numbers, as German or Dutch
+  Excel does when it opens a CSV: `1.698,53 €`, `149,62 €` with a no-break space, and
   `€ 1.234,5` become numbers with the format `#,##0.00 "€"` or `"€" #,##0.00`. They used to stay
   text, so `SUM` and `SUMIF` skipped them (#304).
 
