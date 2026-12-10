@@ -193,6 +193,22 @@ _DATE_TEXT = re.compile(
     re.ASCII,
 )
 
+_MONTH = (
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?"
+    r"|sept?|september|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?"
+)
+_DAY_OR_YEAR = r"(?:\d{1,2}|(?:19|[2-9]\d)\d\d)"  # Excel's years are 1900 to 9999
+_CLOCK = r"\d+:[\d:.]*"
+# 10-Dec-2026, 10/Dec or Dec-2026. It has to be the whole text, so that words and codes such as
+# 3-marketing and 10-DEC-A stay text.
+_JOINED_DATE = re.compile(
+    rf"(?:{_CLOCK}\s+)?"
+    rf"(?:{_DAY_OR_YEAR}\s*[/-]\s*{_MONTH}(?:\s*[/-]\s*{_DAY_OR_YEAR})?"
+    rf"|{_MONTH}\s*[/-]\s*{_DAY_OR_YEAR})"
+    rf"(?:\s+{_CLOCK})?",
+    re.ASCII | re.IGNORECASE,
+)
+
 
 MAX_DATE_TEXT = 255  # Excel reads no longer text as a date
 
@@ -207,7 +223,7 @@ def parse_number(text: str) -> float | None:
         return plain_number(str(reading.number))
     if body[:1] not in "+-$(%" and (moment := _parse_date_time(body)) is not None:
         return moment
-    if len(text) <= MAX_DATE_TEXT and _DATE_TEXT.search(text):
+    if len(text) <= MAX_DATE_TEXT and (_DATE_TEXT.search(text) or _JOINED_DATE.fullmatch(body)):
         raise UncalculableError("text that Excel may read as a date")
     return None
 

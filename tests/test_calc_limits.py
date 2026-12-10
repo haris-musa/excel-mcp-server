@@ -217,3 +217,50 @@ def test_text_excel_may_read_as_a_date_is_uncalculable(text: str) -> None:
 @pytest.mark.parametrize("text", ["5pmx", "5 ax", "5 apples", "abc"])
 def test_other_text_is_not_a_number(text: str) -> None:
     assert parse_number(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        *("22-MAY-2011", "10-Dec-26", "5-JUL", "Dec-2026", "Dec-26", "10/Dec/2026", "10-dec/2026"),
+        *("1-September-2026", "1-Sept-2026", "2026-Dec-10", " 10 - Dec - 2026 "),
+        *("10-Dec-2026 14:30", "14:30 10-Dec-2026", "31-Feb-2026"),
+    ],
+)
+def test_month_names_joined_by_a_dash_or_slash_may_be_a_date(text: str) -> None:
+    with pytest.raises(UncalculableError, match="date"):
+        parse_number(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        *("3-marketing", "12-decimal", "5-marble", "1/mayor", "2-Septic", "May", "Jan-Erik"),
+        *("10-DEC-A", "22-MAR-001", "A10-DEC-26", "5-May Smith", "10-Dec-2026일", "10-Dec-1850"),
+    ],
+)
+def test_words_and_codes_with_a_month_in_them_are_not_dates(text: str) -> None:
+    assert parse_number(text) is None
+
+
+async def test_formulas_on_a_date_with_a_month_name_are_left_uncalculated(
+    call: ToolCall, files: Path
+) -> None:
+    make_workbook(
+        files / "calc.xlsx",
+        {
+            "A1": 46054,
+            "A2": "3-marketing",
+            "B1": '=DATEVALUE("22-MAY-2011")',
+            "B2": '=IFERROR(DATEVALUE("22-MAY-2011"),"no date")',
+            "B3": '=SUMIF(A1:A2,">=1-Feb-2026",A1:A2)',
+            "B4": '=COUNTIF(A1:A2,"3-marketing")',
+        },
+    )
+
+    data = await read_values(call, "B1:B4")
+
+    assert data["values"] == [[], [], [], [1]]
+    assert data["uncalculated"] == dict.fromkeys(
+        ["B1", "B2", "B3"], "text that Excel may read as a date"
+    )
