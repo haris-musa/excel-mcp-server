@@ -89,7 +89,9 @@ def _paste_content(
         )
     if data_type == "f" and paste == "values":
         value = results[cell_name(*origin)]
-        cell.value = _serial(value) if isinstance(value, dt.date) else value
+        cell.value = (
+            _serial(value) if isinstance(value, dt.date | dt.time | dt.timedelta) else value
+        )
         if isinstance(value, str):
             cell.data_type = "s"
     elif data_type == "f":

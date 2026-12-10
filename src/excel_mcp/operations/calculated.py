@@ -4,7 +4,7 @@ import datetime as dt
 from typing import cast
 
 from openpyxl.cell.cell import Cell
-from openpyxl.styles.numbers import is_date_format
+from openpyxl.styles.numbers import is_date_format, is_timedelta_format
 from openpyxl.utils.datetime import from_excel
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 from openpyxl.worksheet.formula import ArrayFormula
@@ -50,7 +50,8 @@ def read_calculated(
 def formula_values(
     workspace: Workspace, path: str, sheet: Worksheet, area: CellRange
 ) -> FormulaResults:
-    """The results of the formula cells in ``area``, with dates as datetimes.
+    """The results of the formula cells in ``area``, with dates as datetimes and
+    elapsed time as timedeltas.
 
     Reads the saved file, so call it before changes made in the same edit are saved.
     """
@@ -87,8 +88,11 @@ def formula_values(
     results: FormulaResults = {}
     for cell, row, col in formula_cells:
         value = _stored(data, parse_range(data.range), row, col)
-        if isinstance(value, str) and is_date_format(cell.number_format):
-            value = _moment(value)
+        if is_date_format(cell.number_format):
+            if isinstance(value, str):
+                value = _moment(value)
+            elif isinstance(value, float) and is_timedelta_format(cell.number_format):
+                value = dt.timedelta(seconds=value)
         results[cell.coordinate] = value
     return results
 
@@ -195,6 +199,6 @@ def _json(result: Scalar, number_format: str) -> CellValue:
     if isinstance(result, bool | str):
         return result
     if is_date_format(number_format):
-        return to_json(from_excel(result))
+        return to_json(from_excel(result, timedelta=is_timedelta_format(number_format)))
     number = float(f"{result:.15g}")
     return int(number) if number == int(number) and abs(number) < 1e15 else number
