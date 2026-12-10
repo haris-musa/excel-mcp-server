@@ -11,7 +11,7 @@ All notable changes to this project are documented here. The format follows
 - A formula shown as elapsed time, such as `[h]:mm`, counts in days, as a constant does. Its saved
   result was taken in seconds, so `copy_range` with `paste="values"` pasted 24.5 hours as 88200
   instead of 1.0208, and filters, Remove Duplicates and PivotTables used a number 86,400 times too
-  large.
+  large (#312, reported and fixed by @agerescue).
 - `read_range` returns such a formula in seconds, as it does a constant, also when the file has no
   saved result for it. It returned a date such as `1900-01-01T00:30:00`, which also made
   `export_csv` with `formatted` show a total between 60 and 61 days as 24 hours less.
