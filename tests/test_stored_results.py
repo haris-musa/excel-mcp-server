@@ -74,7 +74,11 @@ async def test_results_are_stored_with_the_type_excel_gives_them(
     assert _cell(book, "G1").findtext(f"{{{MAIN}}}v") == ""
 
 
-async def test_results_follow_the_cells_they_use(call: ToolCall, book: Path) -> None:
+async def test_results_follow_the_cells_they_use(
+    call: ToolCall, book: Path, request: pytest.FixtureRequest
+) -> None:
+    if request.config.getoption("--lazy-sheets"):
+        pytest.skip("a large sheet edited in place stores no results")
     await _write(call, "A1", BUDGET)
     await _write(call, "A1", [["=S!B6*2"]], sheet="Other")
 
