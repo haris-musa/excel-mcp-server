@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-12-11
+
 ### Fixed
 
 - Text dates with a month name after a dash or slash, such as `22-MAY-2011`, `5-JUL`, `10/Dec/2026`
@@ -973,7 +975,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.1...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.2...HEAD
+[2.5.2]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.1...v2.5.2
 [2.5.1]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/haris-musa/excel-mcp-server/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/haris-musa/excel-mcp-server/compare/v2.3.10...v2.4.0
