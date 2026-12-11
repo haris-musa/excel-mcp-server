@@ -11,7 +11,9 @@ All notable changes to this project are documented here. The format follows
 - Text dates with a month name after a dash or slash, such as `22-MAY-2011`, `5-JUL`, `10/Dec/2026`
   and `Dec-2026`, are treated as possible dates, as `22 May 2011` is. Formulas that use one as a
   number or in a criterion are left uncalculated. `=DATEVALUE("22-MAY-2011")` gave `#VALUE!` and
-  `=SUMIF(A1:A3,">=1-Feb-2026",B1:B3)` gave 0, and edits saved those results in the file.
+  `=SUMIF(A1:A3,">=1-Feb-2026",B1:B3)` gave 0, and edits saved those results in the file. A month
+  counts in any form Excel reads: its first three letters or more, such as `Janu` (#316, by
+  @agerescue).
 
 ## [2.5.1] - 2026-12-10
 

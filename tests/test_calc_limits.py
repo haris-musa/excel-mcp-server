@@ -224,7 +224,7 @@ def test_other_text_is_not_a_number(text: str) -> None:
     [
         *("22-MAY-2011", "10-Dec-26", "5-JUL", "Dec-2026", "Dec-26", "10/Dec/2026", "10-dec/2026"),
         *("1-September-2026", "1-Sept-2026", "2026-Dec-10", " 10 - Dec - 2026 "),
-        *("10-Dec-2026 14:30", "14:30 10-Dec-2026", "31-Feb-2026"),
+        *("10-Dec-2026 14:30", "14:30 10-Dec-2026", "31-Feb-2026", "10-Janu", "Decem-2026"),
     ],
 )
 def test_month_names_joined_by_a_dash_or_slash_may_be_a_date(text: str) -> None:
@@ -237,6 +237,7 @@ def test_month_names_joined_by_a_dash_or_slash_may_be_a_date(text: str) -> None:
     [
         *("3-marketing", "12-decimal", "5-marble", "1/mayor", "2-Septic", "May", "Jan-Erik"),
         *("10-DEC-A", "22-MAR-001", "A10-DEC-26", "5-May Smith", "10-Dec-2026일", "10-Dec-1850"),
+        *("10-Ja", "10-Jul.", "10-Mayy"),
     ],
 )
 def test_words_and_codes_with_a_month_in_them_are_not_dates(text: str) -> None:
