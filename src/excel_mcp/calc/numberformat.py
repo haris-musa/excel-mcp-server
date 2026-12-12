@@ -247,6 +247,32 @@ def _choose(value: float, sections: list[Section]) -> tuple[Section, bool]:
     return sections[0], True
 
 
+def format_text_value(text: str, fmt: str) -> str:
+    """The text of a text cell as its format's text section shows it.
+
+    Only the text section is read: the fourth section of a four-section format, or
+    the first section holding an unquoted @. A format with no text section shows
+    the text as it is, whatever its numeric sections say.
+    """
+    parts = _split_sections(fmt)
+    if len(parts) == 4:
+        chosen = parts[3]
+    else:
+        chosen = next(
+            (part for part in parts if "@" in re.sub(r'"[^"]*"|\\.|\[[^\]]*\]|[_*].', "", part)),
+            None,
+        )
+        if chosen is None:
+            return text
+    section = _section(chosen)
+    placeholder = ("num", "@")
+    return section.prefix + "".join(
+        text if item == placeholder else item[1]
+        for item in section.items
+        if item == placeholder or item[0] == "lit"
+    )
+
+
 def _format_text(text: str, sections: list[Section]) -> str:
     placeholder = ("num", "@")
     chosen = (

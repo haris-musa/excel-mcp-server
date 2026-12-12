@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `export_csv` with `formatted=true` now applies a format's text section to text cells, as
+  Excel shows them: `Café pergamino` under `@" kg"` exports as `Café pergamino kg`, and a
+  four-section format uses its fourth section for text. It exported the raw text, dropping
+  the decoration (by @iglm).
+
 - A currency format with a language tag instead of a hex LCID, such as `[$$-en-US]#,##0.00`
   or `[$$-es-CO]#,##0`, no longer fails with an unexpected error in `export_csv` with
   `formatted=true` (or stay uncalculated in `TEXT`). English tags format as the `409` LCID

@@ -503,6 +503,51 @@ async def test_export_formatted_reads_a_language_tag_in_a_currency_format(
     assert not (files / "es.csv").exists()
 
 
+async def test_export_formatted_applies_the_text_section_to_text(
+    call: ToolCall, files: Path
+) -> None:
+    # Excel shows a text cell through the format's text section: @" kg" adds the unit,
+    # and a four-section format uses its fourth section for text. Text under a numeric
+    # format, and a boolean under a text format, stay as they are.
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    column = [
+        ("Café pergamino", '@" kg"'),
+        ("Café pergamino", '"Product: "@'),
+        ("Café pergamino", '#,##0;-#,##0;"zero";@" kg"'),
+        ("Café pergamino", '"<< "@" >>"'),
+        ("00123", '@" kg"'),
+        ("plain", "#,##0.00"),
+        ("plain", "[$$-es-CO]#,##0"),
+        ("plain", "[$@-409]#,##0"),
+        ("plain", "_@"),
+        ("plain", "*@"),
+        ("plain", '"@"'),
+        (True, '@" kg"'),
+        ("+abc", '@" kg"'),
+    ]
+    for row, (value, number_format) in enumerate(column, start=1):
+        sheet.cell(row, 1, value).number_format = number_format
+    workbook.save(files / "text.xlsx")
+    await call("export_csv", path="text.xlsx", sheet="Sheet", csv_path="out.csv", formatted=True)
+    assert (files / "out.csv").read_bytes().decode("utf-8") == (
+        "Café pergamino kg\r\n"
+        "Product: Café pergamino\r\n"
+        "Café pergamino kg\r\n"
+        "<< Café pergamino >>\r\n"
+        "00123 kg\r\n"
+        "plain\r\n"
+        "plain\r\n"
+        "plain\r\n"
+        "plain\r\n"
+        "plain\r\n"
+        "plain\r\n"
+        "TRUE\r\n"
+        "'+abc kg\r\n"
+    )
+
+
 async def test_export_computes_formulas_and_pads_ranges(
     call: ToolCall, rich: Path, files: Path
 ) -> None:
