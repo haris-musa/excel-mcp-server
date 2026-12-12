@@ -9,7 +9,7 @@ from typing import NamedTuple
 from openpyxl.styles.numbers import is_date_format, is_timedelta_format
 from openpyxl.utils.datetime import to_excel
 
-from excel_mcp.calc.textformat import format_number
+from excel_mcp.calc.textformat import format_number, format_text
 from excel_mcp.calc.values import FormulaError, UncalculableError
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.operations.calculated import read_calculated
@@ -102,9 +102,17 @@ def _field(value: CellValue, number_format: str | None, escape_formulas: bool) -
     if isinstance(value, bool):
         return "TRUE" if value else "FALSE"
     if isinstance(value, str):
-        shown = _shown_date(value, number_format) if number_format else None
-        if shown is not None:
-            return _escaped(shown, escape_formulas)
+        if number_format:
+            shown = _shown_date(value, number_format)
+            if shown is not None:
+                return _escaped(shown, escape_formulas)
+            try:
+                shown = format_text(value, number_format)
+                return (
+                    "'" + shown if escape_formulas and shown.startswith(FORMULA_STARTS) else shown
+                )
+            except FormulaError:  # a format Excel cannot read shows the text as it is
+                pass
         return "'" + value if escape_formulas and value.startswith(FORMULA_STARTS) else value
     if number_format:
         number = float(value)
