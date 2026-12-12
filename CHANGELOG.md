@@ -12,7 +12,7 @@ All notable changes to this project are documented here. The format follows
   or `[$$-es-CO]#,##0`, no longer fails with an unexpected error in `export_csv` with
   `formatted=true` (or stay uncalculated in `TEXT`). English tags format as the `409` LCID
   does; another language gets the same clear refusal as its LCID, pointing at
-  `formatted=false`.
+  `formatted=false` (#318, by @iglm).
 
 ## [2.5.2] - 2026-12-11
 

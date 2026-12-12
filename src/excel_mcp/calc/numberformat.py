@@ -78,15 +78,8 @@ def _section(text: str) -> Section:
             symbol, _, code = body[1:].partition("-")
             if code.upper() in _SYSTEM_FORMATS:
                 system = _SYSTEM_FORMATS[code.upper()]
-            elif code:
-                try:
-                    lcid = int(code, 16)
-                except ValueError:  # a language tag such as es-CO or en-US, not an LCID
-                    if code.split("-")[0].lower() != "en":
-                        raise UncalculableError("number format for another language") from None
-                else:
-                    if lcid & 0xFF != 9:
-                        raise UncalculableError("number format for another language")
+            elif code and not _english(code):
+                raise UncalculableError("number format for another language")
             section.prefix += symbol
             return ""
         raise FormulaError(VALUE)
@@ -94,6 +87,13 @@ def _section(text: str) -> Section:
     stripped = re.sub(r'("[^"]*"|\\.)|\[([^\]]*)\]', lambda m: m[1] or bracket(m[2]), text)
     section.items = _items(system or stripped)
     return section
+
+
+def _english(code: str) -> bool:
+    """Whether a locale code is English: a hex LCID such as 409 or a language tag such as en-US."""
+    if re.fullmatch(r"[0-9A-F]+", code, re.I):
+        return int(code, 16) & 0xFF == 9
+    return code.split("-")[0].lower() == "en"
 
 
 def _items(text: str) -> list[Item]:
