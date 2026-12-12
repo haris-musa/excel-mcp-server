@@ -478,6 +478,31 @@ async def test_export_formatted_refuses_a_format_excel_shows_inconsistently(
     assert "formatted=false" in message
 
 
+async def test_export_formatted_reads_a_language_tag_in_a_currency_format(
+    call: ToolCall, call_error: ToolCall, files: Path
+) -> None:
+    # Excel writes some currency formats with a language tag, not a hex LCID:
+    # [$$-en-US]#,##0.00 is English and formats; [$$-es-CO]#,##0 is another
+    # language, so it gets the same clear refusal as [$$-240A]#,##0.
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.cell(1, 1, 85000).number_format = "[$$-en-US]#,##0.00"
+    workbook.save(files / "en.xlsx")
+    await call("export_csv", path="en.xlsx", sheet="Sheet", csv_path="en.csv", formatted=True)
+    assert (files / "en.csv").read_bytes().decode("utf-8") == '"$85,000.00"\r\n'
+
+    sheet.cell(1, 1, 85000).number_format = "[$$-es-CO]#,##0"
+    workbook.save(files / "es.xlsx")
+    message = await call_error(
+        "export_csv", path="es.xlsx", sheet="Sheet", csv_path="es.csv", formatted=True
+    )
+    assert "A1 cannot be written as displayed" in message
+    assert "number format for another language" in message
+    assert "formatted=false" in message
+    assert not (files / "es.csv").exists()
+
+
 async def test_export_computes_formulas_and_pads_ranges(
     call: ToolCall, rich: Path, files: Path
 ) -> None:

@@ -78,8 +78,15 @@ def _section(text: str) -> Section:
             symbol, _, code = body[1:].partition("-")
             if code.upper() in _SYSTEM_FORMATS:
                 system = _SYSTEM_FORMATS[code.upper()]
-            elif code and int(code, 16) & 0xFF != 9:
-                raise UncalculableError("number format for another language")
+            elif code:
+                try:
+                    lcid = int(code, 16)
+                except ValueError:  # a language tag such as es-CO or en-US, not an LCID
+                    if code.split("-")[0].lower() != "en":
+                        raise UncalculableError("number format for another language") from None
+                else:
+                    if lcid & 0xFF != 9:
+                        raise UncalculableError("number format for another language")
             section.prefix += symbol
             return ""
         raise FormulaError(VALUE)

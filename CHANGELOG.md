@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A currency format with a language tag instead of a hex LCID, such as `[$$-en-US]#,##0.00`
+  or `[$$-es-CO]#,##0`, no longer fails with an unexpected error in `export_csv` with
+  `formatted=true` (or stay uncalculated in `TEXT`). English tags format as the `409` LCID
+  does; another language gets the same clear refusal as its LCID, pointing at
+  `formatted=false`.
+
 ## [2.5.2] - 2026-12-11
 
 ### Fixed
