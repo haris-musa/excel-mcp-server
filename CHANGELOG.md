@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.3] - 2026-12-12
+
 ### Fixed
 
 - `export_csv` with `formatted=true` now applies a format's text section to text cells, as
@@ -989,7 +991,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.2...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.3...HEAD
+[2.5.3]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.2...v2.5.3
 [2.5.2]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.1...v2.5.2
 [2.5.1]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.0...v2.5.1
 [2.5.0]: https://github.com/haris-musa/excel-mcp-server/compare/v2.4.0...v2.5.0
