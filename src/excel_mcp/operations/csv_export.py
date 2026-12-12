@@ -102,18 +102,10 @@ def _field(value: CellValue, number_format: str | None, escape_formulas: bool) -
     if isinstance(value, bool):
         return "TRUE" if value else "FALSE"
     if isinstance(value, str):
-        if number_format:
-            shown = _shown_date(value, number_format)
-            if shown is not None:
-                return _escaped(shown, escape_formulas)
-            try:
-                shown = format_text(value, number_format)
-                return (
-                    "'" + shown if escape_formulas and shown.startswith(FORMULA_STARTS) else shown
-                )
-            except FormulaError:  # a format Excel cannot read shows the text as it is
-                pass
-        return "'" + value if escape_formulas and value.startswith(FORMULA_STARTS) else value
+        if number_format and (date := _shown_date(value, number_format)) is not None:
+            return _escaped(date, escape_formulas)
+        shown = _shown_text(value, number_format) if number_format else value
+        return "'" + shown if escape_formulas and shown.startswith(FORMULA_STARTS) else shown
     if number_format:
         number = float(value)
         if is_date_format(number_format) and is_timedelta_format(number_format):
@@ -127,6 +119,14 @@ def _escaped(shown: str, escape_formulas: bool) -> str:
     formula (the format "=1+1" shows any number as =1+1); signed numbers stay as they are."""
     formula_like = shown.startswith(FORMULA_STARTS) and not _SIGNED_NUMBER.fullmatch(shown)
     return "'" + shown if escape_formulas and formula_like else shown
+
+
+def _shown_text(text: str, number_format: str) -> str:
+    """Text as the text section of its format shows it."""
+    try:
+        return format_text(text, number_format)
+    except FormulaError:  # a format Excel cannot read shows the text as it is
+        return text
 
 
 def _shown_date(text: str, number_format: str) -> str | None:

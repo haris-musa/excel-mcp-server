@@ -113,6 +113,13 @@ def test_text_formats() -> None:
     assert calculate('=TEXT(0,"yyyy-mm-dd")') == "1900-01-00"
 
 
+def test_text_of_text_reads_only_the_text_section() -> None:
+    # Another language in a numeric section does not touch text.
+    assert calculate('=TEXT("Cafe","[$$-es-CO]#,##0")') == "Cafe"
+    assert calculate('=TEXT("Cafe","[$$-es-CO]#,##0;@"" kg""")') == "Cafe kg"
+    assert calculate('=TEXT("Cafe","0;0;@"" kg""")') == "Cafe kg"
+
+
 def test_new_functions() -> None:
     assert calculate("=BASE(255,16)") == "FF" and calculate('=DECIMAL("ff",16)') == 255
     assert calculate("=ROMAN(499,4)") == "ID" and calculate('=ARABIC("MCMXCIV")') == 1994

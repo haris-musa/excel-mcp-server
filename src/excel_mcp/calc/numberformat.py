@@ -156,9 +156,9 @@ def _plain_letter(character: str) -> bool:
 
 def format_value(value: float | str, fmt: str) -> str:
     """The text of TEXT(value, fmt)."""
-    sections = [_section(part) for part in _split_sections(fmt)]
     if isinstance(value, str):
-        return _format_text(value, sections)
+        return format_text_value(value, fmt)
+    sections = [_section(part) for part in _split_sections(fmt)]
     section, minus = _choose(value, sections)
     kinds = {kind for kind, _ in section.items}
     if not section.items:
@@ -269,23 +269,6 @@ def format_text_value(text: str, fmt: str) -> str:
     return section.prefix + "".join(
         text if item == placeholder else item[1]
         for item in section.items
-        if item == placeholder or item[0] == "lit"
-    )
-
-
-def _format_text(text: str, sections: list[Section]) -> str:
-    placeholder = ("num", "@")
-    chosen = (
-        sections[3]
-        if len(sections) == 4
-        else next((s for s in sections if placeholder in s.items), None)
-    )
-    if chosen is None:
-        return text
-    return chosen.prefix + "".join(
-        text if item == placeholder else item[1]
-        for item in chosen.items
-        if item[0] in ("lit", "num")
         if item == placeholder or item[0] == "lit"
     )
 
