@@ -156,9 +156,9 @@ def _plain_letter(character: str) -> bool:
 
 def format_value(value: float | str, fmt: str) -> str:
     """The text of TEXT(value, fmt)."""
-    sections = [_section(part) for part in _split_sections(fmt)]
     if isinstance(value, str):
-        return _format_text(value, sections)
+        return format_text_value(value, fmt)
+    sections = [_section(part) for part in _split_sections(fmt)]
     section, minus = _choose(value, sections)
     kinds = {kind for kind, _ in section.items}
     if not section.items:
@@ -247,19 +247,28 @@ def _choose(value: float, sections: list[Section]) -> tuple[Section, bool]:
     return sections[0], True
 
 
-def _format_text(text: str, sections: list[Section]) -> str:
+def format_text_value(text: str, fmt: str) -> str:
+    """The text of a text cell as its format's text section shows it.
+
+    Only the text section is read: the fourth section of a four-section format, or
+    the first section holding an unquoted @. A format with no text section shows
+    the text as it is, whatever its numeric sections say.
+    """
+    parts = _split_sections(fmt)
+    if len(parts) == 4:
+        chosen = parts[3]
+    else:
+        chosen = next(
+            (part for part in parts if "@" in re.sub(r'"[^"]*"|\\.|\[[^\]]*\]|[_*].', "", part)),
+            None,
+        )
+        if chosen is None:
+            return text
+    section = _section(chosen)
     placeholder = ("num", "@")
-    chosen = (
-        sections[3]
-        if len(sections) == 4
-        else next((s for s in sections if placeholder in s.items), None)
-    )
-    if chosen is None:
-        return text
-    return chosen.prefix + "".join(
+    return section.prefix + "".join(
         text if item == placeholder else item[1]
-        for item in chosen.items
-        if item[0] in ("lit", "num")
+        for item in section.items
         if item == placeholder or item[0] == "lit"
     )
 

@@ -2,7 +2,7 @@
 
 from decimal import ROUND_HALF_UP, Decimal
 
-from excel_mcp.calc.numberformat import format_value
+from excel_mcp.calc.numberformat import format_text_value, format_value
 from excel_mcp.calc.values import UncalculableError
 
 MAX_FORMAT_LENGTH = 255  # Excel's limit; TEXT gives #VALUE! beyond it
@@ -15,6 +15,12 @@ def format_number(value: float, fmt: str) -> str:
         return format_value(value, fmt)
     except ArithmeticError:  # more digits than the decimal context or a float can hold
         raise UncalculableError("too many digits for the number format") from None
+
+
+def format_text(value: str, fmt: str) -> str:
+    if len(fmt) > MAX_FORMAT_LENGTH:
+        raise UncalculableError(f"number format of more than {MAX_FORMAT_LENGTH} characters")
+    return format_text_value(value, fmt)
 
 
 def format_fixed(value: float, decimals: int, grouping: bool) -> str:
