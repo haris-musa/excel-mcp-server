@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.4] - 2026-12-14
+
 ### Fixed
 
 - `FLOOR`, `CEILING`, `FLOOR.MATH`, `CEILING.MATH`, `FLOOR.PRECISE`, `CEILING.PRECISE` and
@@ -15,7 +17,7 @@ All notable changes to this project are documented here. The format follows
   too far (0.2 and 2.4) (#321, by @sarankumar1325).
 - `MROUND` rounds halfway values like Excel: `=MROUND(2.05,0.1)` gives 2.1 and
   `=MROUND(8.25,1.1)` gives 8.8, while `=MROUND(0.2835,0.003)` stays at 0.282. Excel rounds
-  the quotient to 14 decimal places before rounding half up.
+  the quotient to 14 decimal places before rounding half up (#322).
 
 ## [2.5.3] - 2026-12-12
 
@@ -1002,7 +1004,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.3...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.4...HEAD
+[2.5.4]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.3...v2.5.4
 [2.5.3]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.2...v2.5.3
 [2.5.2]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.1...v2.5.2
 [2.5.1]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.0...v2.5.1
