@@ -374,6 +374,33 @@ async def test_overflow_gives_the_error_excel_gives(
     assert "uncalculated" not in data
 
 
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("=FLOOR(0.3,0.1)", 0.3),
+        ("=FLOOR(1.2,0.2)", 1.2),
+        ("=CEILING(2.1,0.3)", 2.1),
+        ("=_xlfn.FLOOR.MATH(0.3,0.1)", 0.3),
+        ("=_xlfn.FLOOR.MATH(-0.3,0.1,1)", -0.3),
+        ("=_xlfn.CEILING.MATH(0.07,0.01)", 0.07),
+        ("=_xlfn.CEILING.MATH(-2.1,0.3,1)", -2.1),
+        ("=_xlfn.FLOOR.PRECISE(0.3,0.1)", 0.3),
+        ("=_xlfn.CEILING.PRECISE(2.7,0.3)", 2.7),
+        ("=ISO.CEILING(4.2,0.3)", 4.2),
+        ("=FLOOR(0.35,0.1)", 0.3),
+        ("=CEILING(0.95,0.3)", 1.2),
+    ],
+)
+async def test_a_number_already_on_a_multiple_stays_there(
+    call: ToolCall, files: Path, formula: str, expected: float
+) -> None:
+    make_workbook(files / "calc.xlsx", {"B1": formula})
+
+    data = await read_values(call, "B1")
+
+    assert data["values"] == [[pytest.approx(expected, abs=1e-12)]]
+
+
 def test_functions_added_after_excel_2007_get_their_prefixes() -> None:
     assert add_prefixes("=ENCODEURL(A1)") == "=_xlfn.ENCODEURL(A1)"
     assert add_prefixes('=IMSEC("1+i")+IMTAN("i")') == '=_xlfn.IMSEC("1+i")+_xlfn.IMTAN("i")'

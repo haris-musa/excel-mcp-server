@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `FLOOR`, `CEILING`, `FLOOR.MATH`, `CEILING.MATH`, `FLOOR.PRECISE`, `CEILING.PRECISE` and
+  `ISO.CEILING` keep a number that is already a multiple of the significance:
+  `=FLOOR(0.3,0.1)` gives 0.3 and `=CEILING(2.1,0.3)` gives 2.1, as in Excel. Floating-point
+  division left the quotient just below or above a whole number, so they moved one multiple
+  too far (0.2 and 2.4) (#321, by @sarankumar1325).
+
 ## [2.5.3] - 2026-12-12
 
 ### Fixed

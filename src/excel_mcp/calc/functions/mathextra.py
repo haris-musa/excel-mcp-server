@@ -5,7 +5,7 @@ import re
 from collections.abc import Callable
 
 from excel_mcp.calc.functions.helpers import numbers
-from excel_mcp.calc.functions.math import naive_sum
+from excel_mcp.calc.functions.math import naive_sum, snap
 from excel_mcp.calc.operators import apply_binary
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
@@ -110,7 +110,8 @@ def _precise(number: float, significance: float, round_up: bool) -> float:
     if significance == 0:
         return 0.0
     s = abs(significance)
-    return (math.ceil(number / s) if round_up else math.floor(number / s)) * s
+    steps = snap(number / s)
+    return (math.ceil(steps) if round_up else math.floor(steps)) * s
 
 
 @function("CEILING.PRECISE", "ISO.CEILING", kind="scalar")
