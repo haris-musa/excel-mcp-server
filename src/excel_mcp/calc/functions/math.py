@@ -233,7 +233,9 @@ def mround(number: Scalar, multiple: Scalar) -> float:
         return 0.0
     if n * m < 0:
         raise fail(NUM)
-    return math.copysign(math.floor(abs(n / m) + 0.5), m) * abs(m)
+    # Excel rounds the quotient to 14 decimal places before rounding half up, so 2.05/0.1
+    # (20.499999999999996) goes up to 21 but 0.2835/0.003 (94.49999999999999) stays at 94.
+    return math.copysign(math.floor(round(abs(n / m), 14) + 0.5), m) * abs(m)
 
 
 @function("EVEN", kind="scalar")

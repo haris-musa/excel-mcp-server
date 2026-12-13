@@ -120,6 +120,19 @@ def test_text_of_text_reads_only_the_text_section() -> None:
     assert calculate('=TEXT("Cafe","0;0;@"" kg""")') == "Cafe kg"
 
 
+def test_mround_rounds_the_quotient_to_14_decimal_places() -> None:
+    assert calculate("=MROUND(2.05,0.1)") == 2.1
+    assert calculate("=MROUND(6.05,1.1)") == 6.6000000000000005
+    assert calculate("=MROUND(8.25,1.1)") == 8.8
+    assert calculate("=MROUND(-1.025,-0.05)") == -1.05
+    assert calculate("=MROUND(0.2835,0.003)") == 0.28200000000000003
+    assert calculate("=MROUND(10.885,0.07)") == 10.850000000000001
+    assert calculate("=MROUND(12.565,0.07)") == 12.530000000000001
+    assert calculate("=MROUND(0.00405,0.0001)") == 0.004
+    assert calculate("=MROUND(A1,1)", {"A1": 1.4999999999999951}) == 2
+    assert calculate("=MROUND(A1,1)", {"A1": 1.499999999999995}) == 1
+
+
 def test_new_functions() -> None:
     assert calculate("=BASE(255,16)") == "FF" and calculate('=DECIMAL("ff",16)') == 255
     assert calculate("=ROMAN(499,4)") == "ID" and calculate('=ARABIC("MCMXCIV")') == 1994
