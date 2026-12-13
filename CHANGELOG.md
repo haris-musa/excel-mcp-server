@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format follows
   `=FLOOR(0.3,0.1)` gives 0.3 and `=CEILING(2.1,0.3)` gives 2.1, as in Excel. Floating-point
   division left the quotient just below or above a whole number, so they moved one multiple
   too far (0.2 and 2.4) (#321, by @sarankumar1325).
+- `MROUND` rounds halfway values like Excel: `=MROUND(2.05,0.1)` gives 2.1 and
+  `=MROUND(8.25,1.1)` gives 8.8, while `=MROUND(0.2835,0.003)` stays at 0.282. Excel rounds
+  the quotient to 14 decimal places before rounding half up.
 
 ## [2.5.3] - 2026-12-12
 
