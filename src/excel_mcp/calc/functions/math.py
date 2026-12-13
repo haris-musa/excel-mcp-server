@@ -43,6 +43,15 @@ def fail(error: ExcelError) -> FormulaError:
     return FormulaError(error)
 
 
+def snap(quotient: float) -> float:
+    """Round a quotient to the 15 significant digits Excel works on.
+
+    Floating-point division leaves 0.3 / 0.1 at 2.9999999999999996, which would floor to
+    2 multiples where Excel counts 3.
+    """
+    return float(f"{quotient:.15g}")
+
+
 def round_to(number: float, digits: float, rounding: str) -> float:
     """Round like Excel, which works on the 15 significant digits it displays."""
     places = int(digits)
@@ -204,7 +213,7 @@ def ceiling(number: Scalar, significance: Scalar) -> float:
         return 0.0
     if n > 0 > s:
         raise fail(NUM)
-    return math.ceil(n / s) * s
+    return math.ceil(snap(n / s)) * s
 
 
 @function("FLOOR", kind="scalar")
@@ -214,7 +223,7 @@ def floor(number: Scalar, significance: Scalar) -> float:
         raise fail(DIV0)
     if n > 0 > s:
         raise fail(NUM)
-    return math.floor(n / s) * s
+    return math.floor(snap(n / s)) * s
 
 
 @function("MROUND", kind="scalar")
@@ -333,8 +342,8 @@ def ceiling_math(number: Scalar, significance: Scalar = 1, mode: Scalar = 0) -> 
     if s == 0:
         return 0.0
     if n < 0 and to_number(mode) != 0:
-        return -math.ceil(-n / s) * s
-    return math.ceil(n / s) * s
+        return -math.ceil(snap(-n / s)) * s
+    return math.ceil(snap(n / s)) * s
 
 
 @function("FLOOR.MATH", kind="scalar")
@@ -343,8 +352,8 @@ def floor_math(number: Scalar, significance: Scalar = 1, mode: Scalar = 0) -> fl
     if s == 0:
         return 0.0
     if n < 0 and to_number(mode) != 0:
-        return -math.floor(-n / s) * s
-    return math.floor(n / s) * s
+        return -math.floor(snap(-n / s)) * s
+    return math.floor(snap(n / s)) * s
 
 
 @function("SQRTPI", kind="scalar")
