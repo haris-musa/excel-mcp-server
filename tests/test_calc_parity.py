@@ -133,6 +133,16 @@ def test_mround_rounds_the_quotient_to_14_decimal_places() -> None:
     assert calculate("=MROUND(A1,1)", {"A1": 1.499999999999995}) == 1
 
 
+def test_roman_boolean_forms() -> None:
+    assert calculate("=ROMAN(499,TRUE)") == "CDXCIX"
+    assert calculate("=ROMAN(499,A1)", {"A1": True}) == "CDXCIX"
+    assert calculate("=ROMAN(499,FALSE)") == "ID"
+    assert calculate("=ROMAN(499,A1)", {"A1": False}) == "ID"
+    assert calculate("=ROMAN(499,)") == "CDXCIX"
+    assert calculate("=ROMAN(499,1)") == "LDVLIV"
+    assert calculate('=ROMAN(499,"TRUE")') == "#VALUE!"
+
+
 def test_new_functions() -> None:
     assert calculate("=BASE(255,16)") == "FF" and calculate('=DECIMAL("ff",16)') == 255
     assert calculate("=ROMAN(499,4)") == "ID" and calculate('=ARABIC("MCMXCIV")') == 1994

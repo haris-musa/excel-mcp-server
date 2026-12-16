@@ -212,7 +212,8 @@ _CONCISE = {
 
 @function("ROMAN", kind="scalar")
 def roman(number: Scalar, form: Scalar = 0) -> str:
-    n, style = to_int(number), to_int(form)
+    n = to_int(number)
+    style = (0 if form else 4) if isinstance(form, bool) else to_int(form)
     if not 0 <= n <= 3999 or not 0 <= style <= 4:
         raise FormulaError(VALUE)
     table = sorted(
