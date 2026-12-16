@@ -48,6 +48,15 @@ async def test_merge_and_unmerge(call: ToolCall, call_error: ToolCall, sample: P
     )
 
 
+async def test_merge_cells_rejects_table_overlap(
+    call: ToolCall, call_error: ToolCall, sample: Path
+) -> None:
+    await call("set_table", path="sales.xlsx", sheet="Data", range="A1:D5", name="SalesTbl")
+    message = await call_error("merge_cells", path="sales.xlsx", sheet="Data", range="A1:B2")
+    assert "SalesTbl" in message
+    assert not load_workbook(sample)["Data"].merged_cells.ranges
+
+
 async def test_set_sheet_layout(call: ToolCall, sample: Path) -> None:
     await call(
         "set_sheet_layout",

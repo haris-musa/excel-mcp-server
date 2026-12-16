@@ -142,6 +142,12 @@ def merge_cells(sheet: Worksheet, ref: str, max_cells: int) -> str:
     for merged in sheet.merged_cells.ranges:
         if target.overlaps(parse_range(merged.coord)):
             raise InvalidArgumentError(f"{target} overlaps the merged range {merged.coord}.")
+    for table in sheet.tables.values():
+        if target.overlaps(parse_range(table.ref)):
+            raise InvalidArgumentError(
+                f"{target} overlaps table '{table.name}' ({table.ref}); "
+                "Excel does not allow merged cells inside a table."
+            )
     sheet.merge_cells(str(target))
     return str(target)
 
