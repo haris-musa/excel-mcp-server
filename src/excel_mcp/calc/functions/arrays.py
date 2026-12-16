@@ -216,9 +216,11 @@ def _slice(size: int, count: Value, drop: bool) -> slice:
 @function("TAKE", array=(0,))
 def take(array: Value, rows: Value, columns: Value = None) -> Grid:
     grid = exact_extent(array)
-    if to_int(scalar(rows)) == 0 or (columns is not None and to_int(scalar(columns)) == 0):
+    if (rows is not None and to_int(scalar(rows)) == 0) or (
+        columns is not None and to_int(scalar(columns)) == 0
+    ):
         raise FormulaError(CALC)
-    kept = grid.rows[_slice(grid.height, rows, drop=False)]
+    kept = grid.rows if rows is None else grid.rows[_slice(grid.height, rows, drop=False)]
     if columns is not None:
         kept = [line[_slice(grid.width, columns, drop=False)] for line in kept]
     return Grid([list(line) for line in kept])

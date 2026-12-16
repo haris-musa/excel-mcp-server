@@ -133,6 +133,21 @@ def test_mround_rounds_the_quotient_to_14_decimal_places() -> None:
     assert calculate("=MROUND(A1,1)", {"A1": 1.499999999999995}) == 1
 
 
+def test_take_keeps_all_rows_when_the_row_count_is_omitted() -> None:
+    cells = {"A1": 1, "B1": 2, "C1": 3, "A2": 4, "B2": 5, "C2": 6, "A3": 7, "B3": 8, "C3": 9}
+    assert calculate("=SUM(TAKE({1,2,3;4,5,6;7,8,9},,2))") == 27
+    assert calculate("=SUM(TAKE(A1:C3,,2))", cells) == 27
+    assert calculate("=ROWS(TAKE(A1:C3,,2))", cells) == 3
+    assert calculate("=COLUMNS(TAKE(A1:C3,,2))", cells) == 2
+    assert calculate("=SUM(TAKE({1,2,3;4,5,6;7,8,9},,-1))") == 18
+    assert calculate("=SUM(TAKE({1,2,3;4,5,6;7,8,9},2,))") == 21
+    assert calculate("=TAKE({1,2,3;4,5,6;7,8,9},0,2)") == "#CALC!"
+    assert calculate("=TAKE({1,2,3;4,5,6;7,8,9},,0)") == "#CALC!"
+    assert calculate("=TAKE(A1:C3,2,0)", cells) == "#CALC!"
+    assert calculate("=TAKE(A1:C3,0.5,2)", cells) == "#CALC!"
+    assert calculate("=TAKE(A1:C3,E1,2)", cells) == "#CALC!"
+
+
 def test_new_functions() -> None:
     assert calculate("=BASE(255,16)") == "FF" and calculate('=DECIMAL("ff",16)') == 255
     assert calculate("=ROMAN(499,4)") == "ID" and calculate('=ARABIC("MCMXCIV")') == 1994

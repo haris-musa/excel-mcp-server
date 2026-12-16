@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `TAKE` keeps all rows when `rows` is omitted. `=TAKE(A2:C4,,2)` returns the first two
+  columns of all three rows instead of `#CALC!`.
+
 ## [2.5.4] - 2026-12-14
 
 ### Fixed
