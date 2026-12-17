@@ -82,6 +82,33 @@ async def test_rows_inserted_into_a_table_get_calculated_columns(
     assert load_workbook(sample)["Data"]["D8"].value is None
 
 
+async def test_rows_inserted_at_table_first_data_row_keep_calculated_column_anchor(
+    call: ToolCall, sample: Path
+) -> None:
+    await call(
+        "set_table",
+        path="sales.xlsx",
+        sheet="Data",
+        range="A1:D5",
+        name="Sales",
+        options={"columns": [{"name": "Price", "formula": "=C2*2+$F$5+A1"}]},
+    )
+    await insert(call, "Data", "rows", 2, 2)
+    data = load_workbook(sample)["Data"]
+    assert data.tables["Sales"].ref == "A1:D7"
+    formula = data.tables["Sales"].tableColumns[3].calculatedColumnFormula
+    assert formula is not None
+    assert formula.attr_text == "C2*2+$F$7+A1"
+    assert [data[f"D{row}"].value for row in range(2, 8)] == [
+        "=C2*2+$F$7+A1",
+        "=C3*2+$F$7+A2",
+        "=C4*2+$F$7+A1",
+        "=C5*2+$F$7+A4",
+        "=C6*2+$F$7+A5",
+        "=C7*2+$F$7+A6",
+    ]
+
+
 async def test_two_tables_cannot_be_cut_at_once(
     call: ToolCall, call_error: ToolCall, sample: Path
 ) -> None:
