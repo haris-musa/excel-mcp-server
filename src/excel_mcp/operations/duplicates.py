@@ -1,5 +1,7 @@
 """Remove Duplicates: keep the first of each set of rows that agree on the chosen columns."""
 
+from collections.abc import Collection
+
 from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -18,6 +20,7 @@ def remove_duplicates(
     has_header: bool,
     results: FormulaResults,
     max_cells: int,
+    errors: Collection[str] = (),
 ) -> int:
     """Move the rows to keep up, empty the rows left at the bottom, and return how many went.
 
@@ -47,7 +50,9 @@ def remove_duplicates(
     for cells in sheet.iter_rows(
         min_row=first_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
     ):
-        key = tuple(_comparable(cells[col - area.min_col], results, budget) for col in chosen)
+        key = tuple(
+            _comparable(cells[col - area.min_col], results, budget, errors) for col in chosen
+        )
         if key not in seen:
             seen.add(key)
             kept.append(save_cells(cells))
@@ -68,9 +73,14 @@ def remove_duplicates(
 
 
 def _comparable(
-    cell: Cell | MergedCell, results: FormulaResults, budget: TextBudget
+    cell: Cell | MergedCell,
+    results: FormulaResults,
+    budget: TextBudget,
+    errors: Collection[str] = (),
 ) -> tuple[str, object]:
     value = cell_value(cell, results)
+    if cell.data_type == "e" or (cell.data_type == "f" and cell.coordinate in errors):
+        return "error", str(value).upper()
     if isinstance(value, bool):
         return "boolean", value
     if (number := as_number(value)) is not None:
