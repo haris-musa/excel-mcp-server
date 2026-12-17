@@ -187,6 +187,27 @@ async def test_one_slicer_filters_the_pivot_tables_that_share_a_cache(
     assert grand_total(book) == 360 and pivot_cells(book, "Pivot 2")[4][1] == 360
 
 
+async def test_a_slicer_on_a_copied_pivot_table_keeps_one_pivot_cache(
+    call: ToolCall, book: str
+) -> None:
+    await call("copy_sheet", path=book, sheet="Pivot", new_name="Pivot 2")
+    await add(
+        call,
+        book,
+        sheet="Pivot 2",
+        target={"sheet": "Pivot 2", "name": "PivotSales"},
+        field="Region",
+        selected_items=["East"],
+    )
+    workbook_xml = text(parts_of(book), "xl/workbook.xml")
+    cache_ids = re.findall(r"<pivotCache [^>]*cacheId=\"(\d+)\"", workbook_xml)
+    assert len(cache_ids) == len(set(cache_ids)) == 1
+    assert grand_total(book, "Pivot 2") == 120
+    assert grand_total(book) == 360
+    slicers = await slicers_of(call, book, "Pivot 2")
+    assert [s["selected_items"] for s in slicers] == [["East"]]
+
+
 async def test_connecting_needs_a_shared_cache(
     call: ToolCall, call_error: CallError, book: str
 ) -> None:
