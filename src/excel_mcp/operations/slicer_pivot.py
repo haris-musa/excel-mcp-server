@@ -18,7 +18,7 @@ from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.pivot_cache import cache_value
 from excel_mcp.operations.pivot_definition import date_filter
 from excel_mcp.operations.pivot_fields import distinct, item_text
-from excel_mcp.operations.pivot_index import sheet_pivots
+from excel_mcp.operations.pivot_index import sheet_pivots, workbook_pivots
 from excel_mcp.operations.pivot_options import DatePeriod
 from excel_mcp.operations.pivot_rebuild import can_rebuild, field_labels, rebuild
 from excel_mcp.operations.pivot_source import Results, Value
@@ -240,6 +240,12 @@ def _rebuild_all(workbook, group, change, limits, results) -> None:
     for connected, pivot in zip(group, made, strict=True):
         pivot.cache = made[0].cache
         connected.pivot.cache = made[0].cache
+    # A copied sheet's PivotTable shares the cache id without being connected to the
+    # slicer; it must keep sharing the one cache object, or the saved file holds two
+    # pivotCache entries with the same id and Excel calls it corrupt.
+    for pivot in workbook_pivots(workbook):
+        if pivot.cacheId == made[0].cacheId:
+            pivot.cache = made[0].cache
     group[:] = [Connected(c.sheet, p) for c, p in zip(group, made, strict=True)]
 
 
