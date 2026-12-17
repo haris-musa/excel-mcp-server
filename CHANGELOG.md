@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A slicer added to only the copy of a PivotTable sheet no longer corrupts the workbook:
+  `copy_sheet` shares the source's data cache, and `add_slicer` with `selected_items` on
+  just the copied table rebuilt it onto a second cache object with the same `cacheId`,
+  writing two `<pivotCache cacheId="1">` entries that Excel flags as a repair. The rebuilt
+  cache now gets its own unused `cacheId`, leaving the original table's cache untouched
+  (#328).
+
 ## [2.5.4] - 2026-12-14
 
 ### Fixed

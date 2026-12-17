@@ -288,3 +288,25 @@ async def test_a_pivot_table_excel_made_is_filtered_for_excel_to_recalculate(
     assert 'type="dateBetween"' in text(parts_of(book), "xl/pivotTables/pivotTable1.xml")
     await call("delete_slicer", path=book, sheet="Pivot", name="Date")
     assert "dateBetween" not in text(parts_of(book), "xl/pivotTables/pivotTable1.xml")
+
+
+async def test_a_slicer_on_only_the_copy_keeps_one_pivot_cache_per_id(
+    call: ToolCall, book: str
+) -> None:
+    await call("copy_sheet", path=book, sheet="Pivot", new_name="Pivot 2")
+    await add(
+        call,
+        book,
+        sheet="Pivot 2",
+        target={"sheet": "Pivot 2", "name": "PivotSales"},
+        field="Region",
+        selected_items=["East"],
+    )
+    parts = parts_of(book)
+    workbook = text(parts, "xl/workbook.xml")
+    ids = re.findall(r'<pivotCache cacheId="(\d+)"', workbook)
+    assert ids and len(ids) == len(set(ids))
+    definitions = [n for n in parts if n.startswith("xl/pivotCache/pivotCacheDefinition")]
+    assert len(definitions) == len(ids)
+    assert grand_total(book) == 360
+    assert grand_total(book, "Pivot 2") == 120

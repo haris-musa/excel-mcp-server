@@ -18,7 +18,7 @@ from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.pivot_cache import cache_value
 from excel_mcp.operations.pivot_definition import date_filter
 from excel_mcp.operations.pivot_fields import distinct, item_text
-from excel_mcp.operations.pivot_index import sheet_pivots
+from excel_mcp.operations.pivot_index import sheet_pivots, workbook_pivots
 from excel_mcp.operations.pivot_options import DatePeriod
 from excel_mcp.operations.pivot_rebuild import can_rebuild, field_labels, rebuild
 from excel_mcp.operations.pivot_source import Results, Value
@@ -237,9 +237,20 @@ def _apply(workbook, group, change, limits, results) -> bool:
 
 def _rebuild_all(workbook, group, change, limits, results) -> None:
     made = [rebuild(workbook, c.sheet, c.pivot, change, limits, results) for c in group]
-    for connected, pivot in zip(group, made, strict=True):
-        pivot.cache = made[0].cache
-        connected.pivot.cache = made[0].cache
+    cache = made[0].cache
+    old_id = made[0].cacheId
+    # Pivots outside the group can share the old cache id (a copied sheet) and keep the old
+    # cache object. The rebuilt cache then needs an id of its own: two cache objects with one
+    # id serialize as duplicate <pivotCache> entries, which Excel reports as corrupt (#328).
+    if any(
+        pivot.cacheId == old_id and all(pivot is not m for m in made)
+        for pivot in workbook_pivots(workbook)
+    ):
+        fresh = max(pivot.cacheId for pivot in workbook_pivots(workbook)) + 1
+        for pivot in made:
+            pivot.cacheId = fresh
+    for pivot in made:
+        pivot.cache = cache
     group[:] = [Connected(c.sheet, p) for c, p in zip(group, made, strict=True)]
 
 
