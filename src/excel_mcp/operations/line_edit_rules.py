@@ -18,7 +18,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from excel_mcp.formulas import storable_operand
 from excel_mcp.operations.shifting import Mover, Shifter
 from excel_mcp.operations.workbook_rewrite import rewritten_operand, rule_points
-from excel_mcp.package.model import state_of
+from excel_mcp.package.model import canonical_sqref, state_of
 from excel_mcp.refs import CellRange
 from excel_mcp.rewrite import ReferenceRewriter
 
@@ -49,7 +49,7 @@ def update_rules(worksheet: Worksheet, shifter: Shifter, sheet_names: list[str])
         for rule in entry.rules:
             for point in rule_points(rule):
                 point.val = rewritten_operand(str(point.val), host, shifter, sheet_names)
-            key = (str(entry.sqref), str(rule.priority))
+            key = (canonical_sqref(str(entry.sqref)), str(rule.priority))
             for number, group in enumerate(
                 moved(list(entry.sqref.ranges), list(rule.formula or []))
             ):
@@ -57,7 +57,7 @@ def update_rules(worksheet: Worksheet, shifter: Shifter, sheet_names: list[str])
                 clone.formula = group.formulas
                 rules.add(_sqref(group.areas), clone)
                 if number == 0 and key in extensions:
-                    rekeyed[(_sqref(group.areas), key[1])] = extensions.pop(key)
+                    rekeyed[(canonical_sqref(_sqref(group.areas)), key[1])] = extensions.pop(key)
     extensions.update(rekeyed)
     worksheet.conditional_formatting = rules
 

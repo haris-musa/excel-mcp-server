@@ -24,6 +24,7 @@ from excel_mcp.operations.formatting import parse_color
 from excel_mcp.operations.x14_xml import X14, XM, attributes, color, number_text
 from excel_mcp.package import state_of
 from excel_mcp.package.extensions import CONDITIONAL_FORMATS, RULE_ID, new_guid
+from excel_mcp.package.model import canonical_sqref
 
 _NEWER_ICON_SETS = {"3Stars", "3Triangles", "5Boxes"}
 _DIRECTIONS = {"context": None, "left_to_right": "leftToRight", "right_to_left": "rightToLeft"}
@@ -76,7 +77,7 @@ def claim_priority(sheet: Worksheet, requested: int | None) -> int:
     for entry in entries:
         for rule in entry.rules:
             if rule.priority and rule.priority >= requested:
-                before = (str(entry.sqref), str(rule.priority))
+                before = (canonical_sqref(str(entry.sqref)), str(rule.priority))
                 rule.priority += 1
                 moved[before] = (before[0], str(rule.priority))
     package.rule_extensions = {moved.get(k, k): v for k, v in package.rule_extensions.items()}
@@ -102,7 +103,7 @@ def add_extended(
     classic = None
     if rule.type == "data_bar":
         classic, xml = _data_bar(rule, guid, names, sheet.title)
-        package.rule_extensions[(area, str(priority))] = _link(guid)
+        package.rule_extensions[(canonical_sqref(area), str(priority))] = _link(guid)
     else:
         xml = _icon_set(rule, guid, priority)
     block = (

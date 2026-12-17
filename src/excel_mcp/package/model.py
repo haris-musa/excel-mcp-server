@@ -6,10 +6,22 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.cell.cell import Cell
 from openpyxl.chartsheet import Chartsheet
+from openpyxl.worksheet.cell_range import MultiCellRange
 from openpyxl.worksheet.table import Table
 from openpyxl.worksheet.worksheet import Worksheet
 
 Sheet = Worksheet | Chartsheet
+
+
+def canonical_sqref(sqref: str) -> str:
+    """Normalize a space-separated sqref into openpyxl's canonical MultiCellRange order."""
+    stripped = sqref.strip()
+    if not stripped:
+        return ""
+    try:
+        return str(MultiCellRange(stripped))
+    except ValueError:
+        return stripped
 
 
 @dataclass(eq=False)

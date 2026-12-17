@@ -5,6 +5,7 @@ from collections.abc import Callable
 from itertools import pairwise
 
 from excel_mcp.errors import WorkbookError
+from excel_mcp.package.model import canonical_sqref
 from excel_mcp.package.scan import Scan, scan
 
 # The order of the children of a worksheet and of a workbook in the schema. Excel rejects
@@ -130,7 +131,10 @@ def rule_extensions(
         for rule in scan(text).children:
             rule_text = text[rule.start : rule.end]
             priority = re.search(rb'priority="([^"]*)"', rule_text[: rule_text.index(b">") + 1])
-            key = (sqref[1].decode() if sqref else "", priority[1].decode() if priority else "")
+            key = (
+                canonical_sqref(sqref[1].decode()) if sqref else "",
+                priority[1].decode() if priority else "",
+            )
             if key in extensions:
                 offset = block.start + rule.start
                 edits.append(_with_extension(rule_text, rule.qname, extensions[key], offset))

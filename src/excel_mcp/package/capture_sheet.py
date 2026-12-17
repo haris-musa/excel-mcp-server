@@ -11,7 +11,7 @@ from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.package import vml
-from excel_mcp.package.model import CellMark, SheetPackage
+from excel_mcp.package.model import CellMark, SheetPackage, canonical_sqref
 from excel_mcp.package.opc import REL_BASE, Rel
 from excel_mcp.package.pivots import FIELD_KINDS
 from excel_mcp.package.pivots import fields as _fields_in
@@ -110,7 +110,7 @@ def _keeps(rel: Rel, referenced: set[str], comments: set[str]) -> bool:
 
 def _rule_extensions(block: str, namespaces: dict[str, str]) -> dict[tuple[str, str], str]:
     """The ``<extLst>`` of each rule of a conditional format by (range, priority)."""
-    sqref = attributes(block[: block.index(">") + 1]).get("sqref", "")
+    sqref = canonical_sqref(attributes(block[: block.index(">") + 1]).get("sqref", ""))
     found = {}
     rules = scan_fragment(block, namespaces)
     for rule in rules.children:

@@ -11,6 +11,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.operations.shifting import Mover
 from excel_mcp.package import extensions, state_of
+from excel_mcp.package.model import canonical_sqref
 from excel_mcp.refs import CellRange, clip_areas
 
 
@@ -20,7 +21,7 @@ def clear_conditional_formats(sheet: Worksheet, hole: CellRange) -> None:
     rules = ConditionalFormattingList()
     rule_extensions = {}
     for entry in sheet.conditional_formatting:
-        old = str(entry.sqref)
+        old = canonical_sqref(str(entry.sqref))
         found = _clip(entry.sqref, hole)
         for rule in entry.rules:
             kept = package.rule_extensions.pop((old, str(rule.priority)), None)
@@ -31,7 +32,7 @@ def clear_conditional_formats(sheet: Worksheet, hole: CellRange) -> None:
             clone.formula = [mover.operand(f, host) for f in rule.formula or []]
             rules.add(sqref, clone)
             if kept is not None:
-                rule_extensions[(sqref, str(rule.priority))] = kept
+                rule_extensions[(canonical_sqref(sqref), str(rule.priority))] = kept
     package.rule_extensions.update(rule_extensions)
     sheet.conditional_formatting = rules
     extensions.clip_rules(package.extensions, extensions.CONDITIONAL_FORMATS, hole)
