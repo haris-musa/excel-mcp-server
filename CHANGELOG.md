@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Adding a slicer with `selected_items` to a PivotTable on a copied sheet no longer
+  writes two `<pivotCache>` entries with the same `cacheId` into `workbook.xml`, which
+  made Excel report the file as corrupt. The unconnected copy now keeps sharing the
+  rebuilt cache object, and its figures stay unfiltered (#328).
+
 ## [2.5.4] - 2026-12-14
 
 ### Fixed
