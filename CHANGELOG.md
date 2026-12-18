@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `import_workbook` removes links to files and network locations from UTF-16 encoded parts,
+  as it does from UTF-8 ones, and keeps each part's encoding. Such workbooks were refused or
+  failed with a decoding error (#333, by @MicroMilo).
+
 ## [2.5.4] - 2026-12-14
 
 ### Fixed

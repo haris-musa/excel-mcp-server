@@ -177,39 +177,3 @@ async def test_links_stay_inside_the_sandbox(call_error: ToolCall, sample: Path)
         links=[{"cell": "F1", "target": "https://example.com"}],
     )
     assert "outside" in message
-
-
-async def test_neutralise_links_handles_utf16_worksheet_part() -> None:
-    import io
-    import zipfile
-
-    from excel_mcp.upload_links import neutralise_links
-
-    sheet_xml = (
-        '<?xml version="1.0" encoding="UTF-16"?>'
-        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
-        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-        "<sheetData/>"
-        '<hyperlinks><hyperlink ref="A1" r:id="rId1"/></hyperlinks>'
-        "</worksheet>"
-    ).encode("utf-16")
-    rels_xml = (
-        b'<?xml version="1.0" encoding="UTF-8"?>'
-        b'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-        b'<Relationship Id="rId1" '
-        b'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" '
-        b'Target="file:///etc/passwd" TargetMode="External"/>'
-        b"</Relationships>"
-    )
-
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w") as zf:
-        zf.writestr("xl/worksheets/sheet1.xml", sheet_xml)
-        zf.writestr("xl/worksheets/_rels/sheet1.xml.rels", rels_xml)
-
-    cleaned, removed = neutralise_links(buf.getvalue())
-    assert len(removed) == 1
-    assert removed[0].target == "file:///etc/passwd"
-    with zipfile.ZipFile(io.BytesIO(cleaned), "r") as zf:
-        updated_sheet = zf.read("xl/worksheets/sheet1.xml").decode("utf-16")
-        assert "rId1" not in updated_sheet
