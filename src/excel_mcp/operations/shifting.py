@@ -155,6 +155,37 @@ class Mover(ReferenceRewriter):
         return prefix + ":".join(cell.text() for cell in moved if cell)
 
 
+class _Reanchor(ReferenceRewriter):
+    """Undo a row-insertion shift on relative row references at or below the moved first row."""
+
+    def __init__(self, edit: LineEdit) -> None:
+        self.edit = edit
+
+    def reference(self, text: str, host: str) -> str:
+        split = _split_reference(text)
+        if split is None:
+            return text
+        qualifier, cells = split
+        if (
+            host if qualifier is None else unquote(qualifier)
+        ).casefold() != self.edit.sheet.casefold():
+            return text
+        threshold = self.edit.at + self.edit.count
+        moved = [
+            replace(part, row=part.row - self.edit.count)
+            if part.row is not None and not part.row_fixed and part.row >= threshold
+            else part
+            for part in cells
+        ]
+        prefix = "" if qualifier is None else f"{qualifier}!"
+        return prefix + ":".join(part.text() for part in moved)
+
+
+def reanchor_inserted_rows(formula: str, host: str, edit: LineEdit) -> str:
+    """Re-anchor a table calculatedColumnFormula after inserting rows at its first data row."""
+    return _Reanchor(edit).operand(formula, host)
+
+
 def _split_reference(text: str) -> tuple[str | None, list[_Part]] | None:
     """The sheet qualifier and the cells of a plain reference; None for names and the like."""
     pieces = split_top_level(text, "!")
