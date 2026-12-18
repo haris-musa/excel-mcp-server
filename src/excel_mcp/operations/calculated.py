@@ -25,33 +25,42 @@ MAX_LISTED = 20
 
 
 def read_calculated(
-    workspace: Workspace, path: str, sheet: str, ref: str | None, max_cells: int
+    workspace: Workspace,
+    path: str,
+    sheet: str,
+    ref: str | None,
+    max_cells: int,
+    errors: set[str] | None = None,
 ) -> RangeData:
     """Read values as Excel last stored them; calculate formulas that have no stored result.
 
     The window is streamed. Only when it holds such formulas is the workbook loaded in full,
-    because evaluating a formula needs the cells it refers to, wherever they are.
+    because evaluating a formula needs the cells it refers to, wherever they are. ``errors``,
+    if given, collects the cells whose value is an error rather than text that reads the same.
     """
     with workspace.stream(path) as formulas:
         formula_sheet = get_streamed_sheet(formulas, sheet)
         # A used range found from stored results alone would miss formulas never calculated.
         window = str(cells.read_window(formula_sheet, ref))
     with workspace.stream(path, data_only=True) as stored:
-        data = cells.read_range(get_streamed_sheet(stored, sheet), window, max_cells)
-    area = parse_range(data.range)
+        stored_sheet = get_streamed_sheet(stored, sheet)
+        data = cells.read_range(stored_sheet, window, max_cells)
+        area = parse_range(data.range)
+        if errors is not None:
+            errors.update(_stored_errors(stored_sheet, area))
     with workspace.stream(path) as formulas:
         formula_cells = _formula_cells(get_streamed_sheet(formulas, sheet), area)
     missing = [(row, col) for row, col in formula_cells if _stored(data, area, row, col) is None]
     if missing:
-        _fill(workspace, path, sheet, data, missing)
+        _fill(workspace, path, sheet, data, missing, set() if errors is None else errors)
     return data
 
 
 def formula_values(
     workspace: Workspace, path: str, sheet: Worksheet, area: CellRange
 ) -> FormulaResults:
-    """The results of the formula cells in ``area``, with dates as datetimes and
-    elapsed time as timedeltas.
+    """The results of the formula cells in ``area``, with errors as ExcelError, dates as
+    datetimes and elapsed time as timedeltas.
 
     Reads the saved file, so call it before changes made in the same edit are saved.
     """
@@ -71,8 +80,9 @@ def formula_values(
     ]
     if not formula_cells:
         return {}
+    errors: set[str] = set()
     try:
-        data = read_calculated(workspace, path, sheet.title, str(area), area.size)
+        data = read_calculated(workspace, path, sheet.title, str(area), area.size, errors)
     except LimitExceededError as error:
         raise LimitExceededError(
             f"{error} Calculating the formulas of {area} needs the cells in memory because "
@@ -88,7 +98,9 @@ def formula_values(
     results: FormulaResults = {}
     for cell, row, col in formula_cells:
         value = _stored(data, parse_range(data.range), row, col)
-        if is_date_format(cell.number_format):
+        if cell.coordinate in errors:
+            value = ExcelError(str(value))
+        elif is_date_format(cell.number_format):
             if isinstance(value, str):
                 value = _moment(value)
             elif isinstance(value, float) and is_timedelta_format(cell.number_format):
@@ -116,6 +128,18 @@ def _formula_cells(sheet: ReadOnlyWorksheet, area: CellRange) -> list[tuple[int,
     return found
 
 
+def _stored_errors(sheet: ReadOnlyWorksheet, area: CellRange) -> set[str]:
+    rows = sheet.iter_rows(
+        min_row=area.min_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
+    )
+    return {
+        cell_name(row_number, col_number)
+        for row_number, row in enumerate(rows, start=area.min_row)
+        for col_number, cell in enumerate(row, start=area.min_col)
+        if cell.data_type == "e"
+    }
+
+
 def _stored(data: RangeData, area: CellRange, row: int, col: int) -> CellValue:
     values = data.values
     line = values[row - area.min_row] if row - area.min_row < len(values) else []
@@ -123,7 +147,12 @@ def _stored(data: RangeData, area: CellRange, row: int, col: int) -> CellValue:
 
 
 def _fill(
-    workspace: Workspace, path: str, sheet: str, data: RangeData, missing: list[tuple[int, int]]
+    workspace: Workspace,
+    path: str,
+    sheet: str,
+    data: RangeData,
+    missing: list[tuple[int, int]],
+    errors: set[str],
 ) -> None:
     area = parse_range(data.range)
     unresolved: dict[str, str] = {}
@@ -137,10 +166,10 @@ def _fill(
             cell = target._cells[(row, col)]
             try:
                 if isinstance(cell.value, ArrayFormula):
-                    _fill_spill(engine, cast(Cell, cell), data, area)
+                    _fill_spill(engine, cast(Cell, cell), data, area, errors)
                 else:
                     result = engine.calculate(target, row, col)
-                    _put(data, area, row, col, _json(result, cell.number_format))
+                    _put_result(data, area, (row, col), result, cell.number_format, errors)
             except UncalculableError as reason:
                 unresolved[cell_name(row, col)] = str(reason)
     if unresolved:
@@ -160,27 +189,44 @@ def _is_empty_text(stored: Worksheet, row: int, col: int) -> bool:
     return cell is not None and cell.data_type == "str"
 
 
-def _fill_spill(engine: Engine, anchor: Cell, data: RangeData, area: CellRange) -> None:
+def _fill_spill(
+    engine: Engine, anchor: Cell, data: RangeData, area: CellRange, errors: set[str]
+) -> None:
     """Show an array formula and what it spills into, as Excel would once it calculated it."""
     sheet = cast(Worksheet, anchor.parent)
     formula = cast(ArrayFormula, anchor.value)
     grid = engine.spill(sheet, anchor.row, anchor.column, str(formula.text))
     if parse_range(formula.ref).size > 1:
         # A legacy array formula: the other cells of its range hold their own results.
-        _put(data, area, anchor.row, anchor.column, _json(grid.rows[0][0], anchor.number_format))
+        first = grid.rows[0][0]
+        _put_result(data, area, (anchor.row, anchor.column), first, anchor.number_format, errors)
         return
     spilled = CellRange(
         anchor.row, anchor.column, anchor.row + grid.height - 1, anchor.column + grid.width - 1
     )
     if not is_free(sheet, spilled, anchor):
-        _put(data, area, anchor.row, anchor.column, ExcelError("#SPILL!").code)
+        spill = ExcelError("#SPILL!")
+        _put_result(data, area, (anchor.row, anchor.column), spill, anchor.number_format, errors)
         return
     for row_offset, line in enumerate(grid.rows):
         for col_offset, item in enumerate(line):
             row, col = anchor.row + row_offset, anchor.column + col_offset
             inside = area.min_row <= row <= area.max_row and area.min_col <= col <= area.max_col
             if inside and (row_offset == col_offset == 0 or _stored(data, area, row, col) is None):
-                _put(data, area, row, col, _json(item, anchor.number_format))
+                _put_result(data, area, (row, col), item, anchor.number_format, errors)
+
+
+def _put_result(
+    data: RangeData,
+    area: CellRange,
+    at: tuple[int, int],
+    result: Scalar,
+    number_format: str,
+    errors: set[str],
+) -> None:
+    if isinstance(result, ExcelError):
+        errors.add(cell_name(*at))
+    _put(data, area, *at, _json(result, number_format))
 
 
 def _put(data: RangeData, area: CellRange, row: int, col: int, value: CellValue) -> None:

@@ -126,6 +126,54 @@ async def test_remove_duplicates_without_a_header_and_with_formulas(
     assert [sheet.cell(r, 1).value for r in range(1, 6)] == [2, 1, 4, None, None]
 
 
+async def test_remove_duplicates_distinguishes_errors_from_text(call: ToolCall, book: Path) -> None:
+    await call(
+        "write_range",
+        **BOOK,
+        at="A1",
+        rows=[
+            ["Val", "Tag"],
+            ["=1/0", "formula-err-1"],
+            ["placeholder", "literal-text-1"],
+            ['="#DIV/0!"', "formula-text"],
+            ["=2/0", "formula-err-2"],
+            ["#div/0!", "literal-text-2"],
+            ["placeholder", "literal-na-text"],
+        ],
+    )
+    # Set explicit text cells (data_type="s") and a literal error cell (data_type="e")
+    # because openpyxl auto-tags raw "#DIV/0!" / "#N/A" assignments as error cells.
+    workbook = load_workbook(book)
+    ws = workbook["Data"]
+    ws["A3"].value = "#DIV/0!"
+    ws["A3"].data_type = "s"
+    ws["A7"].value = "#N/A"
+    ws["A7"].data_type = "s"
+    ws["A8"].value = "#N/A"
+    ws["A8"].data_type = "e"
+    ws["B8"].value = "literal-na-err"
+    workbook.save(book)
+
+    message = await transform(
+        call, "A1:B8", operation="remove_duplicates", columns=["Val"], has_header=True
+    )
+    # Duplicates: row 4 (formula-text) & row 6 (literal-text-2) duplicate row 3 (literal-text-1),
+    # and row 5 (formula-err-2) duplicates row 2 (formula-err-1).
+    # Distinct kept rows: formula-err-1 (#DIV/0! error), literal-text-1 ("#DIV/0!" text),
+    # literal-na-text ("#N/A" text), literal-na-err (#N/A error).
+    assert message["note"] == "Removed 3 duplicate rows."
+    sheet = data(book)
+    assert [sheet.cell(r, 2).value for r in range(2, 9)] == [
+        "formula-err-1",
+        "literal-text-1",
+        "literal-na-text",
+        "literal-na-err",
+        None,
+        None,
+        None,
+    ]
+
+
 async def test_remove_duplicates_errors(call: ToolCall, call_error: ToolCall, book: Path) -> None:
     await call("write_range", **BOOK, at="A1", rows=[["a"], ["a"]])
     await call("merge_cells", **BOOK, range="C1:D1")

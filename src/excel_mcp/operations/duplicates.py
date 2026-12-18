@@ -5,7 +5,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.columns import find_column
-from excel_mcp.operations.comparison import FormulaResults, as_number, cell_value
+from excel_mcp.operations.comparison import FormulaResults, as_number, cell_value, is_error
 from excel_mcp.operations.sorting import save_cells, write_rows
 from excel_mcp.refs import CellRange
 from excel_mcp.text_budget import TextBudget
@@ -71,6 +71,8 @@ def _comparable(
     cell: Cell | MergedCell, results: FormulaResults, budget: TextBudget
 ) -> tuple[str, object]:
     value = cell_value(cell, results)
+    if is_error(cell, results):
+        return "error", value
     if isinstance(value, bool):
         return "boolean", value
     if (number := as_number(value)) is not None:

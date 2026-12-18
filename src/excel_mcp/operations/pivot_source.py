@@ -12,7 +12,7 @@ from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.calc.dateparts import LAST_SERIAL
-from excel_mcp.calc.values import ERRORS, ExcelError
+from excel_mcp.calc.values import ExcelError
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.lazy_workbook import LazyCells
 from excel_mcp.operations.comparison import FormulaResults
@@ -209,7 +209,7 @@ def _plain(value: object) -> Value:
 
 
 def _result(result: object) -> Value:
-    """A calculated result: errors come as their text, dates and times as moments."""
-    if isinstance(result, str) and result in ERRORS:
-        return ERRORS[result]
+    """A calculated result: dates and times come as moments."""
+    if isinstance(result, ExcelError):
+        return result
     return _plain(result)
