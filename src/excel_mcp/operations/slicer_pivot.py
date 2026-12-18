@@ -18,7 +18,7 @@ from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.pivot_cache import cache_value
 from excel_mcp.operations.pivot_definition import date_filter
 from excel_mcp.operations.pivot_fields import distinct, item_text
-from excel_mcp.operations.pivot_index import sheet_pivots, workbook_pivots
+from excel_mcp.operations.pivot_index import sheet_pivots
 from excel_mcp.operations.pivot_options import DatePeriod
 from excel_mcp.operations.pivot_rebuild import can_rebuild, field_labels, rebuild
 from excel_mcp.operations.pivot_source import Results, Value
@@ -236,17 +236,21 @@ def _apply(workbook, group, change, limits, results) -> bool:
 
 
 def _rebuild_all(workbook, group, change, limits, results) -> None:
+    connected = [c.pivot for c in group]
+    # A copied sheet's PivotTable shares the cache without the slicer. Excel keeps one cache for
+    # them all, so that table is made again unchanged on the rebuilt cache: two caches with one
+    # id make Excel repair the file, and the old table's items would not match the new cache.
+    others = [
+        (sheet, pivot)
+        for sheet in worksheets(workbook)
+        for pivot in sheet_pivots(sheet)
+        if pivot.cacheId == connected[0].cacheId and all(pivot is not c for c in connected)
+    ]
     made = [rebuild(workbook, c.sheet, c.pivot, change, limits, results) for c in group]
-    for connected, pivot in zip(group, made, strict=True):
+    made += [rebuild(workbook, s, p, lambda request: request, limits, results) for s, p in others]
+    for pivot in [*connected, *made]:
         pivot.cache = made[0].cache
-        connected.pivot.cache = made[0].cache
-    # A copied sheet's PivotTable shares the cache id without being connected to the
-    # slicer; it must keep sharing the one cache object, or the saved file holds two
-    # pivotCache entries with the same id and Excel calls it corrupt.
-    for pivot in workbook_pivots(workbook):
-        if pivot.cacheId == made[0].cacheId:
-            pivot.cache = made[0].cache
-    group[:] = [Connected(c.sheet, p) for c, p in zip(group, made, strict=True)]
+    group[:] = [Connected(c.sheet, p) for c, p in zip(group, made[: len(group)], strict=True)]
 
 
 def _only_dates(field: CacheField) -> bool:

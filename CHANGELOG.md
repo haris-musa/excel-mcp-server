@@ -8,10 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Adding a slicer with `selected_items` to a PivotTable on a copied sheet no longer
-  writes two `<pivotCache>` entries with the same `cacheId` into `workbook.xml`, which
-  made Excel report the file as corrupt. The unconnected copy now keeps sharing the
-  rebuilt cache object, and its figures stay unfiltered (#328).
+- `add_slicer` with `selected_items` on a PivotTable whose sheet was copied no longer makes
+  Excel repair the file. The copy's table and the original share one data cache, as in Excel:
+  a slicer on one of them wrote a second cache with the same `cacheId`. Every table on the
+  cache is now made again on the rebuilt one, so their items match it even after the source
+  changed (#335, by @zhaozhan110527-commits; #334, by @FFXFF1). A cache shared by two tables
+  that a slicer had just rebuilt was also written twice.
 
 ## [2.5.4] - 2026-12-14
 

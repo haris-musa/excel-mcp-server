@@ -183,6 +183,7 @@ async def test_one_slicer_filters_the_pivot_tables_that_share_a_cache(
     assert pivot_cells(book, "Pivot 2")[:4] == expected
     cache = named(parts_of(book), "xl/slicerCaches/")[0]
     assert cache.count("<pivotTable ") == 2
+    assert len(named(parts_of(book), "xl/pivotCache/pivotCacheDefinition")) == 1
     await call("delete_slicer", path=book, sheet="Pivot", name="Region")
     assert grand_total(book) == 360 and pivot_cells(book, "Pivot 2")[4][1] == 360
 
@@ -191,6 +192,7 @@ async def test_a_slicer_on_a_copied_pivot_table_keeps_one_pivot_cache(
     call: ToolCall, book: str
 ) -> None:
     await call("copy_sheet", path=book, sheet="Pivot", new_name="Pivot 2")
+    await call("write_range", path=book, sheet="Data", at="B2", rows=[["Bananas"]])
     await add(
         call,
         book,
@@ -199,11 +201,19 @@ async def test_a_slicer_on_a_copied_pivot_table_keeps_one_pivot_cache(
         field="Region",
         selected_items=["East"],
     )
-    workbook_xml = text(parts_of(book), "xl/workbook.xml")
-    cache_ids = re.findall(r"<pivotCache [^>]*cacheId=\"(\d+)\"", workbook_xml)
+    parts = parts_of(book)
+    cache_ids = re.findall(r"<pivotCache [^>]*cacheId=\"(\d+)\"", text(parts, "xl/workbook.xml"))
     assert len(cache_ids) == len(set(cache_ids)) == 1
+    assert len([n for n in parts if n.startswith("xl/pivotCache/pivotCacheDefinition")]) == 1
     assert grand_total(book, "Pivot 2") == 120
-    assert grand_total(book) == 360
+    # The table without the slicer is made again on the shared cache, so its items match it.
+    assert pivot_cells(book)[1:6] == [
+        ["Apples", 90],
+        ["Bananas", 10],
+        ["Kiwis", 110],
+        ["Pears", 150],
+        ["Grand Total", 360],
+    ]
     slicers = await slicers_of(call, book, "Pivot 2")
     assert [s["selected_items"] for s in slicers] == [["East"]]
 
