@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `SEQUENCE` defaults an omitted argument to 1, as Excel does: `=SEQUENCE(5,,10)`
+  is one column starting at 10 and `=SEQUENCE(,5)` is one row, instead of `#CALC!`.
+  A blank cell is still 0, a negative size gives `#VALUE!`, and zero still gives
+  `#CALC!`.
 - `TAKE` keeps all rows when `rows` is omitted. `=TAKE(A2:C4,,2)` returns the first two
   columns of all three rows instead of `#CALC!` (#327, by @xqnode). `DROP` returns `#CALC!`
   when a negative count drops every row or column, and both read a text count as `#VALUE!`
