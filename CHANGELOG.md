@@ -9,7 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - `ROMAN` treats `TRUE` as classic form 0 and `FALSE` as simplified form 4, as in Excel.
-  `=ROMAN(499,TRUE)` gives `CDXCIX` and `=ROMAN(499,FALSE)` gives `ID`.
+  `=ROMAN(499,TRUE)` gives `CDXCIX` and `=ROMAN(499,FALSE)` gives `ID` (#331, by @xqnode).
 
 ## [2.5.4] - 2026-12-14
 
