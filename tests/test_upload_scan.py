@@ -6,6 +6,7 @@ import sys
 import tracemalloc
 import warnings
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -689,3 +690,126 @@ def test_binary_parts_are_accepted_unless_declared_as_xml() -> None:
     )
     content = _package([("xl/media/image1.png", binary)], {"[Content_Types].xml": types})
     assert "not valid XML" in _rejected(content)
+
+
+_VML = "xl/drawings/vmlDrawing1.vml"
+_SHARE = r"\\host\share\doc.png"
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [
+        rf'<v:shape href={_SHARE}><v:fill color="red"/></v:shape>',
+        rf"<v:shape HREF = {_SHARE} />",
+        rf'<v:shape o:href="{_SHARE}"/>',
+        rf'<v:shape><v:fill src="{_SHARE}" type="frame"/></v:shape>',
+        rf"<v:shape><v:imagedata src='{_SHARE}'/></v:shape>",
+        '<v:shape href="&#92;&#92;host\\share\\doc.png"/>',
+    ],
+)
+def test_vml_links_and_sources_are_found_however_written(shape: str) -> None:
+    vml = f'<xml>{shape}<v:shape href="https://example.com/"/></xml>'
+    archive, removed = _upload([(_VML, vml.encode())])
+    assert [link.target for link in removed] == [_SHARE]
+    text = archive.read(_VML).decode()
+    assert "host" not in text
+    assert "https://example.com/" in text
+    assert "<v:shape" in text
+
+
+def test_vml_that_is_not_single_byte_text_is_refused() -> None:
+    vml = "<xml><v:shape/></xml>".encode("utf-16")
+    assert "not a text drawing" in _rejected(_package([(_VML, vml)]))
+
+
+def _control(fmla: str) -> bytes:
+    data = f"<x:ClientData ObjectType='Checkbox'>{fmla}</x:ClientData>"
+    return f"<xml><v:shape>{data}</v:shape></xml>".encode()
+
+
+@pytest.mark.parametrize(
+    "fmla",
+    [
+        "<x:FmlaLink>$A$1</x:FmlaLink>",
+        "<x:FmlaRange>Sheet!$B$1:$B$3</x:FmlaRange><x:FmlaLink>Sheet!$A$2</x:FmlaLink>",
+        "<x:FmlaMacro>Button1_Click</x:FmlaMacro>",
+        "<x:FmlaMacro>[0]!Button1_Click</x:FmlaMacro>",
+        "<x:FmlaLink/>",
+    ],
+)
+def test_vml_form_controls_of_the_workbook_itself_are_accepted(fmla: str) -> None:
+    _decode(_package([(_VML, _control(fmla))]))
+
+
+@pytest.mark.parametrize(
+    ("fmla", "message"),
+    [
+        (r"<x:FmlaLink>'C:\x\[ext.xlsx]S'!$A$1</x:FmlaLink>", "not a sheet of this workbook"),
+        ("<x:FmlaRange>[1]Sheet1!$B$1:$B$3</x:FmlaRange>", "other workbooks"),
+        (f"<x:fmlatxbx>{_QUOTED}</x:fmlatxbx>", "not allowed"),
+        ("<x:FmlaLink><![CDATA[[1]Sheet1!$A$1]]></x:FmlaLink>", "not plain text"),
+        ("<x:FmlaLink>$A$1", "not plain text"),
+        (r"<x:FmlaMacro>'C:\x\[ext.xlsm]S'!Run</x:FmlaMacro>", "only macros in the workbook"),
+        ("<x:FmlaMacro>PERSONAL.XLSB!Run</x:FmlaMacro>", "only macros in the workbook"),
+    ],
+)
+def test_vml_form_controls_that_reach_outside_are_refused(fmla: str, message: str) -> None:
+    assert message in _rejected(_package([(_VML, _control(fmla))]))
+
+
+_XDR = 'xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"'
+
+
+def _shape(attributes: str) -> tuple[str, bytes]:
+    drawing = f"<xdr:wsDr {_XDR}><xdr:sp {attributes}/></xdr:wsDr>"
+    return "xl/drawings/drawing1.xml", drawing.encode()
+
+
+def _button(attributes: str) -> tuple[str, bytes]:
+    control = f"<controls><control><controlPr {attributes}/></control></controls>"
+    sheet = f"<worksheet {MAIN}>{control}</worksheet>"
+    return "xl/worksheets/sheet9.xml", sheet.encode()
+
+
+def _form_control(attributes: str) -> tuple[str, bytes]:
+    return "xl/ctrlProps/ctrlProp1.xml", f"<formControlPr {_X14} {attributes}/>".encode()
+
+
+_Part = Callable[[str], tuple[str, bytes]]
+
+
+@pytest.mark.parametrize("part", [_shape, _button, _form_control])
+@pytest.mark.parametrize("macro", ["", "Button1_Click", "[0]!Button1_Click", "Module1.DoIt"])
+def test_macros_of_the_workbook_itself_are_accepted(part: _Part, macro: str) -> None:
+    attribute = "fmlaMacro" if part is _form_control else "macro"
+    _decode(_package([part(f'{attribute}="{macro}"')]))
+
+
+@pytest.mark.parametrize("part", [_shape, _button, _form_control])
+@pytest.mark.parametrize(
+    "macro", [r"&apos;C:\x\[ext.xlsm]S&apos;!Run", "[1]!Run", "PERSONAL.XLSB!Run", "=Run()"]
+)
+def test_macros_elsewhere_are_refused(part: _Part, macro: str) -> None:
+    attribute = "fmlaMacro" if part is _form_control else "macro"
+    assert "only macros in the workbook" in _rejected(_package([part(f'{attribute}="{macro}"')]))
+
+
+@pytest.mark.parametrize(
+    "attributes",
+    ['textlink="$B$2"', 'linkedCell="$A$1" listFillRange="Sheet!$B$1:$B$3"'],
+)
+def test_shape_and_control_cell_links_of_the_workbook_are_accepted(attributes: str) -> None:
+    part = _shape if attributes.startswith("textlink") else _button
+    _decode(_package([part(attributes)]))
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        _shape(r'textlink="&apos;C:\x\[ext.xlsx]S&apos;!$A$1"'),
+        _button('linkedCell="[1]Sheet1!$A$1"'),
+        _button(f'listFillRange="{_QUOTED}"'),
+    ],
+)
+def test_shape_and_control_cell_links_elsewhere_are_refused(part: tuple[str, bytes]) -> None:
+    _rejected(_package([part]))

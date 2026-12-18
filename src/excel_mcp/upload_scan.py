@@ -16,8 +16,8 @@ import zlib
 from collections.abc import Iterator
 from typing import IO, NamedTuple
 from xml.etree import ElementTree
-from xml.sax.saxutils import unescape
 
+from excel_mcp import upload_vml
 from excel_mcp.config import Limits
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError, UnsafeFormulaError
 from excel_mcp.links import is_allowed_address
@@ -38,6 +38,11 @@ _FORMULA_ELEMENTS = frozenset(
 )
 _PIVOT_FORMULA_ELEMENTS = frozenset({"cacheField", "calculatedItem"})
 _CONTROL_LINKS = ("fmlaLink", "fmlaRange", "fmlaGroup", "fmlaTxbx")
+# Shapes and form controls name the macro they run and the cells they show or fill.
+_MACRO_ATTRIBUTES = ("macro", "fmlaMacro")
+_CELL_ATTRIBUTES = ("textlink", "linkedCell", "listFillRange")
+# Excel saves a macro of the workbook itself as its name, or as [0]!name.
+_LOCAL_MACRO = re.compile(r"(?:\[0\]!)?[\w.]*")
 _CONTENT_TYPES = "[Content_Types].xml"
 # Namespaces whose formulas Excel evaluates: SpreadsheetML (and its 2009-2016 extensions: x14,
 # x15, slicers, timelines), the Excel macro namespace "xm", charts and Excel 2016 charts.
@@ -49,8 +54,6 @@ _EXCEL_NAMESPACES = (
     "http://schemas.microsoft.com/office/drawing/",
 )
 _EXCEL_TYPES = ("spreadsheetml", "drawingml.chart", "vnd.ms-office", "vnd.ms-excel")
-_HREF = re.compile(r"""\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
-_MAX_LINK = 4096
 _MAX_ENTRIES = 10_000
 _MAX_XML_DEPTH = 100
 _CHUNK = 64 * 1024
@@ -85,7 +88,7 @@ def scan_package(content: bytes, limits: Limits, *, check_links: bool = True) ->
                 with archive.open(info) as source:
                     entry = _Entry(source, info, limits, remaining)
                     if info.filename.casefold().endswith(".vml"):
-                        _scan_vml(entry, check_links)
+                        yield from _scan_vml(entry, info.filename, check_links)
                     else:
                         yield from _scan_xml(entry, info.filename, types)
                     entry.drain()
@@ -187,6 +190,22 @@ def _formulas(name: str, element: ElementTree.Element) -> Iterator[Formula]:
         yield Formula(value)
 
 
+def _control_references(element: ElementTree.Element) -> Iterator[Formula]:
+    for attribute in _MACRO_ATTRIBUTES:
+        _check_macro(element.get(attribute, ""))
+    for attribute in _CELL_ATTRIBUTES:
+        if value := element.get(attribute):
+            yield Formula(value, pivot=True)
+
+
+def _check_macro(name: str) -> None:
+    if not _LOCAL_MACRO.fullmatch(name.strip()):
+        raise UnsafeFormulaError(
+            f"The workbook runs the macro {name[:200]!r} from a shape or form control; only "
+            "macros in the workbook itself can be uploaded."
+        )
+
+
 def _scan_xml(source: _Entry, part: str, types: _Types) -> Iterator[Formula]:
     stack: list[ElementTree.Element] = []
     claims_excel = types.claims_excel(part)
@@ -202,6 +221,8 @@ def _scan_xml(source: _Entry, part: str, types: _Types) -> Iterator[Formula]:
                 _check_declaration(name, element, types)
                 continue
             stack.pop()
+            # Excel reads these in drawings too, which are outside its formula namespaces.
+            yield from _control_references(element)
             if _reads_formulas(namespace.removeprefix("{"), claims_excel):
                 yield from _formulas(name, element)
             # Freeing each element keeps memory flat however large the part is.
@@ -240,15 +261,16 @@ def _check_declaration(name: str, element: ElementTree.Element, types: _Types) -
         _refuse_remote_data()
 
 
-def _scan_vml(entry: _Entry, check_links: bool) -> None:
-    """Check the links of a legacy drawing. Excel reads these as lenient HTML, so the text is
-    searched instead of parsed, which a broken tag cannot get around."""
-    tail = ""
-    while chunk := entry.read():
-        text = tail + chunk.decode("utf-8", "ignore")
-        for found in _HREF.finditer(text) if check_links else ():
-            _check_link(unescape(found[1] if found[1] is not None else found[2]))
-        tail = text[-_MAX_LINK:]
+def _scan_vml(entry: _Entry, part: str, check_links: bool) -> Iterator[Formula]:
+    """Check the links, cell references and macros of a legacy drawing."""
+    text = upload_vml.decode(b"".join(iter(entry.read, b"")), part)
+    for link in upload_vml.LINK.finditer(text) if check_links else ():
+        _check_link(upload_vml.target(link))
+    for name, value in upload_vml.formulas(text):
+        if name.casefold() == "fmlamacro":
+            _check_macro(value)
+        elif value:
+            yield Formula(value, pivot=True)
 
 
 def _check_link(target: str) -> None:

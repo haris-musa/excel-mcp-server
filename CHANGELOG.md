@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `import_workbook` checks legacy (VML) drawings, form controls and shapes for everything that
+  reaches outside the file (GHSA-24cc-g67m-mhv7). An unquoted `href`, or a `src` that loads an
+  image from a network share when the file opens, now counts as a link: unsafe ones are removed
+  like other unsafe hyperlinks. Form-control and shape cell links go through the formula
+  check. Macros assigned to buttons and shapes must be in the workbook itself. A legacy drawing
+  that is not single-byte text is refused.
+
 ### Fixed
 
 - `TAKE` keeps all rows when `rows` is omitted. `=TAKE(A2:C4,,2)` returns the first two
