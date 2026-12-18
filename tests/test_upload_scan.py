@@ -1,4 +1,5 @@
 import base64
+import codecs
 import io
 import re
 import sys
@@ -469,6 +470,37 @@ def test_unsafe_cell_hyperlinks_are_removed_and_the_rest_kept(target: str) -> No
     kept = archive.read("xl/worksheets/_rels/sheet9.xml.rels").decode()
     assert "rId1" not in kept
     assert "https://example.com/" in kept
+
+
+_UTF16 = '<?xml version="1.0" encoding="UTF-16"?>'
+_ENCODINGS = {
+    "utf-8": lambda xml: xml.encode(),
+    "utf-16 with BOM": lambda xml: (_UTF16 + xml).encode("utf-16"),
+    "utf-16-be with BOM": lambda xml: codecs.BOM_UTF16_BE + (_UTF16 + xml).encode("utf-16-be"),
+    "utf-16 without BOM": lambda xml: (_UTF16 + xml).encode("utf-16-le"),
+}
+
+
+@pytest.mark.parametrize("sheet_encoding", list(_ENCODINGS))
+@pytest.mark.parametrize("rels_encoding", list(_ENCODINGS))
+def test_unsafe_links_are_removed_from_utf16_parts(sheet_encoding: str, rels_encoding: str) -> None:
+    encode_sheet, encode_rels = _ENCODINGS[sheet_encoding], _ENCODINGS[rels_encoding]
+    unsafe = '<hyperlink ref="A5" r:id="rId1"/>'
+    sheet = (
+        f"<worksheet {MAIN} {_R}><sheetData/><hyperlinks>{unsafe}"
+        '<hyperlink ref="A6" r:id="rId2"/></hyperlinks></worksheet>'
+    )
+    rels = _relationships(("rId1", r"\\host\share\doc.pdf"), ("rId2", "https://example.com/"))
+    archive, removed = _upload(
+        [
+            ("xl/worksheets/sheet9.xml", encode_sheet(sheet)),
+            ("xl/worksheets/_rels/sheet9.xml.rels", encode_rels(rels.decode())),
+        ]
+    )
+    assert [(link.where, link.target) for link in removed] == [("A5", r"\\host\share\doc.pdf")]
+    assert archive.read("xl/worksheets/sheet9.xml") == encode_sheet(sheet.replace(unsafe, ""))
+    kept = archive.read("xl/worksheets/_rels/sheet9.xml.rels")
+    assert kept == encode_rels(_relationships(("rId2", "https://example.com/")).decode())
 
 
 def test_unsafe_shape_and_picture_links_are_removed_with_their_relationship() -> None:
