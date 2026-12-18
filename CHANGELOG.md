@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Data bar settings saved in Excel's x14 extension (solid fill, axis, negative colors)
+  survive row and column edits and `clear_range` when the rule's range lists its areas out
+  of order, such as `B1:B5 A10:A15` (#341, by @MicroMilo).
+
 ## [2.5.4] - 2026-12-14
 
 ### Fixed

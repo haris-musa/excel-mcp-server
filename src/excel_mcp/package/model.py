@@ -14,14 +14,9 @@ Sheet = Worksheet | Chartsheet
 
 
 def canonical_sqref(sqref: str) -> str:
-    """Normalize a space-separated sqref into openpyxl's canonical MultiCellRange order."""
-    stripped = sqref.strip()
-    if not stripped:
-        return ""
-    try:
-        return str(MultiCellRange(stripped))
-    except ValueError:
-        return stripped
+    """A cell-range list as openpyxl writes it (sorted), so keys match whatever order the file
+    listed the ranges in."""
+    return str(MultiCellRange(sqref))
 
 
 @dataclass(eq=False)
