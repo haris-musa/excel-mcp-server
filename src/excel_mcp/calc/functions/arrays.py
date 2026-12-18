@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 
 from excel_mcp.calc.functions.helpers import as_grid
 from excel_mcp.calc.functions.lookup import exact_extent
-from excel_mcp.calc.parser import Node, Ref
+from excel_mcp.calc.parser import Literal, Node, Ref
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
     CALC,
@@ -48,13 +48,35 @@ def anchor_target(engine: "Engine", reference: Node) -> Ref:
     return Ref(reference.sheets, top, left, bottom, right, False)
 
 
-@function("SEQUENCE", kind="scalar")
-def sequence(rows: Scalar, columns: Scalar = 1, start: Scalar = 1, step: Scalar = 1) -> Grid:
-    height, width = to_int(rows), to_int(columns)
-    if height < 1 or width < 1:
+@function("SEQUENCE", kind="lazy")
+def sequence(
+    engine: "Engine",
+    rows: Node,
+    columns: Node | None = None,
+    start: Node | None = None,
+    step: Node | None = None,
+) -> Grid:
+    # Lazy, so an omitted argument (a None literal) defaults to 1, as in Excel,
+    # while a blank cell is still 0: SEQUENCE(,5) is one row, SEQUENCE(A1) with
+    # A1 blank is #CALC!. The other arguments go through engine.scalar, keeping
+    # implicit intersection of a range with the formula cell. All four are
+    # evaluated before any is checked, so an error argument is the result.
+    def argument(node: Node | None) -> Scalar:
+        if node is None or (isinstance(node, Literal) and node.value is None):
+            return 1
+        return engine.scalar(node)
+
+    values = [argument(node) for node in (rows, columns, start, step)]
+    for value in values:
+        if isinstance(value, ExcelError):
+            raise FormulaError(value)
+    height, width = to_int(values[0]), to_int(values[1])
+    if height < 0 or width < 0:
+        raise FormulaError(VALUE)
+    if height == 0 or width == 0:
         raise FormulaError(CALC)
     check_array_size(height, width)
-    first, delta = to_number(start), to_number(step)
+    first, delta = to_number(values[2]), to_number(values[3])
     return Grid([[first + (r * width + c) * delta for c in range(width)] for r in range(height)])
 
 
