@@ -247,6 +247,16 @@ def _set_total(
         cell.value = f"=SUBTOTAL({number},{found})"
 
 
+def refuse_merged_cells(sheet: Worksheet, area: CellRange) -> None:
+    """Excel does not open a file whose table holds merged cells."""
+    for merged in sheet.merged_cells.ranges:
+        if area.overlaps(parse_range(merged.coord)):
+            raise InvalidArgumentError(
+                f"{area} overlaps the merged range {merged.coord}; a table cannot hold merged "
+                "cells. Unmerge them first."
+            )
+
+
 def _resize(sheet: Worksheet, table: Table, new: CellRange, max_cells: int) -> None:
     """Move the table's last row and column, as dragging its resize handle does. The totals
     row moves with the end of the table; data rows cut off are pushed below it."""
@@ -259,6 +269,7 @@ def _resize(sheet: Worksheet, table: Table, new: CellRange, max_cells: int) -> N
     for other in sheet.tables.values():
         if other is not table and new.overlaps(parse_range(other.ref)):
             raise InvalidArgumentError(f"{new} overlaps table {other.displayName!r}.")
+    refuse_merged_cells(sheet, new)
     if new.rows < 1 + (table.headerRowCount != 0) + totals:
         raise InvalidArgumentError("A table needs at least one data row.")
     if totals:

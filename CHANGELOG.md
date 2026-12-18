@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `merge_cells` refuses a range that overlaps a table, and `set_table` refuses to create or
+  resize a table over merged cells. Excel does not open a file whose table holds merged
+  cells (#332, by @MicroMilo).
+
 ## [2.5.4] - 2026-12-14
 
 ### Fixed

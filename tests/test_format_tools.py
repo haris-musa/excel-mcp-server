@@ -57,6 +57,20 @@ async def test_merge_cells_rejects_table_overlap(
     assert not load_workbook(sample)["Data"].merged_cells.ranges
 
 
+async def test_tables_refuse_merged_cells(
+    call: ToolCall, call_error: ToolCall, sample: Path
+) -> None:
+    await call("merge_cells", path="sales.xlsx", sheet="Data", range="C2:D2")
+    message = await call_error("set_table", path="sales.xlsx", sheet="Data", range="A1:D5")
+    assert "C2:D2" in message
+    await call("set_table", path="sales.xlsx", sheet="Data", range="A1:B5", name="Left")
+    message = await call_error(
+        "set_table", path="sales.xlsx", sheet="Data", name="Left", range="A1:D5"
+    )
+    assert "C2:D2" in message
+    assert load_workbook(sample)["Data"].tables["Left"].ref == "A1:B5"
+
+
 async def test_set_sheet_layout(call: ToolCall, sample: Path) -> None:
     await call(
         "set_sheet_layout",
