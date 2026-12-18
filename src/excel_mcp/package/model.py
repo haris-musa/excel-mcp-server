@@ -6,10 +6,17 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.cell.cell import Cell
 from openpyxl.chartsheet import Chartsheet
+from openpyxl.worksheet.cell_range import MultiCellRange
 from openpyxl.worksheet.table import Table
 from openpyxl.worksheet.worksheet import Worksheet
 
 Sheet = Worksheet | Chartsheet
+
+
+def canonical_sqref(sqref: str) -> str:
+    """A cell-range list as openpyxl writes it (sorted), so keys match whatever order the file
+    listed the ranges in."""
+    return str(MultiCellRange(sqref))
 
 
 @dataclass(eq=False)

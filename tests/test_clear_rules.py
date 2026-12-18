@@ -1,6 +1,7 @@
 """Clearing conditional formats and data validation with clear_range, as Excel does."""
 
 import re
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -122,3 +123,31 @@ async def test_what_excel_saved_can_be_cleared(call: ToolCall, files: Path) -> N
         assert marker not in parts[part]
     assert b"x14:sparkline" in parts[part]
     assert_package_is_consistent(parts)
+
+
+async def test_x14_data_bar_survives_line_edit_with_unsorted_multi_area_sqref(
+    call: ToolCall, sample: Path
+) -> None:
+    bar = {"type": "data_bar", "colors": ["#638EC6"]}
+    await call("add_conditional_format", **SHEET, range="C2:C5", rule=bar)
+    # Rewrite the saved workbook so both classic and x14 sqrefs list ranges in non-sorted
+    # order ("B1:B5 A10:A15"), which openpyxl's MultiCellRange.__str__() re-sorts to
+    # "A10:A15 B1:B5".
+    parts = read_parts(sample)
+    part = sheet_part(parts, "Data")
+    updated = (
+        parts[part]
+        .replace(b'sqref="C2:C5"', b'sqref="B1:B5 A10:A15"')
+        .replace(b"<xm:sqref>C2:C5</xm:sqref>", b"<xm:sqref>B1:B5 A10:A15</xm:sqref>")
+    )
+    assert b'sqref="B1:B5 A10:A15"' in updated and b"<xm:sqref>B1:B5 A10:A15</xm:sqref>" in updated
+    with zipfile.ZipFile(sample, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, content in parts.items():
+            archive.writestr(name, updated if name == part else content)
+
+    await call("insert_rows_or_columns", **SHEET, axis="rows", start=1, count=1)
+    xml = _x14(sample)
+    assert '<x14:cfRule type="dataBar"' in xml
+    assert "<xm:sqref>B2:B6 A11:A16</xm:sqref>" in xml
+    assert "x14:id" in xml
+    assert_package_is_consistent(read_parts(sample))
