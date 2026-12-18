@@ -148,6 +148,15 @@ def test_take_keeps_all_rows_when_the_row_count_is_omitted() -> None:
     assert calculate("=TAKE(A1:C3,E1,2)", cells) == "#CALC!"
 
 
+def test_drop_and_take_read_counts_like_excel() -> None:
+    grid = "{1,2,3;4,5,6;7,8,9}"
+    assert calculate(f"=DROP({grid},-5)") == "#CALC!"
+    assert calculate(f"=DROP({grid},1,-5)") == "#CALC!"
+    assert calculate(f"=SUM(DROP({grid},-2))") == 6
+    assert calculate(f'=TAKE({grid},0,"x")') == "#VALUE!"
+    assert calculate(f'=DROP({grid},3,"x")') == "#VALUE!"
+
+
 def test_new_functions() -> None:
     assert calculate("=BASE(255,16)") == "FF" and calculate('=DECIMAL("ff",16)') == 255
     assert calculate("=ROMAN(499,4)") == "ID" and calculate('=ARABIC("MCMXCIV")') == 1994
