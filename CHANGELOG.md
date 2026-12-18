@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.5] - 2026-12-18
+
 ### Security
 
 - `import_workbook` checks legacy (VML) drawings, form controls and shapes for everything that
@@ -21,6 +23,35 @@ All notable changes to this project are documented here. The format follows
   columns of all three rows instead of `#CALC!` (#327, by @xqnode). `DROP` returns `#CALC!`
   when a negative count drops every row or column, and both read a text count as `#VALUE!`
   before checking for zero, as Excel does.
+- `SEQUENCE` defaults an omitted argument to 1, as Excel does: `=SEQUENCE(5,,10)` is one
+  column starting at 10 and `=SEQUENCE(,5)` is one row, instead of `#CALC!`. A blank cell is
+  still 0, a negative size gives `#VALUE!`, zero still gives `#CALC!`, and the arguments are
+  read in order, so text before an error gives `#VALUE!` (#342, by @zhaozhan110527-commits).
+- `ROMAN` treats `TRUE` as classic form 0 and `FALSE` as simplified form 4, as in Excel.
+  `=ROMAN(499,TRUE)` gives `CDXCIX` and `=ROMAN(499,FALSE)` gives `ID` (#331, by @xqnode).
+- `merge_cells` refuses a range that overlaps a table, and `set_table` refuses to create or
+  resize a table over merged cells. Excel does not open a file whose table holds merged
+  cells (#332, by @MicroMilo).
+- `import_workbook` removes links to files and network locations from UTF-16 encoded parts,
+  as it does from UTF-8 ones, and keeps each part's encoding. Such workbooks were refused or
+  failed with a decoding error (#333, by @MicroMilo).
+- `add_slicer` with `selected_items` on a PivotTable whose sheet was copied no longer makes
+  Excel repair the file. The copy's table and the original share one data cache, as in Excel:
+  a slicer on one of them wrote a second cache with the same `cacheId`. Every table on the
+  cache is now made again on the rebuilt one, so their items match it even after the source
+  changed (#335, by @zhaozhan110527-commits; #334, by @FFXFF1). A cache shared by two tables
+  that a slicer had just rebuilt was also written twice.
+- Rows inserted at a table's first data row get the calculated column's formula for their
+  own row, and the table's stored formula stays anchored there; they took the formula of the
+  row below (#339, by @MicroMilo).
+- Error values stay apart from text that reads the same. `transform_range`
+  `remove_duplicates` no longer removes a row whose text `"#DIV/0!"` matches an earlier
+  `#DIV/0!` error (#340, by @MicroMilo). Paste values (`copy_range` with `paste="values"`)
+  pastes an error as an error rather than text, and a PivotTable source formula that returns
+  the text `"#N/A"` gives a text item, not an error.
+- Data bar settings saved in Excel's x14 extension (solid fill, axis, negative colors)
+  survive row and column edits and `clear_range` when the rule's range lists its areas out
+  of order, such as `B1:B5 A10:A15` (#341, by @MicroMilo).
 
 ## [2.5.4] - 2026-12-14
 
@@ -1020,7 +1051,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.4...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.5...HEAD
+[2.5.5]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.4...v2.5.5
 [2.5.4]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.3...v2.5.4
 [2.5.3]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.2...v2.5.3
 [2.5.2]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.1...v2.5.2
