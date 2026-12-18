@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Rows inserted at a table's first data row get the calculated column's formula for their
+  own row, and the table's stored formula stays anchored there; they took the formula of the
+  row below (#339, by @MicroMilo).
+
 ## [2.5.4] - 2026-12-14
 
 ### Fixed
