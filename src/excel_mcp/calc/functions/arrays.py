@@ -204,35 +204,41 @@ def choosecols(array: Value, *indexes: Value) -> Grid:
     return Grid([[line[i] for i in columns] for line in grid.rows])
 
 
-def _slice(size: int, count: Value, drop: bool) -> slice:
-    n = to_int(scalar(count))
-    if abs(n) >= size and not drop:
+def _count(count: Value) -> int | None:
+    return None if count is None else to_int(scalar(count))
+
+
+def _slice(size: int, n: int | None, drop: bool) -> slice:
+    if n is None:
         return slice(None)
     if drop:
-        return slice(n, None) if n >= 0 else slice(None, size + n)
+        return slice(n, None) if n >= 0 else slice(None, max(size + n, 0))
+    if abs(n) >= size:
+        return slice(None)
     return slice(None, n) if n >= 0 else slice(size + n, None)
 
 
 @function("TAKE", array=(0,))
 def take(array: Value, rows: Value, columns: Value = None) -> Grid:
     grid = exact_extent(array)
-    if to_int(scalar(rows)) == 0 or (columns is not None and to_int(scalar(columns)) == 0):
+    counts = _count(rows), _count(columns)  # both read first: a text count is #VALUE!
+    if 0 in counts:
         raise FormulaError(CALC)
-    kept = grid.rows[_slice(grid.height, rows, drop=False)]
-    if columns is not None:
-        kept = [line[_slice(grid.width, columns, drop=False)] for line in kept]
-    return Grid([list(line) for line in kept])
+    return Grid(_kept(grid, counts, drop=False))
 
 
 @function("DROP", array=(0,))
 def drop(array: Value, rows: Value, columns: Value = None) -> Grid:
-    grid = exact_extent(array)
-    kept = grid.rows[_slice(grid.height, rows, drop=True)]
-    if columns is not None:
-        kept = [line[_slice(grid.width, columns, drop=True)] for line in kept]
+    kept = _kept(exact_extent(array), (_count(rows), _count(columns)), drop=True)
     if not kept or not kept[0]:
         raise FormulaError(CALC)
-    return Grid([list(line) for line in kept])
+    return Grid(kept)
+
+
+def _kept(grid: Grid, counts: tuple[int | None, int | None], drop: bool) -> list[list[Scalar]]:
+    rows, columns = counts
+    kept = grid.rows[_slice(grid.height, rows, drop)]
+    return [list(line[_slice(grid.width, columns, drop)]) for line in kept]
 
 
 @function("VSTACK", array=True)
