@@ -14,13 +14,13 @@ from functools import partial
 from typing import NamedTuple
 from xml.sax.saxutils import unescape
 
+from excel_mcp import upload_vml
 from excel_mcp.errors import UnsafeFormulaError
 from excel_mcp.links import is_allowed_address
 from excel_mcp.refs import parse_cell
 
 _RELATIONSHIP = re.compile(r"<Relationship\b[^>]*?(?:/>|>\s*</Relationship>)", re.DOTALL)
 _ATTRIBUTE = re.compile(r"""([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
-_HREF = re.compile(r"""(\s)href\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
 _LINK_ELEMENTS = ("hyperlink", "hlinkClick", "hlinkHover")
 _SHOWN = 3
 _MAX_SHOWN_TARGET = 80
@@ -175,17 +175,17 @@ def _drop(match: re.Match[str], *, found: list[str]) -> str:
 
 
 def _remove_from_vml(parts: dict[str, bytes], name: str) -> list[RemovedLink]:
-    text = parts[name].decode("utf-8", "ignore")
+    text = upload_vml.decode(parts[name], name)
     removed: list[RemovedLink] = []
 
     def drop(match: re.Match[str]) -> str:
-        target = unescape(match[2] if match[2] is not None else match[3])
+        target = upload_vml.target(match)
         if target.startswith("#") or is_allowed_address(target):
             return match[0]
         removed.append(RemovedLink("a legacy drawing shape", target, name))
         return ""
 
-    cleaned = _HREF.sub(drop, text)
+    cleaned = upload_vml.LINK.sub(drop, text)
     if removed:
         parts[name] = cleaned.encode("utf-8")
     return removed
