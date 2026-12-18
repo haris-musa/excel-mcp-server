@@ -8,12 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- `add_slicer` with `selected_items` on a PivotTable whose sheet was copied no longer makes
-  Excel repair the file. The copy's table and the original share one data cache, as in Excel:
-  a slicer on one of them wrote a second cache with the same `cacheId`. Every table on the
-  cache is now made again on the rebuilt one, so their items match it even after the source
-  changed (#335, by @zhaozhan110527-commits; #334, by @FFXFF1). A cache shared by two tables
-  that a slicer had just rebuilt was also written twice.
+- `TAKE` keeps all rows when `rows` is omitted. `=TAKE(A2:C4,,2)` returns the first two
+  columns of all three rows instead of `#CALC!` (#327, by @xqnode). `DROP` returns `#CALC!`
+  when a negative count drops every row or column, and both read a text count as `#VALUE!`
+  before checking for zero, as Excel does.
 
 ## [2.5.4] - 2026-12-14
 
