@@ -5,11 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from excel_mcp.operations import cells, replace, rule_clear, sorting
-from excel_mcp.operations.calculated import (
-    formula_values,
-    formula_values_and_errors,
-    read_calculated,
-)
+from excel_mcp.operations.calculated import formula_values, read_calculated
 from excel_mcp.operations.cells import FindResult, RangeData
 from excel_mcp.operations.hyperlinks import Link
 from excel_mcp.operations.paste import PasteMode
@@ -191,14 +187,12 @@ def register(tools: ToolRegistry, workspace: Workspace) -> None:
         with workspace.edit(path) as workbook:
             target = get_sheet(workbook, sheet)
             area = parse_range(range).within(limits.max_cells)
-            results, errors = (
-                formula_values_and_errors(workspace, path, target, area)
+            results = (
+                formula_values(workspace, path, target, area)
                 if transform.operation == "remove_duplicates"
-                else ({}, set())
+                else {}
             )
-            changed, note = apply_transform(
-                target, area, transform, results, limits.max_cells, errors
-            )
+            changed, note = apply_transform(target, area, transform, results, limits.max_cells)
         return Changed(sheet=sheet, range=str(changed), note=note)
 
     @tools.reader("Find cells")

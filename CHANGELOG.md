@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Error values stay apart from text that reads the same. `transform_range`
+  `remove_duplicates` no longer removes a row whose text `"#DIV/0!"` matches an earlier
+  `#DIV/0!` error (#340, by @MicroMilo). Paste values (`copy_range` with `paste="values"`)
+  pastes an error as an error rather than text, and a PivotTable source formula that returns
+  the text `"#N/A"` gives a text item, not an error.
+
 ## [2.5.4] - 2026-12-14
 
 ### Fixed

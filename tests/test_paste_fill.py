@@ -52,6 +52,17 @@ async def test_paste_values_gives_results_without_formatting(call: ToolCall, boo
     assert sheet["E1"].fill.fill_type is None
 
 
+async def test_paste_values_keeps_errors_apart_from_text(call: ToolCall, book: Path) -> None:
+    await call("write_range", **BOOK, at="G1", rows=[["=1/0"], ['="#DIV/0!"'], ["#N/A"]])
+    workbook = load_workbook(book)
+    workbook["Data"]["G3"].data_type = "e"
+    workbook.save(book)
+    await copy(call, range="G1:G3", at="H1", paste="values")
+    sheet = data(book)
+    pasted = [(sheet.cell(row, 8).value, sheet.cell(row, 8).data_type) for row in (1, 2, 3)]
+    assert pasted == [("#DIV/0!", "e"), ("#DIV/0!", "s"), ("#N/A", "e")]
+
+
 async def test_paste_formulas_keeps_formulas_and_leaves_formatting(
     call: ToolCall, book: Path
 ) -> None:

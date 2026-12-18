@@ -14,6 +14,7 @@ from openpyxl.utils.datetime import to_excel
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
+from excel_mcp.calc.values import ExcelError
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.formulas import storable_formula
 from excel_mcp.operations.cells import store_value, writable_cell
@@ -89,6 +90,9 @@ def _paste_content(
         )
     if data_type == "f" and paste == "values":
         value = results[cell_name(*origin)]
+        if isinstance(value, ExcelError):
+            cell.value, cell.data_type = value.code, "e"
+            return
         cell.value = (
             _serial(value) if isinstance(value, dt.date | dt.time | dt.timedelta) else value
         )
@@ -97,7 +101,7 @@ def _paste_content(
     elif data_type == "f":
         formula = _moved_formula(str(value), origin, (cell.row, cell.column), transpose)
         cell.value = storable_formula(formula, names)
-    elif paste == "all":
+    elif paste == "all" or data_type == "e":
         cell.value = value
         cell.data_type = data_type
     elif isinstance(value, dt.date | dt.time | dt.timedelta):

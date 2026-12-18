@@ -1,6 +1,5 @@
 """Range transforms from Excel's Data and Fill commands."""
 
-from collections.abc import Collection
 from typing import Literal
 
 from openpyxl.worksheet.worksheet import Worksheet
@@ -69,14 +68,13 @@ def apply_transform(
     spec: Transform,
     results: FormulaResults,
     max_cells: int,
-    errors: Collection[str] = (),
 ) -> tuple[CellRange, str | None]:
     """Run the transform; return the cells it changed and, if it counted something, a note."""
     spec.reject_unused(_FIELDS[spec.operation] | {"operation"}, spec.operation)
     match spec.operation:
         case "remove_duplicates":
             removed = remove_duplicates(
-                sheet, area, spec.columns, spec.has_header, results, max_cells, errors
+                sheet, area, spec.columns, spec.has_header, results, max_cells
             )
             return area, f"Removed {removed} duplicate rows."
         case "text_to_columns":
