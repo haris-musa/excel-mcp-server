@@ -363,3 +363,56 @@ def test_date_counts_excels_29_february_1900(formula: str, expected: object) -> 
 )
 def test_date_rounds_its_arguments_down_and_caps_the_day(formula: str, expected: object) -> None:
     assert calculate(formula) == expected
+
+
+def test_sequence_omitted_arguments_default_to_one() -> None:
+    # Excel defaults every missing SEQUENCE argument to 1, rows included.
+    assert calculate("=SUM(SEQUENCE(5,,10))") == 60
+    assert calculate("=SUM(SEQUENCE(,5))") == 15
+    assert calculate("=SUM(SEQUENCE(2,3,,2))") == 36
+    assert calculate("=SEQUENCE(,,5)") == 5
+    # At least one argument is required, so SEQUENCE() is not {1}.
+    with pytest.raises(UncalculableError):
+        calculate("=SEQUENCE()")
+
+
+def test_sequence_omitted_is_not_explicit_zero_or_blank() -> None:
+    # An explicit 0 and a blank cell are 0, where an omitted argument is 1.
+    assert calculate("=SUM(SEQUENCE(2,,0))") == 1  # start 0: {0;1}
+    assert calculate("=SEQUENCE(0)") == "#CALC!"
+    assert calculate("=SEQUENCE(2,0)") == "#CALC!"
+    assert calculate("=SEQUENCE(A1)") == "#CALC!"  # A1 blank
+    assert calculate("=SEQUENCE(2,A1)") == "#CALC!"
+    assert calculate("=SUM(SEQUENCE(2,2,A1))") == 6  # blank start is 0
+    assert calculate("=SUM(SEQUENCE(2,2,1,A1))") == 4  # blank step is 0
+
+
+def test_sequence_size_and_step_edges() -> None:
+    # A negative size is #VALUE!, where zero is #CALC!; the step may be
+    # zero (repeat the start) or negative (count down).
+    assert calculate("=SEQUENCE(-1)") == "#VALUE!"
+    assert calculate("=SEQUENCE(2,-1)") == "#VALUE!"
+    assert calculate("=SUM(SEQUENCE(3,1,5,0))") == 15
+    assert calculate("=SUM(SEQUENCE(3,1,5,-2))") == 9
+
+
+def test_sequence_keeps_implicit_intersection_and_error_propagation() -> None:
+    # A range argument is reduced to the formula cell's row (Z100 here), as
+    # before, and an error in any argument is the result.
+    cells = {"A100": 3, "A101": 4, "A102": 5}
+    assert calculate("=SUM(SEQUENCE(A100:A102))", cells) == 6
+    assert calculate("=SUM(SEQUENCE(A1:A3))", {"A1": 3, "A2": 4, "A3": 5}) == "#VALUE!"
+    assert calculate("=SUM(SEQUENCE(2,1,A100:A101))", {"A100": 10, "A101": 20}) == 21
+    assert calculate("=SUM(SEQUENCE(A100:A102))", {"A100": "=1/0"}) == "#DIV/0!"
+    assert calculate("=SEQUENCE(1/0)") == "#DIV/0!"
+    assert calculate("=SEQUENCE(2,1/0)") == "#DIV/0!"
+    assert calculate("=SUM(SEQUENCE(2,1,1/0))") == "#DIV/0!"
+    assert calculate("=SUM(SEQUENCE(2,1,1,1/0))") == "#DIV/0!"
+    assert calculate("=SEQUENCE(0,1,1/0)") == "#DIV/0!"
+
+
+def test_sequence_keeps_the_array_size_limit() -> None:
+    with pytest.raises(UncalculableError):
+        calculate("=SEQUENCE(100001)")
+    with pytest.raises(UncalculableError):
+        calculate("=SEQUENCE(100000,100000)")
