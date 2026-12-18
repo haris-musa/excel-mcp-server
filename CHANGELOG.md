@@ -8,9 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Rows inserted at a table's first data row get the calculated column's formula for their
-  own row, and the table's stored formula stays anchored there; they took the formula of the
-  row below (#339, by @MicroMilo).
+- `TAKE` keeps all rows when `rows` is omitted. `=TAKE(A2:C4,,2)` returns the first two
+  columns of all three rows instead of `#CALC!` (#327, by @xqnode). `DROP` returns `#CALC!`
+  when a negative count drops every row or column, and both read a text count as `#VALUE!`
+  before checking for zero, as Excel does.
 
 ## [2.5.4] - 2026-12-14
 
