@@ -8,7 +8,7 @@ from openpyxl.worksheet.table import Table, TableColumn, TableStyleInfo
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.errors import InvalidArgumentError
-from excel_mcp.operations.table_options import TableOptions, apply_options
+from excel_mcp.operations.table_options import TableOptions, apply_options, refuse_merged_cells
 from excel_mcp.refs import parse_range
 
 _TABLE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,254}")
@@ -44,6 +44,7 @@ def create_table(
         raise InvalidArgumentError(
             f"{area} overlaps the sheet's auto filter; tables have their own filter."
         )
+    refuse_merged_cells(sheet, area)
     headers = _validate_headers(sheet, area.min_row, area.min_col, area.max_col)
 
     table = Table(displayName=table_name, ref=str(area))
