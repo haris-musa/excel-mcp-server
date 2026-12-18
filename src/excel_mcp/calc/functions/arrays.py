@@ -60,23 +60,21 @@ def sequence(
     # while a blank cell is still 0: SEQUENCE(,5) is one row, SEQUENCE(A1) with
     # A1 blank is #CALC!. The other arguments go through engine.scalar, keeping
     # implicit intersection of a range with the formula cell. All four are
-    # evaluated before any is checked, so an error argument is the result.
+    # evaluated, then read in order: an error argument is the result, and text
+    # that is not a number before it is #VALUE!.
     def argument(node: Node | None) -> Scalar:
         if node is None or (isinstance(node, Literal) and node.value is None):
             return 1
         return engine.scalar(node)
 
     values = [argument(node) for node in (rows, columns, start, step)]
-    for value in values:
-        if isinstance(value, ExcelError):
-            raise FormulaError(value)
     height, width = to_int(values[0]), to_int(values[1])
+    first, delta = to_number(values[2]), to_number(values[3])
     if height < 0 or width < 0:
         raise FormulaError(VALUE)
     if height == 0 or width == 0:
         raise FormulaError(CALC)
     check_array_size(height, width)
-    first, delta = to_number(values[2]), to_number(values[3])
     return Grid([[first + (r * width + c) * delta for c in range(width)] for r in range(height)])
 
 

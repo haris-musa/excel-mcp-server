@@ -409,6 +409,9 @@ def test_sequence_keeps_implicit_intersection_and_error_propagation() -> None:
     assert calculate("=SUM(SEQUENCE(2,1,1/0))") == "#DIV/0!"
     assert calculate("=SUM(SEQUENCE(2,1,1,1/0))") == "#DIV/0!"
     assert calculate("=SEQUENCE(0,1,1/0)") == "#DIV/0!"
+    # Arguments are read in order: text that is not a number before an error is #VALUE!.
+    assert calculate('=SEQUENCE("x",1/0)') == "#VALUE!"
+    assert calculate('=SUM(SEQUENCE(2,2,"x",1/0))') == "#VALUE!"
 
 
 def test_sequence_keeps_the_array_size_limit() -> None:
