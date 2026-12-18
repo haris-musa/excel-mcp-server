@@ -8,9 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- `merge_cells` refuses a range that overlaps a table, and `set_table` refuses to create or
-  resize a table over merged cells. Excel does not open a file whose table holds merged
-  cells (#332, by @MicroMilo).
+- `TAKE` keeps all rows when `rows` is omitted. `=TAKE(A2:C4,,2)` returns the first two
+  columns of all three rows instead of `#CALC!` (#327, by @xqnode). `DROP` returns `#CALC!`
+  when a negative count drops every row or column, and both read a text count as `#VALUE!`
+  before checking for zero, as Excel does.
 
 ## [2.5.4] - 2026-12-14
 
