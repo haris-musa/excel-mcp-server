@@ -8,11 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Error values stay apart from text that reads the same. `transform_range`
-  `remove_duplicates` no longer removes a row whose text `"#DIV/0!"` matches an earlier
-  `#DIV/0!` error (#340, by @MicroMilo). Paste values (`copy_range` with `paste="values"`)
-  pastes an error as an error rather than text, and a PivotTable source formula that returns
-  the text `"#N/A"` gives a text item, not an error.
+- `TAKE` keeps all rows when `rows` is omitted. `=TAKE(A2:C4,,2)` returns the first two
+  columns of all three rows instead of `#CALC!` (#327, by @xqnode). `DROP` returns `#CALC!`
+  when a negative count drops every row or column, and both read a text count as `#VALUE!`
+  before checking for zero, as Excel does.
 
 ## [2.5.4] - 2026-12-14
 
