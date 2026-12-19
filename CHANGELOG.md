@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.6] - 2026-12-19
+
 ### Security
 
 - `import_workbook` could still store a legacy (VML) drawing with an unsafe link, a link to
@@ -23,6 +25,23 @@ All notable changes to this project are documented here. The format follows
   edit could disconnect slicers from their PivotTable, drop pictures, duplicate notes and
   save a workbook part with duplicate attributes, so that neither Excel nor the server could
   open the file again.
+- Slicer caches that list their PivotTable as `<pivotTable ...></pivotTable>`, or slicers that
+  name their cache in single quotes, are read like Excel's own. `delete_pivot_table` no longer
+  misses the slicers of such a table, and an unrelated edit no longer deletes their caches
+  (#345, #346, by @MicroMilo).
+- Names scoped to a sheet stay on that sheet when a chart sheet comes before it. The saved
+  file pointed them at the chart sheet, so it could not be opened again, and the hidden range
+  of a query table was not updated (#347, by @MicroMilo).
+- `SORT` defaults an omitted index and order to 1, and `SORTBY` an omitted order to
+  ascending, as Excel does: `=SORT(A1:A3,,-1)` sorts the first column descending instead of
+  giving `#VALUE!`. A blank cell or an explicit 0 still gives `#VALUE!` (#344, by
+  @zhaozhan110527-commits).
+- A shared formula that uses a name of another sheet (`=T!MyName+1`) keeps the sheet in every
+  cell it fills, and so do copied, sorted and moved formulas. The name lost its sheet and
+  gave `#NAME?` or the wrong value (#348, by @MicroMilo).
+- Timelines write four-digit years, which some systems left unpadded so that the next edit
+  failed, and a timeline period that starts before 1900-01-01, which Excel cannot open, is
+  refused (#349, by @MicroMilo).
 
 ## [2.5.5] - 2026-12-18
 
@@ -1069,7 +1088,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.5...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.6...HEAD
+[2.5.6]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.5...v2.5.6
 [2.5.5]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.4...v2.5.5
 [2.5.4]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.3...v2.5.4
 [2.5.3]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.2...v2.5.3
