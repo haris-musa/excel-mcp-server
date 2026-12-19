@@ -8,7 +8,6 @@ from typing import Any, Literal
 from openpyxl.cell.cell import Cell
 from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token
-from openpyxl.formula.translate import Translator
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
 from openpyxl.utils.datetime import to_excel
 from openpyxl.worksheet.formula import ArrayFormula
@@ -20,6 +19,7 @@ from excel_mcp.formulas import storable_formula
 from excel_mcp.operations.cells import store_value, writable_cell
 from excel_mcp.operations.comparison import FormulaResults
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, CellRange, cell_name, parse_cell, parse_range
+from excel_mcp.shared_translator import SharedTranslator
 from excel_mcp.workspace import sheet_names
 
 PasteMode = Literal["all", "values", "formulas", "formats"]
@@ -120,7 +120,7 @@ def _moved_formula(
     start = f"{get_column_letter(origin[1])}{origin[0]}"
     end = f"{get_column_letter(destination[1])}{destination[0]}"
     if not transpose:
-        return Translator(formula, origin=start).translate_formula(end)
+        return SharedTranslator(formula, origin=start).translate_formula(end)
     tokens = Tokenizer(formula).items
     moved = (
         _transposed_reference(token.value, origin, destination)

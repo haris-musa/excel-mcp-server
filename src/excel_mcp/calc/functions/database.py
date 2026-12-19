@@ -6,7 +6,6 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from openpyxl.formula.tokenizer import Token, Tokenizer
-from openpyxl.formula.translate import Translator
 from openpyxl.utils import column_index_from_string
 
 from excel_mcp.calc.criteria import Test, criterion
@@ -26,6 +25,7 @@ from excel_mcp.calc.values import (
     parse_number,
     scalar,
 )
+from excel_mcp.shared_translator import SharedTranslator
 
 if TYPE_CHECKING:
     from excel_mcp.calc.engine import Engine
@@ -121,9 +121,9 @@ class Database:
                 match = _CELL.fullmatch(token.value)
                 if match and self._in_records(match, home):
                     origin, target = "A1", f"A{1 + offset}"
-                    token.value = Translator("=" + token.value, origin).translate_formula(target)[
-                        1:
-                    ]
+                    token.value = SharedTranslator("=" + token.value, origin).translate_formula(
+                        target
+                    )[1:]
         return tokens.render()
 
     def _in_records(self, match: re.Match[str], home: str) -> bool:

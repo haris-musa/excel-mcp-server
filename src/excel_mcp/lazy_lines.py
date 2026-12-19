@@ -19,7 +19,6 @@ from html import unescape
 from typing import Any
 from xml.sax.saxutils import escape
 
-from openpyxl.formula.translate import Translator
 from openpyxl.utils import column_index_from_string, get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -30,6 +29,7 @@ from excel_mcp.lazy_workbook import CellKey, LazyCells
 from excel_mcp.package.lines import LineEdit
 from excel_mcp.refs import parse_range
 from excel_mcp.rewrite import ReferenceRewriter
+from excel_mcp.shared_translator import SharedTranslator
 
 _FORMULA = re.compile(rb"<f\b([^>]*)>([^<]*)</f>")
 _ROW_NUMBERS = re.compile(rb'(<row\b[^>]*?\br="|<c\b[^>]*?\br="[A-Z]+)(\d+)(")')
@@ -67,8 +67,10 @@ def _moves_alike(
             return False
     far = f"{get_column_letter(area.max_col)}{area.max_row}"
     formula = "=" + master.text
-    copied = Translator(formula, master.coordinate).translate_formula(far)
-    moved = Translator(rewriter.formula(formula, host), master.coordinate).translate_formula(far)
+    copied = SharedTranslator(formula, master.coordinate).translate_formula(far)
+    moved = SharedTranslator(rewriter.formula(formula, host), master.coordinate).translate_formula(
+        far
+    )
     return moved == rewriter.formula(copied, host)
 
 

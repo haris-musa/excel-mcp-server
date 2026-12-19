@@ -4,7 +4,8 @@ openpyxl translates a shared formula for each cell by taking its master apart ag
 moving the references, so a long formula filled over many cells costs its length for every
 cell. `SharedTranslator` takes the master apart once, into the text between its references and
 the references' relative rows and columns, so a cell costs only its references and a join.
-The result is what openpyxl's `Translator` gives, for every formula and every cell.
+The result matches openpyxl's `Translator`, except that sheet-qualified defined names
+(e.g. ``Sheet1!Name``) preserve their sheet qualifier instead of silently dropping it.
 """
 
 from functools import lru_cache
@@ -55,10 +56,10 @@ class SharedTranslator(Translator):
         self._folded: tuple[list[str], list[int]] = ([], [])
 
     def _split_range(self, reference: str, items: list[str | Moving]) -> None:
-        """Split a reference as `Translator.translate_range` reads it."""
+        """Split a reference, preserving sheet qualifiers on defined names."""
         sheet, reference = self.strip_ws_name(reference)
         if not self.CELL_REF_RE.match(reference) and ":" not in reference:
-            items.append(reference)  # a name: openpyxl drops its sheet, so the output must too
+            items.append(sheet + reference)
             return
         items.append(sheet)
         if match := self.ROW_RANGE_RE.match(reference):

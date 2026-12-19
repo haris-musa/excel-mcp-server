@@ -3,7 +3,7 @@
 import random
 
 import pytest
-from openpyxl.formula.tokenizer import TokenizerError
+from openpyxl.formula.tokenizer import Token, Tokenizer, TokenizerError
 from openpyxl.formula.translate import Translator, TranslatorError
 from openpyxl.utils import get_column_letter
 
@@ -105,6 +105,16 @@ def test_moving_plain_references_as_text_gives_what_the_tokenizer_gives() -> Non
     assert plain > 1000
 
 
+def _has_sheet_name(formula: str) -> bool:
+    """Whether a name carries a sheet (``Sheet2!Rate``), which openpyxl drops and Excel keeps."""
+    for token in Tokenizer(formula).items:
+        if token.subtype == Token.RANGE and "!" in token.value:
+            reference = Translator.strip_ws_name(token.value)[1]
+            if ":" not in reference and not Translator.CELL_REF_RE.match(reference):
+                return True
+    return False
+
+
 def test_translating_plain_references_as_text_gives_what_openpyxl_gives() -> None:
     formulas = Formulas(11)
     for _ in range(4000):
@@ -117,6 +127,8 @@ def test_translating_plain_references_as_text_gives_what_openpyxl_gives() -> Non
         if dest == origin:
             continue
         try:
+            if _has_sheet_name(formula):
+                continue
             expected = Translator(formula, origin).translate_formula(dest)
         except TranslatorError:
             expected = "error"

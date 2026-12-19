@@ -8,7 +8,6 @@ from typing import Any, Literal, cast
 
 from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.comments import Comment
-from openpyxl.formula.translate import Translator
 from openpyxl.styles.cell_style import StyleArray
 from openpyxl.utils.datetime import to_excel
 from openpyxl.worksheet.hyperlink import Hyperlink
@@ -20,6 +19,7 @@ from excel_mcp.formulas import storable_formula
 from excel_mcp.inputs import InputModel
 from excel_mcp.operations.columns import find_column
 from excel_mcp.refs import CellRange, parse_range
+from excel_mcp.shared_translator import SharedTranslator
 from excel_mcp.text_budget import TextBudget
 from excel_mcp.workspace import sheet_names
 
@@ -163,7 +163,7 @@ def write_rows(sheet: Worksheet, first_col: int, first_row: int, rows: list[list
                         f"{saved.origin} holds an array or data table formula, "
                         "which cannot be sorted."
                     )
-                formula = Translator(saved.value, origin=saved.origin).translate_formula(
+                formula = SharedTranslator(saved.value, origin=saved.origin).translate_formula(
                     cell.coordinate
                 )
                 cell.value = storable_formula(formula, names)
