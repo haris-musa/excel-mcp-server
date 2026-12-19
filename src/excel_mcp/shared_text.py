@@ -12,6 +12,7 @@ from html import unescape
 from typing import IO
 
 from excel_mcp.text_budget import TextBudget
+from excel_mcp.xml_quotes import double_quoted
 
 _CHUNK = 1 << 20
 _MASTER = re.compile(rb'<f\b([^>]*\bt="shared"[^>]*)>([^<]+)</f>')
@@ -50,7 +51,7 @@ def spend_sheet(source: IO[bytes], budget: TextBudget) -> None:
     """Spend the text that translating the shared formulas of one worksheet's XML produces."""
     lengths: dict[bytes, int] = {}
     counts: Counter[bytes] = Counter()
-    for piece in _pieces(source):
+    for piece in map(double_quoted, _pieces(source)):
         for group, length in master_lengths(piece).items():
             lengths.setdefault(group, length)
         counts.update(users(piece))

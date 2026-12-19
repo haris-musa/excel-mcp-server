@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Workbooks whose XML puts attributes in single quotes (`r='A1'`) or has spaces around the
+  `=`, as some programs other than Excel write them, are edited like Excel's own files. Any
+  edit could disconnect slicers from their PivotTable, drop pictures, duplicate notes and
+  save a workbook part with duplicate attributes, so that neither Excel nor the server could
+  open the file again.
+
 ## [2.5.5] - 2026-12-18
 
 ### Security

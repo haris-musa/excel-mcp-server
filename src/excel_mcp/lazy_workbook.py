@@ -25,6 +25,7 @@ from excel_mcp import lazy_rows, lazy_shared, shared_text
 from excel_mcp.cell_budget import CellBudget, spend_sheet
 from excel_mcp.errors import WorkbookError
 from excel_mcp.lazy_source import SheetSource, split_sheet
+from excel_mcp.xml_quotes import double_quoted
 
 BLOCK_ROWS = 128
 # A formula that is not followed by a result.
@@ -354,6 +355,7 @@ class _SheetArchive(ZipFile):
                 data = part.read()
             if name not in self.sheet_parts:
                 return BytesIO(data)
+            data = double_quoted(data)
             split = self.split(data)
             self.parts[name] = split if split else (data, None)
         self.worksheets.append(name)
