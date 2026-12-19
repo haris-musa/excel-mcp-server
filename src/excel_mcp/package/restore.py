@@ -24,6 +24,7 @@ from excel_mcp.refs import CellRange
 MAIN = "xl/workbook.xml"
 _TAB_ID = re.compile(r'(<(?:[\w.-]+:)?pivotTable\b[^>]*?\btabId=")(\d+)(")')
 _TABLE_ID = re.compile(r'(<(?:[\w.-]+:)?tableSlicerCache\b[^>]*?\btableId=")(\d+)(")')
+_LOCAL_SHEET_ID = re.compile(r'(<(?:[\w.-]+:)?definedName\b[^>]*?\blocalSheetId=")(\d+)(")')
 
 
 def sheet_parts(package: Package) -> dict[str, str]:
@@ -36,7 +37,7 @@ def sheet_parts(package: Package) -> dict[str, str]:
 def apply(workbook: Workbook, written: bytes) -> bytes:
     """``written``, the file openpyxl saved for ``workbook``, with what it dropped put back."""
     state = state_of(workbook)
-    if state.is_empty():
+    if state.is_empty() and not workbook.chartsheets:
         return written
     return Restorer(workbook, state, written).run()
 
@@ -168,12 +169,34 @@ class Restorer:
         if extensions:
             new.append(("extLst", f"<extLst>{''.join(remapped[len(names) :])}</extLst>"))
         self._cache_extensions(package.cache_extensions)
-        data = self.package.read(MAIN)
+        data = self._fix_local_sheet_ids(self.package.read(MAIN))
         data = splice(data, insertions(scan(data), new, WORKBOOK_ORDER))
         if self.query_areas:
             data = query_tables.with_areas(data.decode("utf-8"), self.query_areas).encode("utf-8")
         self.package.write(MAIN, data)
         self.attach("", package.root_links, [], {})
+
+    def _fix_local_sheet_ids(self, data: bytes) -> bytes:
+        """Map openpyxl's worksheet-only localSheetId indices back to full workbook tab indices.
+
+        openpyxl's WorkbookWriter.write_names() numbers localSheetId using
+        ``enumerate(wb.worksheets)``, skipping Chartsheets, whereas OOXML and
+        openpyxl's own reader index ``wb._sheets`` (Chartsheets included).
+        """
+        if not self.workbook.chartsheets:
+            return data
+        all_sheets = workbook_sheets(self.workbook)
+        mapping = {
+            ws_index: all_sheets.index(ws) for ws_index, ws in enumerate(self.workbook.worksheets)
+        }
+        if all(ws_index == tab_index for ws_index, tab_index in mapping.items()):
+            return data
+
+        def remap(match: re.Match[str]) -> str:
+            idx = int(match[2])
+            return f"{match[1]}{mapping.get(idx, idx)}{match[3]}"
+
+        return _LOCAL_SHEET_ID.sub(remap, data.decode("utf-8")).encode("utf-8")
 
     def _cache_extensions(self, extensions: dict[str, str]) -> None:
         if not extensions:
