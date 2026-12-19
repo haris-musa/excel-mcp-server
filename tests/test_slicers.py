@@ -210,6 +210,10 @@ async def test_names_are_made_unique_as_excel_does(call: ToolCall, book: str) ->
             "timeline.start is after timeline.end",
         ),
         (
+            {"field": "Date", "timeline": {"start": "1899-06-01", "end": "2025-05-31"}},
+            "before 1900-01-01, Excel's first date",
+        ),
+        (
             {"field": "Date", "timeline": {"start": "2030-01-01", "end": "2030-02-01"}},
             "leave no data",
         ),

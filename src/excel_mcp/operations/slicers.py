@@ -34,6 +34,7 @@ EMU_PER_CM = 360_000
 MAX_TEXT_LENGTH = 255
 _SLICER_SIZE = (1_828_800, 2_667_000)
 _TIMELINE_SIZE = (3_333_750, 1_371_600)
+_FIRST_DATE = dt.date(1900, 1, 1)
 
 
 class Source(InputModel):
@@ -191,6 +192,9 @@ def _timeline(
     if timeline.start is not None and timeline.end is not None:
         if timeline.start > timeline.end:
             raise InvalidArgumentError("timeline.start is after timeline.end.")
+        if timeline.start < _FIRST_DATE:
+            # Excel cannot open a file whose timeline period starts before its first date.
+            raise InvalidArgumentError("timeline.start is before 1900-01-01, Excel's first date.")
         selection = (timeline.start, timeline.end)
         period = tuple(dt.datetime.combine(day, dt.time()) for day in selection)
         recalculated = pivots.limit_dates(workbook, group, position, period, limits, results)  # pyright: ignore[reportArgumentType]

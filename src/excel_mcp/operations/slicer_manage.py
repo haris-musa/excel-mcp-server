@@ -86,8 +86,8 @@ def _describe(workbook: Workbook, entry: Entry, cache: xml.CacheInfo) -> SlicerI
         range=_range(workbook, entry),
         selected_items=selected,
         level=xml.LEVELS[int(values.get("level", "2"))] if entry.kind == "timeline" else None,
-        start=f"{chosen[0]:%Y-%m-%d}" if chosen else None,
-        end=f"{chosen[1]:%Y-%m-%d}" if chosen else None,
+        start=chosen[0].date().isoformat() if chosen else None,
+        end=chosen[1].date().isoformat() if chosen else None,
         style=values.get("style"),
     )
 
