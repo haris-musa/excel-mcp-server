@@ -11,7 +11,9 @@ from excel_mcp.package.consistency import PIVOT_ENTRY, slicer_caches, used_cache
 from excel_mcp.package.model import Part, state_of
 from excel_mcp.package.scan import attributes
 
-_TABLE_ENTRY = re.compile(r"<(?:[\w.-]+:)?tableSlicerCache\b[^>]*/>")
+_TABLE_ENTRY = re.compile(
+    r"<(?:[\w.-]+:)?tableSlicerCache\b[^>]*?(?:/>|>.*?</(?:[\w.-]+:)?tableSlicerCache>)", re.S
+)
 
 
 def check_pivot_removal(sheet: Worksheet, name: str) -> None:
@@ -36,14 +38,16 @@ def _users(sheet: Worksheet, leaving: Worksheet | None, pivot: str | None) -> li
         if cache not in staying or not isinstance(link.target, Part):
             continue
         text = link.target.data.decode("utf-8")
-        for found in PIVOT_ENTRY.findall(text):
-            values = attributes(found)
+        for match in PIVOT_ENTRY.finditer(text):
+            raw = match.group(0)
+            values = attributes(raw[: raw.index(">") + 1])
             on_sheet = sheets.get(int(values["tabId"])) is sheet
             if on_sheet and (pivot is None or values["name"].casefold() == pivot.casefold()):
                 users.append(cache)
         if leaving is not None:
-            for found in _TABLE_ENTRY.findall(text):
-                table = tables.get(int(attributes(found)["tableId"]))
+            for match in _TABLE_ENTRY.finditer(text):
+                raw = match.group(0)
+                table = tables.get(int(attributes(raw[: raw.index(">") + 1])["tableId"]))
                 if table is not None and table in sheet.tables.values():
                     users.append(cache)
     return users
