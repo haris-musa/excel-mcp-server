@@ -241,11 +241,15 @@ def _check_declaration(name: str, element: ElementTree.Element, types: _Types) -
     if name in ("Default", "Override"):
         declared = element.get("ContentType", "")
         if name == "Override":
-            types.overrides[element.get("PartName", "").removeprefix("/").casefold()] = declared
+            part = element.get("PartName", "").removeprefix("/")
+            types.overrides[part.casefold()] = declared
         else:
-            types.defaults[element.get("Extension", "").casefold()] = declared
+            part = "*." + element.get("Extension", "")
+            types.defaults[part[2:].casefold()] = declared
+        _check_drawing_name(part, declared)
     elif name == "Relationship":
         declared = element.get("Type", "")
+        _check_drawing_name(element.get("Target", ""), declared)
         external = element.get("TargetMode", "").casefold() == "external"
         # Only a hyperlink may point outside the file; it is followed when the user clicks it.
         if external and not declared.casefold().endswith("/hyperlink"):
@@ -261,13 +265,23 @@ def _check_declaration(name: str, element: ElementTree.Element, types: _Types) -
         _refuse_remote_data()
 
 
+def _check_drawing_name(part: str, declared: str) -> None:
+    """Legacy drawings are checked by their .vml name, which Excel always gives them, but Excel
+    loads one by its declared type whatever its name."""
+    if "vmldrawing" in declared.casefold() and not part.casefold().endswith(".vml"):
+        raise InvalidArgumentError(
+            f"The workbook declares a legacy drawing in {part!r}, which is not named .vml as Excel "
+            "names them, so it cannot be checked and cannot be uploaded."
+        )
+
+
 def _scan_vml(entry: _Entry, part: str, check_links: bool) -> Iterator[Formula]:
     """Check the links, cell references and macros of a legacy drawing."""
     text = upload_vml.decode(b"".join(iter(entry.read, b"")), part)
     for link in upload_vml.LINK.finditer(text) if check_links else ():
         _check_link(upload_vml.target(link))
-    for name, value in upload_vml.formulas(text):
-        if name.casefold() == "fmlamacro":
+    for name, value in [*upload_vml.formulas(text), *upload_vml.control_attributes(text)]:
+        if name.casefold() in ("fmlamacro", "macro"):
             _check_macro(value)
         elif value:
             yield Formula(value, pivot=True)

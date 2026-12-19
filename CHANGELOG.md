@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `import_workbook` could still store a legacy (VML) drawing with an unsafe link, a link to
+  another workbook or a macro from another workbook (GHSA-fgqh-p4hj-c77j, reported by
+  @mrAndreyIsachenko). A legacy drawing declared under a name that does not end in `.vml`,
+  which Excel loads but the check skipped, is refused. A form-control formula tag that is
+  self-closed with text after it, or left unmatched, is refused instead of read as empty.
+  `macro`, `textlink`, `linkedCell` and `listFillRange` attributes in a legacy drawing are
+  checked as they are in other drawings.
+
 ### Fixed
 
 - Workbooks whose XML puts attributes in single quotes (`r='A1'`) or has spaces around the

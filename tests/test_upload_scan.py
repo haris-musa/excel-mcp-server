@@ -12,6 +12,7 @@ from xml.sax.saxutils import escape
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.comments import Comment
 
 from excel_mcp import upload_links
 from excel_mcp.config import Limits
@@ -755,6 +756,92 @@ def test_vml_form_controls_of_the_workbook_itself_are_accepted(fmla: str) -> Non
 )
 def test_vml_form_controls_that_reach_outside_are_refused(fmla: str, message: str) -> None:
     assert message in _rejected(_package([(_VML, _control(fmla))]))
+
+
+@pytest.mark.parametrize(
+    "fmla",
+    [
+        "<x:FmlaMacro/>[1]!Run</x:FmlaMacro>",
+        "<x:FmlaLink a=b/><!-- -->[1]Sheet1!$A$1</x:FmlaLink>",
+        "<x:FmlaLink/>[1]Sheet1!$A$1<x:Visible/>",
+        "<x:FmlaLink>$A$1</x:FmlaLink></x:FmlaLink>",
+        "<x:FmlaLink>$A$1</x:FmlaLink>< x:FmlaRange>[1]Sheet1!$B$1",
+    ],
+)
+def test_vml_formula_tags_that_hide_their_text_are_refused(fmla: str) -> None:
+    assert "not plain text" in _rejected(_package([(_VML, _control(fmla))]))
+
+
+def _vml_shape(attributes: str) -> tuple[str, bytes]:
+    return _VML, f"<xml><v:shape {attributes}><v:fill color=red/></v:shape></xml>".encode()
+
+
+@pytest.mark.parametrize(
+    "attributes",
+    ['macro="[0]!Button1_Click"', "o:macro=Module1.DoIt", 'textlink="$B$2"', "linkedCell=$A$1"],
+)
+def test_vml_shape_attributes_of_the_workbook_itself_are_accepted(attributes: str) -> None:
+    _decode(_package([_vml_shape(attributes)]))
+
+
+@pytest.mark.parametrize(
+    ("attributes", "message"),
+    [
+        (r"macro='C:\x\[ext.xlsm]S'!Run", "only macros in the workbook"),
+        ("FMLAMACRO=PERSONAL.XLSB!Run", "only macros in the workbook"),
+        ('textlink="[1]Sheet1!$A$1"', "other workbooks"),
+        ("x:linkedCell=[1]Sheet1!$A$1", "other workbooks"),
+        (f'listFillRange="{_QUOTED}"', "not allowed"),
+    ],
+)
+def test_vml_shape_attributes_that_reach_outside_are_refused(attributes: str, message: str) -> None:
+    assert message in _rejected(_package([_vml_shape(attributes)]))
+
+
+def test_text_in_a_vml_drawing_is_not_read_as_an_attribute() -> None:
+    _decode(_package([(_VML, b"<xml><v:textbox><div>macro=[1]!Run</div></v:textbox></xml>")]))
+
+
+_VML_TYPE = "application/vnd.openxmlformats-officedocument.vmlDrawing"
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        f'<Override PartName="/xl/drawings/vmlDrawing1.xml" ContentType="{_VML_TYPE}"/>',
+        f'<Default Extension="bin" ContentType="{_VML_TYPE}"/>',
+        f'<Default Extension="bin" ContentType="{_VML_TYPE}; charset=utf-8"/>',
+    ],
+)
+def test_a_legacy_drawing_not_named_vml_is_refused(declaration: str) -> None:
+    types = _base()["[Content_Types].xml"].replace(b"</Types>", f"{declaration}</Types>".encode())
+    content = _package(replace={"[Content_Types].xml": types})
+    assert "not named .vml" in _rejected(content)
+
+
+def test_a_relationship_to_a_legacy_drawing_not_named_vml_is_refused() -> None:
+    kind = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing"
+    rels = _relationships_to(kind, "../drawings/vmlDrawing1.bin")
+    content = _package([("xl/worksheets/_rels/sheet1.xml.rels", rels)])
+    assert "not named .vml" in _rejected(content)
+
+
+def _relationships_to(kind: str, target: str) -> bytes:
+    rels = "http://schemas.openxmlformats.org/package/2006/relationships"
+    link = f'<Relationship Id="rId1" Type="{kind}" Target="{target}"/>'
+    return f'<Relationships xmlns="{rels}">{link}</Relationships>'.encode()
+
+
+def test_a_workbook_with_comments_is_accepted() -> None:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    sheet["A1"].comment = Comment("note", "me")
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    with zipfile.ZipFile(buffer) as archive:
+        assert any(name.endswith(".vml") for name in archive.namelist())
+    _decode(buffer.getvalue())
 
 
 _XDR = 'xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"'
