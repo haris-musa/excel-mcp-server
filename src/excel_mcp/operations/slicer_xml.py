@@ -51,7 +51,7 @@ def _attrs(**values: object) -> str:
 
 
 def _date(moment: dt.date | dt.datetime) -> str:
-    return f"{dt.datetime.combine(moment, dt.time()):%Y-%m-%dT%H:%M:%S}"
+    return dt.datetime.combine(moment, dt.time()).isoformat(timespec="seconds")
 
 
 def _hide_empty(options: CacheOptions) -> str:
