@@ -22,6 +22,11 @@ def criterion(raw: Scalar) -> Test:
     if not isinstance(raw, str):
         return _equals(raw)
     operator, operand = _OPERATOR.fullmatch(raw).groups()  # pyright: ignore[reportOptionalMemberAccess]
+    if operator is None and operand == "":
+        # Excel's "" counts blank cells and formulas returning "", while "="
+        # counts only blank cells and "<>" counts everything else, so a
+        # formula returning "" matches both "" and "<>".
+        return lambda value: value is None or value == ""
     operator = operator or "="
     if operator in ("=", "<>"):
         equal = _equals_text(operand)
