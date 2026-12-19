@@ -148,6 +148,17 @@ def test_take_keeps_all_rows_when_the_row_count_is_omitted() -> None:
     assert calculate("=TAKE(A1:C3,E1,2)", cells) == "#CALC!"
 
 
+def test_sort_defaults_omitted_index_and_order_to_one() -> None:
+    # Excel presumes sort_index 1 and ascending order when either is omitted,
+    # so the descending form leaves the index empty between the commas.
+    assert calculate('=TEXTJOIN(",",TRUE,SORT({3;1;2},,-1))') == "3,2,1"
+    assert calculate('=TEXTJOIN(",",TRUE,SORT({3,1,2},1,,TRUE))') == "1,2,3"
+    assert calculate('=TEXTJOIN(",",TRUE,SORT({3,1,2},,1,TRUE))') == "1,2,3"
+    # A blank cell is not an omission: it reads as 0, which Excel rejects.
+    assert calculate('=TEXTJOIN(",",TRUE,SORT({3;1;2},E1,-1))') == "#VALUE!"
+    assert calculate('=TEXTJOIN(",",TRUE,SORT({3;1;2},1,E1))') == "#VALUE!"
+
+
 def test_drop_and_take_read_counts_like_excel() -> None:
     grid = "{1,2,3;4,5,6;7,8,9}"
     assert calculate(f"=DROP({grid},-5)") == "#CALC!"
