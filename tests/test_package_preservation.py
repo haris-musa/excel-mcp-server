@@ -311,3 +311,48 @@ async def test_query_table_part_and_table_rels_survive_edits(call: ToolCall, fil
         for kind, target in relationships(parts, "xl/tables/table1.xml").values()
     )
     assert_package_is_consistent(parts)
+
+
+async def test_paired_pivottable_tag_blocks_pivot_deletion(
+    call: ToolCall, call_error: ToolCall, files: Path
+) -> None:
+    copy_fixture(files, "excel_slicers.xlsx")
+    book_path = files / "book.xlsx"
+    parts = read_parts(book_path)
+    cache_part = "xl/slicerCaches/slicerCache1.xml"
+    original = parts[cache_part].decode("utf-8")
+    rewritten = re.sub(
+        r"<(pivotTable\b[^>]*?)\s*/>",
+        r"<\1></pivotTable>",
+        original,
+    )
+    assert "</pivotTable>" in rewritten
+    with zipfile.ZipFile(book_path, "w") as dst:
+        for name, data in parts.items():
+            dst.writestr(name, rewritten.encode("utf-8") if name == cache_part else data)
+
+    error = await call_error("delete_pivot_table", **BOOK, sheet="Pivot", name="PivotSales")
+    assert "Slicer_Product" in error
+
+
+async def test_single_quoted_slicer_cache_survives_unrelated_edit(
+    call: ToolCall, files: Path
+) -> None:
+    copy_fixture(files, "excel_slicers.xlsx")
+    book_path = files / "book.xlsx"
+    parts = read_parts(book_path)
+    slicer_part = "xl/slicers/slicer1.xml"
+    original = parts[slicer_part].decode("utf-8")
+    rewritten = original.replace('cache="Slicer_Product"', "cache='Slicer_Product'")
+    assert "cache='Slicer_Product'" in rewritten
+    with zipfile.ZipFile(book_path, "w") as dst:
+        for name, data in parts.items():
+            dst.writestr(name, rewritten.encode("utf-8") if name == slicer_part else data)
+
+    await call("write_range", **BOOK, sheet="Data", at="F1", rows=[["note"]])
+    after = read_parts(book_path)
+    assert "xl/slicerCaches/slicerCache1.xml" in after
+    assert 'definedName name="Slicer_Product"' in text(after, "xl/workbook.xml")
+    assert_package_is_consistent(after)
+
+    await call("delete_slicer", **BOOK, sheet="Pivot", name="Product")
