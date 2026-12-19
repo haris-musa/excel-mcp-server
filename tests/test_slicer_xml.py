@@ -75,3 +75,20 @@ def test_the_bounds_and_scroll_position_follow_the_dates() -> None:
         dt.date(2015, 1, 1),
         dt.date(2026, 1, 1),
     )
+
+
+def test_timeline_dates_always_zero_pad_four_digit_iso_years() -> None:
+    cache = xml.timeline_cache(
+        "NativeTimeline_Date",
+        "Date",
+        [(2, "PivotSales")],
+        122376683,
+        (dt.date(1, 1, 1), dt.date(999, 12, 31)),
+        (dt.date(1, 1, 1), dt.date(999, 12, 31)),
+    )
+    assert 'startDate="0001-01-01T00:00:00"' in cache
+    assert 'endDate="0999-12-31T00:00:00"' in cache
+    parsed = xml.read_cache(cache)
+    assert parsed.selection == (dt.datetime(1, 1, 1, 0, 0), dt.datetime(999, 12, 31, 0, 0))
+    entry = xml.timeline_entry("Date", "NativeTimeline_Date", "Date", 2, dt.date(42, 5, 7), None)
+    assert 'scrollPosition="0042-05-07T00:00:00"' in entry
