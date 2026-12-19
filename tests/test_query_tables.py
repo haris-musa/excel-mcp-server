@@ -4,12 +4,16 @@ The fixture was saved by Microsoft Excel; see tests/fixtures/README.md. Each exp
 is what Excel itself writes for the same edit.
 """
 
+import io
 import re
 from pathlib import Path
 
 import pytest
 from openpyxl import load_workbook
+from openpyxl.chart import BarChart
+from openpyxl.workbook.defined_name import DefinedName
 
+from excel_mcp.package import capture, restore
 from tests.conftest import ToolCall
 from tests.package_support import (
     assert_package_is_consistent,
@@ -127,3 +131,49 @@ async def test_a_copied_query_table_is_a_plain_table(call: ToolCall, files: Path
     assert "queryTable" not in copy
     assert ("queryTable", QUERY_TABLE) in relationships(parts, TABLE).values()
     assert_package_is_consistent(parts)
+
+
+async def test_query_table_defined_name_survives_preceding_chartsheet(
+    call: ToolCall, files: Path
+) -> None:
+    """When a Chartsheet precedes the query-table worksheet, localSheetId stays valid and the
+    hidden definedName updates its range on resize instead of corrupting the workbook."""
+    book_path = copy_fixture(files, "excel_query_table.xlsx")
+
+    # Add a real Chartsheet at tab index 0 (shifting Data -> 1, Stock -> 2) using package
+    # capture/restore so the fixture's query table part is preserved intact.
+    workbook = load_workbook(book_path)
+    capture(book_path, workbook, 10_000_000)
+    workbook["Data"].defined_names["DataLocal"] = DefinedName("DataLocal", attr_text="Data!$A$1")
+    chart_sheet = workbook.create_chartsheet("Chart1", index=0)
+    chart_sheet.add_chart(BarChart())
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    book_path.write_bytes(restore.apply(workbook, buffer.getvalue()))
+
+    # Confirm the setup workbook opens cleanly with Chart1 at 0, Data at 1, Stock at 2.
+    reloaded = load_workbook(book_path)
+    assert reloaded.sheetnames == ["Chart1", "Data", "Stock"]
+    assert "DataLocal" in reloaded["Data"].defined_names
+    reloaded.close()
+
+    await call("set_table", **BOOK, name="Stock", range="A1:A4")
+    saved = read_parts(book_path)
+    saved_wb = text(saved, "xl/workbook.xml")
+    assert re.search(
+        r'<definedName\b[^>]*name="ExternalData_1"[^>]*localSheetId="2"[^>]*>Stock!\$A\$1:\$A\$4</definedName>',
+        saved_wb,
+    ) or re.search(
+        r'<definedName\b[^>]*localSheetId="2"[^>]*name="ExternalData_1"[^>]*>Stock!\$A\$1:\$A\$4</definedName>',
+        saved_wb,
+    )
+    assert_package_is_consistent(saved)
+
+    # Workbook still opens cleanly via both openpyxl and describe_workbook.
+    after = load_workbook(book_path)
+    assert after.sheetnames == ["Chart1", "Data", "Stock"]
+    assert "DataLocal" in after["Data"].defined_names
+    assert "ExternalData_1" in after["Stock"].defined_names
+    after.close()
+    info = await call("describe_workbook", path="book.xlsx")
+    assert any(s["name"] == "Stock" for s in info["sheets"])
