@@ -6,6 +6,7 @@ from collections.abc import Callable
 from excel_mcp.errors import LimitExceededError
 from excel_mcp.package.model import Link, Part
 from excel_mcp.package.opc import CONTENT_TYPES, ContentTypes, Rel, parse_rels, rels_name
+from excel_mcp.xml_quotes import double_quoted
 
 
 class Reader:
@@ -26,7 +27,11 @@ class Reader:
                 f"{self.budget:,} bytes this server can carry along."
             )
         self.budget -= size
-        return self.archive.read(name)
+        return self.xml(name) if _is_xml(name) else self.archive.read(name)
+
+    def xml(self, name: str) -> bytes:
+        """An XML part, its attributes written as Excel writes them (`double_quoted`)."""
+        return double_quoted(self.archive.read(name))
 
     def rels(self, source: str) -> list[Rel]:
         name = rels_name(source)
@@ -55,3 +60,7 @@ class Reader:
             elif (part := self.part(rel.target)) is not None:
                 links.append(Link(rel.id, rel.type, part))
         return links
+
+
+def _is_xml(name: str) -> bool:
+    return name.lower().endswith((".xml", ".vml", ".rels"))

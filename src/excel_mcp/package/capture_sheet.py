@@ -66,7 +66,7 @@ _EXTENSION_LIST = re.compile(r"<extLst>.*</extLst>", re.S)
 
 def capture_sheet(reader: Reader, name: str, sheet: Worksheet, keep_vml: bool) -> SheetPackage:
     """What openpyxl drops of a sheet. In a macro-enabled workbook it keeps the VML itself."""
-    data = reader.archive.read(name)
+    data = reader.xml(name)
     document = scan(data, "sheetData")
     package = SheetPackage(namespaces=document.namespaces)
     legacy = ""
@@ -96,7 +96,7 @@ def capture_sheet(reader: Reader, name: str, sheet: Worksheet, keep_vml: bool) -
         elif rel.type == REL_BASE + "drawing" and rel.target in reader.names:
             _drawing(reader, rel.target, package, sheet)
         elif rel.type == REL_BASE + "pivotTable" and rel.target in reader.names:
-            _pivot(reader.archive.read(rel.target), package)
+            _pivot(reader.xml(rel.target), package)
         elif rel.type == REL_BASE + "table" and rel.target in reader.names:
             _table(reader, rel.target, package)
     return package
@@ -154,7 +154,7 @@ def _spilled(sheet: Worksheet, anchor: Cell, area: CellRange) -> list[tuple[Cell
 
 
 def _drawing(reader: Reader, name: str, package: SheetPackage, sheet: Worksheet) -> None:
-    document = scan(reader.archive.read(name))
+    document = scan(reader.xml(name))
     package.drawing_namespaces = document.namespaces
     needed: set[str] = set()
     names: dict[str, dict[str, list[str | None]]] = {"chart": {}, "picture": {}}
@@ -181,7 +181,7 @@ def _in_openpyxl_order(by_anchor: dict[str, list[str | None]]) -> list[str | Non
 
 
 def _vml(reader: Reader, name: str, package: SheetPackage) -> None:
-    document = scan(reader.archive.read(name))
+    document = scan(reader.xml(name))
     package.vml = vml.preserved_shapes(document)
     package.vml_namespaces = document.namespaces
     needed = {i for xml in package.vml for i in relationship_ids(xml, document.namespaces)}
@@ -218,7 +218,7 @@ def _table(reader: Reader, name: str, package: SheetPackage) -> None:
     links = reader.links(name, lambda _: True)
     if not links:
         return
-    data = reader.archive.read(name)
+    data = reader.xml(name)
     document = scan(data)
     attrs = attributes(data[document.root_tag[0] : document.root_tag[1]].decode("utf-8"))
     table_name = attrs.get("name") or attrs.get("displayName", "")

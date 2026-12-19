@@ -69,7 +69,7 @@ def capture(path: Path, workbook: Workbook, budget: int) -> None:
 
 def _capture(reader: Reader, workbook: Workbook) -> None:
     main = next(r.target for r in reader.rels("") if r.type == REL_BASE + "officeDocument")
-    document = scan(reader.archive.read(main))
+    document = scan(reader.xml(main))
     state = PackageState(workbook=_workbook(reader, main, document))
     state.workbook.root_links = reader.links("", lambda rel: rel.type not in _ROOT_RELS)
     targets = {rel.id: rel.target for rel in reader.rels(main)}
@@ -102,6 +102,6 @@ def _workbook(reader: Reader, main: str, document: Scan) -> WorkbookPackage:
     targets = {rel.id: rel.target for rel in reader.rels(main)}
     for values in tags(document, "pivotCache"):
         target = targets.get(rel_id(values, document))
-        if target in reader.names and (extension := part_extension(reader.archive.read(target))):
+        if target in reader.names and (extension := part_extension(reader.xml(target))):
             package.cache_extensions[values["cacheId"]] = extension
     return package
