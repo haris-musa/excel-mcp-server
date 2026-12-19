@@ -154,9 +154,35 @@ def test_sort_defaults_omitted_index_and_order_to_one() -> None:
     assert calculate('=TEXTJOIN(",",TRUE,SORT({3;1;2},,-1))') == "3,2,1"
     assert calculate('=TEXTJOIN(",",TRUE,SORT({3,1,2},1,,TRUE))') == "1,2,3"
     assert calculate('=TEXTJOIN(",",TRUE,SORT({3,1,2},,1,TRUE))') == "1,2,3"
-    # A blank cell is not an omission: it reads as 0, which Excel rejects.
-    assert calculate('=TEXTJOIN(",",TRUE,SORT({3;1;2},E1,-1))') == "#VALUE!"
-    assert calculate('=TEXTJOIN(",",TRUE,SORT({3;1;2},1,E1))') == "#VALUE!"
+    assert calculate('=TEXTJOIN(",",TRUE,SORT({3,1,2},,,TRUE))') == "1,2,3"
+    # Only an omission defaults. An explicit 0, empty or blank text, and a
+    # blank cell (which reads as 0) are all values Excel rejects here.
+    for given in ("0", '""', '" "', "E1"):
+        assert calculate(f"=SORT({{3;1;2}},{given},-1)") == "#VALUE!"
+        assert calculate(f"=SORT({{3;1;2}},1,{given})") == "#VALUE!"
+    assert calculate("=SORT({3;1;2},E1,-1)", {"E1": 0}) == "#VALUE!"
+    assert calculate("=SORT({3;1;2},1,E1)", {"E1": ""}) == "#VALUE!"
+    assert calculate("=SORT({3;1;2},E1,-1)", {"E1": " "}) == "#VALUE!"
+    # An error argument propagates instead of defaulting or masking it, even
+    # beside an omitted argument or an otherwise invalid one.
+    assert calculate("=SORT({3;1;2},1/0,-1)") == "#DIV/0!"
+    assert calculate("=SORT({3;1;2},1,NA())") == "#N/A"
+    assert calculate("=SORT({3;1;2},,NA())") == "#N/A"
+    assert calculate("=SORT({3;1;2},NA(),)") == "#N/A"
+    assert calculate("=SORT({3;1;2},0,NA())") == "#N/A"
+    assert calculate("=SORT({3;1;2},1,1,#REF!)") == "#REF!"
+
+
+def test_sortby_defaults_an_omitted_order_to_ascending() -> None:
+    # Like SORT, an omitted sort_order defaults to ascending, whether it is
+    # the trailing argument or left empty before a later key.
+    assert calculate('=TEXTJOIN(",",TRUE,SORTBY({3;1;2},{3;1;2},))') == "1,2,3"
+    assert calculate('=TEXTJOIN(",",TRUE,SORTBY({"a";"b";"c"},{2;1;2},,{3;2;1},-1))') == "b,a,c"
+    # An explicit 0, empty or blank text, and a blank cell still give #VALUE!,
+    # and an error order propagates.
+    for given in ("0", '""', '" "', "E1"):
+        assert calculate(f"=SORTBY({{3;1;2}},{{3;1;2}},{given})") == "#VALUE!"
+    assert calculate("=SORTBY({3;1;2},{3;1;2},NA())") == "#N/A"
 
 
 def test_drop_and_take_read_counts_like_excel() -> None:

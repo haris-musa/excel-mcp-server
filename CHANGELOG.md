@@ -10,8 +10,9 @@ All notable changes to this project are documented here. The format follows
 
 - `SORT` defaults an omitted `sort_index` or `sort_order` to 1, as Excel does:
   `=SORT(A1:A3,,-1)` sorts the first column descending and `=SORT(A1:C1,1,,TRUE)`
-  sorts ascending by column, instead of `#VALUE!`. A blank cell is still 0 and
-  still gives `#VALUE!`.
+  sorts ascending by column, instead of `#VALUE!`. `SORTBY` likewise defaults an
+  omitted `sort_order` to ascending. A blank cell is still 0 and still gives
+  `#VALUE!`, as do an explicit 0 and empty text.
 
 ## [2.5.5] - 2026-12-18
 

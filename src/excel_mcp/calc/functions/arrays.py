@@ -137,7 +137,10 @@ def sortby(array: Value, *keys: Value) -> Grid:
         key = exact_extent(keys[position]).flat()
         if len(key) != grid.height or exact_extent(keys[position]).width != 1:
             raise UncalculableError("SORTBY by row or with a different size")
-        order = to_int(scalar(keys[position + 1])) if position + 1 < len(keys) else 1
+        # An omitted order (absent, or a None literal between commas) defaults
+        # to ascending, as in SORT; a blank cell is still 0 and rejected below.
+        given = keys[position + 1] if position + 1 < len(keys) else None
+        order = 1 if given is None else to_int(scalar(given))
         if order not in (1, -1):
             raise FormulaError(VALUE)
         specs.append((key, order == -1))  # pyright: ignore[reportArgumentType]
