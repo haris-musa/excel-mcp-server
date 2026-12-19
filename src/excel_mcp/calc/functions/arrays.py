@@ -115,12 +115,15 @@ def sort(
     grid = exact_extent(array)
     columns = to_bool(scalar(by_column))
     lines = grid.columns() if columns else grid.rows
-    index = to_int(scalar(sort_index))
+    # An omitted index or order (a None literal, unlike a blank cell) defaults
+    # to 1, as in Excel: SORT(A1:A3,,-1) sorts the first column descending.
+    index = 1 if sort_index is None else to_int(scalar(sort_index))
     if not 1 <= index <= (grid.height if columns else grid.width):
         raise FormulaError(VALUE)
-    descending = to_int(scalar(sort_order)) == -1
-    if to_int(scalar(sort_order)) not in (1, -1):
+    direction = 1 if sort_order is None else to_int(scalar(sort_order))
+    if direction not in (1, -1):
         raise FormulaError(VALUE)
+    descending = direction == -1
     key = grid.rows[index - 1] if columns else [line[index - 1] for line in grid.rows]
     order = _sorted_lines(lines, [(key, descending)])  # pyright: ignore[reportArgumentType]
     return _take_lines(grid, order, columns)
@@ -134,7 +137,10 @@ def sortby(array: Value, *keys: Value) -> Grid:
         key = exact_extent(keys[position]).flat()
         if len(key) != grid.height or exact_extent(keys[position]).width != 1:
             raise UncalculableError("SORTBY by row or with a different size")
-        order = to_int(scalar(keys[position + 1])) if position + 1 < len(keys) else 1
+        # An omitted order (absent, or a None literal between commas) defaults
+        # to ascending, as in SORT; a blank cell is still 0 and rejected below.
+        given = keys[position + 1] if position + 1 < len(keys) else None
+        order = 1 if given is None else to_int(scalar(given))
         if order not in (1, -1):
             raise FormulaError(VALUE)
         specs.append((key, order == -1))  # pyright: ignore[reportArgumentType]
