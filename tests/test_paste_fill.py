@@ -322,3 +322,23 @@ async def test_invalid_fills_are_rejected(
     )
     assert message in result
     assert book.read_bytes() == before
+
+
+async def test_moved_formulas_keep_the_sheet_of_a_name(call: ToolCall, files: Path) -> None:
+    # T!Rate is T's own name; without the sheet it would be the workbook's Rate, as Excel
+    # keeps it when it copies or sorts.
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet.title = "Data"
+    workbook.create_sheet("T")
+    workbook.create_sheet("My T")
+    workbook.save(files / "names.xlsx")
+    book = {"path": "names.xlsx", "sheet": "Data"}
+    await call("write_range", **book, at="A1", rows=[[3, "=T!Rate+A1"], [1, "='My T'!Rate*A2"]])
+    await call("copy_range", **book, range="B1:B2", at="D3")
+    await call("sort_range", **book, range="A1:B2", sort_by=[{"column": "A"}], has_header=False)
+    values = (await call("read_range", **book, range="B1:D4", mode="formulas"))["values"]
+    assert values[0][0] == "='My T'!Rate*A1"
+    assert values[1][0] == "=T!Rate+A2"
+    assert values[2][2] == "=T!Rate+C3"
+    assert values[3][2] == "='My T'!Rate*C4"
