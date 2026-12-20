@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Editing a workbook no longer strips formatting such as bold or color from parts of the
+  text in other cells, including those on other sheets (#359).
+
 ## [2.5.6] - 2026-12-19
 
 ### Security

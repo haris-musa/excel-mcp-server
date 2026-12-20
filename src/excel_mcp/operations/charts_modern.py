@@ -22,6 +22,7 @@ from excel_mcp.operations.charts_options import (
     SeriesSpec,
 )
 from excel_mcp.refs import CellRange, parse_range
+from excel_mcp.values import plain_value
 
 _MANY = ("box_whisker",)
 _HIERARCHIES = ("treemap", "sunburst")
@@ -122,7 +123,10 @@ def _text_columns(sheet: Worksheet, area: CellRange) -> int:
     """How many columns from the left of the block hold text below the header row."""
     count = 0
     for col in range(area.min_col, area.max_col + 1):
-        values = (sheet.cell(row, col).value for row in range(area.min_row + 1, area.max_row + 1))
+        values = (
+            plain_value(sheet.cell(row, col).value)
+            for row in range(area.min_row + 1, area.max_row + 1)
+        )
         if not any(isinstance(v, str) and not v.startswith("=") for v in values):
             break
         count += 1

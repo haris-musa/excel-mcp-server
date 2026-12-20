@@ -21,7 +21,7 @@ from openpyxl.worksheet._reader import WorkSheetParser
 from openpyxl.worksheet.worksheet import Worksheet
 from openpyxl.xml.constants import WORKSHEET_TYPE
 
-from excel_mcp import lazy_rows, lazy_shared, shared_text
+from excel_mcp import inline_text, lazy_rows, lazy_shared, shared_text
 from excel_mcp.cell_budget import CellBudget, spend_sheet
 from excel_mcp.errors import WorkbookError
 from excel_mcp.lazy_source import SheetSource, split_sheet
@@ -43,12 +43,19 @@ class LazyCells(dict[CellKey, Any]):
     """
 
     def __init__(
-        self, sheet: Worksheet, source: SheetSource, strings: list[str], budget: CellBudget
+        self,
+        sheet: Worksheet,
+        source: SheetSource,
+        strings: lazy_rows.Strings,
+        budget: CellBudget,
+        *,
+        rich_text: bool = False,
     ) -> None:
         super().__init__()
         self.sheet = sheet
         self.source = source
         self.strings = strings
+        self.rich_text = rich_text
         self.budget = budget
         book: Any = sheet.parent
         if not book._data_only:
@@ -294,17 +301,20 @@ class LazyCells(dict[CellKey, Any]):
         if unusual:
             self._parse_unusual(unusual, shared)
 
+    @inline_text.preserve()
     def _parse_unusual(self, spans: list[tuple[int, int]], shared: lazy_shared.Translators) -> None:
         rows = b"".join(self.source.data[start:end] for start, end in spans)
         document = self.source.root + b"<sheetData>" + rows + b"</sheetData></worksheet>"
         book: Any = self.sheet.parent
+        # The stub only allows plain shared strings, even when reading rich text.
         parser = WorkSheetParser(
             BytesIO(document),
-            self.strings,
+            self.strings,  # pyright: ignore[reportArgumentType]
             book._data_only,
             book.epoch,
             book._date_formats,
             book._timedelta_formats,
+            rich_text=self.rich_text,
         )
         parser.shared_formulae = shared
         for _, parsed in parser.parse():

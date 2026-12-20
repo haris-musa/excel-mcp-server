@@ -12,7 +12,7 @@ formulas, attributes that are not usual) is left to openpyxl: `read` gives None 
 
 import re
 import warnings
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from html import unescape
@@ -40,6 +40,7 @@ _CELL = re.compile(
     rb"</c>)"
 )
 
+Strings = Sequence[str | CellRichText]
 Item = tuple[int, int, Any, str]
 """A cell: its column, style, value and type."""
 
@@ -48,7 +49,7 @@ Item = tuple[int, int, Any, str]
 class Reading:
     """What reading cells needs of the workbook."""
 
-    strings: list[str]
+    strings: Strings
     shared: dict[str, Translator]
     date_formats: set[int]
     timedelta_formats: set[int]
