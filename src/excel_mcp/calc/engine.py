@@ -317,9 +317,14 @@ class Engine:
         for sheet in sheets:
             top = ref.top or 1
             left = ref.left or 1
-            last_row, last_column = self.extent(sheet)
-            bottom = ref.bottom or max(last_row, top)
-            right = ref.right or max(last_column, left)
+            bottom = ref.bottom
+            right = ref.right
+            if bottom is None or right is None:
+                # Only a whole-row or whole-column reference needs the sheet's extent, and
+                # finding it counts the sheet's cells, which walks every row of a lazy sheet.
+                last_row, last_column = self.extent(sheet)
+                bottom = bottom or max(last_row, top)
+                right = right or max(last_column, left)
             self.charge((bottom - top + 1) * (right - left + 1))
             for row in range(top, bottom + 1):
                 rows.append([self.cell_value(sheet, row, col) for col in range(left, right + 1)])

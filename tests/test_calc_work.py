@@ -300,3 +300,26 @@ def test_subtotal_leaves_the_rows_of_the_sheet_as_they_are() -> None:
     Engine(Workbook(), workbook).calculate(sheet, 1, 1)
 
     assert len(sheet.row_dimensions) < 10
+
+
+def test_bounded_references_do_not_scan_the_sheet_extent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A bounded reference already knows its last row and column, so resolving it must not
+    # ask how many cells the sheet holds: on a lazy sheet that count walks every row, which
+    # made calculating a page of formulas quadratic in the size of the sheet.
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    for row in range(1, 201):
+        sheet.append([row, row, f"=A{row}*B{row}"])
+    engine = Engine(Workbook(), workbook)
+    counted: list[str] = []
+    cell_count = lazy_workbook.cell_count
+
+    def counted_cell_count(target: Any) -> int:
+        counted.append(target.title)
+        return cell_count(target)
+
+    monkeypatch.setattr(engine_module, "cell_count", counted_cell_count)
+    assert [engine.calculate(sheet, row, 3) for row in (1, 100, 200)] == [1, 10000, 40000]
+    assert counted == []

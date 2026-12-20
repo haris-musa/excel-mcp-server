@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Calculating formulas with ordinary bounded references no longer counts every cell of the
+  sheet for each reference. On a large sheet whose formulas have no stored results, reading
+  a page of calculated values could take over a minute; it now takes well under a second.
+  Whole-row and whole-column references behave as before.
+
 ## [2.5.6] - 2026-12-19
 
 ### Security
