@@ -6,6 +6,7 @@ is what Excel itself writes for the same edit.
 
 import io
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -13,7 +14,8 @@ from openpyxl import load_workbook
 from openpyxl.chart import BarChart
 from openpyxl.workbook.defined_name import DefinedName
 
-from excel_mcp.package import capture, restore
+from excel_mcp.package import capture, query_tables, restore
+from excel_mcp.package.model import Part
 from tests.conftest import ToolCall
 from tests.package_support import (
     assert_package_is_consistent,
@@ -177,3 +179,47 @@ async def test_query_table_defined_name_survives_preceding_chartsheet(
     after.close()
     info = await call("describe_workbook", path="book.xlsx")
     assert any(s["name"] == "Stock" for s in info["sheets"])
+
+
+def test_reconcile_preserves_xml_namespace_prefix_on_rewritten_fields() -> None:
+    """Prefixed SpreadsheetML query tables preserve their prefix on added and deleted fields."""
+    ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    qt_xml = (
+        f'<?xml version="1.0" encoding="UTF-8"?>'
+        f'<x:queryTable xmlns:x="{ns}" name="ExternalData_1" connectionId="1">'
+        f'<x:queryTableRefresh nextId="3">'
+        f'<x:queryTableFields count="2">'
+        f'<x:queryTableField id="1" name="Item" tableColumnId="1"/>'
+        f'<x:queryTableField id="2" name="Qty" tableColumnId="2"/>'
+        f"</x:queryTableFields>"
+        f"</x:queryTableRefresh>"
+        f"</x:queryTable>"
+    ).encode()
+    # Keep column 1 (Item), drop column 2 (Qty), and add a new unbound column 3 (Extra).
+    table_xml = (
+        f'<table xmlns="{ns}" id="1" name="Stock" displayName="Stock" ref="A1:B4">'
+        f'<tableColumns count="2">'
+        f'<tableColumn id="1" uniqueName="1" name="Item" queryTableFieldId="1"/>'
+        f'<tableColumn id="3" name="Extra"/>'
+        f"</tableColumns>"
+        f"</table>"
+    ).encode()
+
+    part = Part(QUERY_TABLE, query_tables.QUERY_TABLE, qt_xml)
+    result = query_tables.reconcile(part, table_xml)
+    assert result is not None
+
+    root = ET.fromstring(result.part.data)
+    fields_el = root.find(f".//{{{ns}}}queryTableFields")
+    assert fields_el is not None
+    field_els = fields_el.findall(f"{{{ns}}}queryTableField")
+    assert len(field_els) == 2
+    assert field_els[1].attrib == {"id": "3", "dataBound": "0", "tableColumnId": "3"}
+
+    deleted_el = root.find(f".//{{{ns}}}queryTableDeletedFields")
+    assert deleted_el is not None
+    deleted_fields = deleted_el.findall(f"{{{ns}}}deletedField")
+    assert [el.attrib["name"] for el in deleted_fields] == ["Qty"]
+
+    # No unnamespaced elements were introduced.
+    assert all(el.tag.startswith(f"{{{ns}}}") for el in root.iter())

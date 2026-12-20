@@ -61,6 +61,7 @@ def reconcile(query_table: Part, table: bytes) -> QueryTable | None:
     if refresh is None or root is None or table_root is None or not fields:
         return None
     next_id = int(_attributes(refresh[0]).get("nextId", 0)) or max(map(int, fields)) + 1
+    prefix = _prefix(root[0])
     kept: list[bytes] = []
     bound: list[bool] = []
     edits: list[Edit] = []
@@ -75,13 +76,15 @@ def reconcile(query_table: Part, table: bytes) -> QueryTable | None:
         field = str(next_id)
         next_id += 1
         kept.append(
-            f'<queryTableField id="{field}" dataBound="0" tableColumnId="{column}"/>'.encode()
+            (
+                f'<{prefix}queryTableField id="{field}" dataBound="0" tableColumnId="{column}"/>'
+            ).encode()
         )
         bound.append(False)
         edits.append((match.start(), match.end(), _with_field(match[0], column, field)))
     left = bound.index(True) if True in bound else 0
     right = bound[::-1].index(True) if True in bound else 0
-    data = _fields(query_table.data, kept, list(fields.values()))
+    data = _fields(query_table.data, kept, list(fields.values()), prefix)
     counts = {"nextId": next_id, "unboundColumnsLeft": left, "unboundColumnsRight": right}
     data = _REFRESH.sub(lambda m: _with_counts(m[0], counts), data, count=1)
     area = parse_range(_attributes(table_root[0])["ref"])
@@ -128,20 +131,28 @@ def _with_counts(tag: bytes, counts: dict[str, int]) -> bytes:
     return tag[:end] + added.encode() + tag[end:]
 
 
-def _fields(data: bytes, kept: list[bytes], removed: list[bytes]) -> bytes:
+def _fields(data: bytes, kept: list[bytes], removed: list[bytes], prefix: str = "") -> bytes:
     found = _DELETED.search(data)
     deleted = [m[0] for m in _DELETED_FIELD.finditer(found[0])] if found else []
     for field in removed:
         values = _attributes(field)
         if values.get("dataBound") != "0" and "name" in values:
-            deleted.append(f"<deletedField name={quoteattr(values['name'])}/>".encode())
-    fields = b'<queryTableFields count="%d">%s</queryTableFields>' % (len(kept), b"".join(kept))
+            deleted.append(f"<{prefix}deletedField name={quoteattr(values['name'])}/>".encode())
+    open_fields = f'<{prefix}queryTableFields count="{len(kept)}">'.encode()
+    close_fields = f"</{prefix}queryTableFields>".encode()
+    fields = open_fields + b"".join(kept) + close_fields
     if deleted:
-        fields += b'<queryTableDeletedFields count="%d">%s</queryTableDeletedFields>' % (
-            len(deleted),
-            b"".join(deleted),
-        )
+        open_deleted = f'<{prefix}queryTableDeletedFields count="{len(deleted)}">'.encode()
+        close_deleted = f"</{prefix}queryTableDeletedFields>".encode()
+        fields += open_deleted + b"".join(deleted) + close_deleted
     return _FIELDS.sub(lambda _: fields, _DELETED.sub(b"", data), count=1)
+
+
+def _prefix(tag: bytes) -> str:
+    """The XML namespace prefix of a start tag, including ``:``, or empty if unprefixed."""
+    name = tag[1:].split(None, 1)[0].rstrip(b"/>")
+    prefix, sep, _ = name.partition(b":")
+    return f"{prefix.decode('utf-8')}:" if sep else ""
 
 
 def _attributes(element: bytes) -> dict[str, str]:
