@@ -30,6 +30,10 @@ All notable changes to this project are documented here. The format follows
 - `format_range` applies bold, italic, underline, strikethrough, font name, size and
   color to every run of a cell with formatted runs, as Excel does, and keeps each run's
   other settings. Before, the run's own font overrode the change.
+- Calculating formulas with ordinary bounded references no longer counts every cell of the
+  sheet for each reference. On a large sheet whose formulas have no stored results, reading
+  a page of calculated values took over 20 seconds; it now takes under a second (#361, by
+  @zhaozhan110527-commits).
 
 ## [2.5.6] - 2026-12-19
 
