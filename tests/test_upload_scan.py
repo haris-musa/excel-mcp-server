@@ -766,6 +766,10 @@ def test_vml_form_controls_that_reach_outside_are_refused(fmla: str, message: st
         "<x:FmlaLink/>[1]Sheet1!$A$1<x:Visible/>",
         "<x:FmlaLink>$A$1</x:FmlaLink></x:FmlaLink>",
         "<x:FmlaLink>$A$1</x:FmlaLink>< x:FmlaRange>[1]Sheet1!$B$1",
+        '<x:FmlaLink alt="1 > 0">[1]Sheet1!$A$1</x:FmlaLink>',
+        "<x:FmlaLink alt='>'>$A$1</x:FmlaLink>",
+        "<x:FmlaLink a=b>$A$1</x:FmlaLink>",
+        '<x:FmlaMacro alt="1 > 0"/>',
     ],
 )
 def test_vml_formula_tags_that_hide_their_text_are_refused(fmla: str) -> None:
@@ -798,8 +802,74 @@ def test_vml_shape_attributes_that_reach_outside_are_refused(attributes: str, me
     assert message in _rejected(_package([_vml_shape(attributes)]))
 
 
-def test_text_in_a_vml_drawing_is_not_read_as_an_attribute() -> None:
-    _decode(_package([(_VML, b"<xml><v:textbox><div>macro=[1]!Run</div></v:textbox></xml>")]))
+@pytest.mark.parametrize(
+    "attributes",
+    [
+        'alt="1 > 0" ',
+        "title='1 > 0' ",
+        'alt="a>b" o:spt="1" ',
+        "alt=1<2 ",
+        "title=Bob's ",
+        'alt="1 > 0"',
+    ],
+)
+@pytest.mark.parametrize(
+    ("attribute", "message"),
+    [
+        (r"macro='C:\x\[ext.xlsm]S'!Run", "only macros in the workbook"),
+        ('fmlaMacro="PERSONAL.XLSB!Run"', "only macros in the workbook"),
+        ('textlink="[1]Sheet1!$A$1"', "other workbooks"),
+        ('linkedCell="[1]Sheet1!$A$1"', "other workbooks"),
+        ("listFillRange='[1]Sheet1!$A$1'", "other workbooks"),
+    ],
+)
+def test_vml_shape_attributes_are_found_whatever_comes_before_them(
+    attributes: str, attribute: str, message: str
+) -> None:
+    assert message in _rejected(_package([_vml_shape(attributes + attribute)]))
+
+
+@pytest.mark.parametrize(
+    ("attribute", "message"),
+    [
+        (r"""macro="C:\x\[ext.xlsm]S'!Run""", "only macros in the workbook"),
+        (r"macro=Run'C:\x\[ext.xlsm]S'!Run", "only macros in the workbook"),
+        ('textlink="[1]Sheet1!$A$1', "is not valid"),
+    ],
+)
+def test_vml_shape_attributes_with_stray_quotes_are_read_to_their_end(
+    attribute: str, message: str
+) -> None:
+    assert message in _rejected(_package([(_VML, f"<xml><v:shape {attribute}></xml>".encode())]))
+
+
+def test_a_vml_link_with_an_unclosed_quote_is_removed() -> None:
+    vml = f'<xml><v:shape href="{_SHARE}><v:fill/></xml>'
+    archive, removed = _upload([(_VML, vml.encode())])
+    assert [link.target for link in removed] == [f'"{_SHARE}']
+    assert "host" not in archive.read(_VML).decode()
+
+
+def test_text_in_a_vml_drawing_is_accepted_unless_it_reads_as_an_attribute() -> None:
+    caption = b"<xml><v:textbox><div>Run the macro, then link cells</div></v:textbox></xml>"
+    _decode(_package([(_VML, caption)]))
+    # Nothing is read as tags, so text shaped like an attribute is refused on the safe side.
+    attribute = b"<xml><v:textbox><div>macro=[1]!Run</div></v:textbox></xml>"
+    assert "only macros in the workbook" in _rejected(_package([(_VML, attribute)]))
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        (_VML, _control('<x:FmlaLink>0">[1]Sheet1!$A$1</x:FmlaLink>')),
+        (_VML, _control("<x:FmlaRange>$A$1:</x:FmlaRange>")),
+        _vml_shape('textlink="$A$1 +"'),
+        ("xl/ctrlProps/ctrlProp1.xml", f'<formControlPr {_X14} fmlaLink="0&quot;"/>'.encode()),
+    ],
+)
+def test_form_control_links_that_cannot_be_read_are_refused(part: tuple[str, bytes]) -> None:
+    # Unlike PivotTable formulas, these are plain references Excel always writes readably.
+    assert "is not valid" in _rejected(_package([part]))
 
 
 _VML_TYPE = "application/vnd.openxmlformats-officedocument.vmlDrawing"
@@ -811,6 +881,8 @@ _VML_TYPE = "application/vnd.openxmlformats-officedocument.vmlDrawing"
         f'<Override PartName="/xl/drawings/vmlDrawing1.xml" ContentType="{_VML_TYPE}"/>',
         f'<Default Extension="bin" ContentType="{_VML_TYPE}"/>',
         f'<Default Extension="bin" ContentType="{_VML_TYPE}; charset=utf-8"/>',
+        f'<Override PartName="/xl/drawings/vmlDrawing1.xml#.vml" ContentType="{_VML_TYPE}"/>',
+        f'<Override PartName="/xl/drawings/vmlDrawing1.xml?.vml" ContentType="{_VML_TYPE}"/>',
     ],
 )
 def test_a_legacy_drawing_not_named_vml_is_refused(declaration: str) -> None:
@@ -819,9 +891,21 @@ def test_a_legacy_drawing_not_named_vml_is_refused(declaration: str) -> None:
     assert "not named .vml" in _rejected(content)
 
 
-def test_a_relationship_to_a_legacy_drawing_not_named_vml_is_refused() -> None:
+@pytest.mark.parametrize(
+    "target",
+    [
+        "../drawings/vmlDrawing1.bin",
+        "../drawings/vmlDrawing1.xml#.vml",
+        "../drawings/vmlDrawing1.bin?drawing=.vml",
+        "../drawings/vmlDrawing1.bin%23.vml",
+        "../drawings/vmlDrawing1.%76ml",
+        "../drawings/vmlDrawing1.vml ",
+        "../drawings/vmlDrawing1.vml#x",
+    ],
+)
+def test_a_relationship_to_a_legacy_drawing_not_named_vml_is_refused(target: str) -> None:
     kind = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/vmlDrawing"
-    rels = _relationships_to(kind, "../drawings/vmlDrawing1.bin")
+    rels = _relationships_to(kind, target)
     content = _package([("xl/worksheets/_rels/sheet1.xml.rels", rels)])
     assert "not named .vml" in _rejected(content)
 
@@ -900,3 +984,21 @@ def test_shape_and_control_cell_links_of_the_workbook_are_accepted(attributes: s
 )
 def test_shape_and_control_cell_links_elsewhere_are_refused(part: tuple[str, bytes]) -> None:
     _rejected(_package([part]))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "excel_controls.xlsx",
+        "excel_shapes.xlsx",
+        "excel_objects.xlsx",
+        "excel_chartex.xlsx",
+        "excel_sparklines.xlsx",
+        "excel_slicers.xlsx",
+        "excel_pivot_ext.xlsx",
+        "excel_dynamic_arrays.xlsx",
+    ],
+)
+def test_workbooks_saved_by_excel_are_accepted(name: str) -> None:
+    content = (Path(__file__).parent / "fixtures" / name).read_bytes()
+    assert _decode(content) == content

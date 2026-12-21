@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `import_workbook` could still store a legacy (VML) drawing with a link to another
+  workbook or a macro from another workbook (GHSA-7m9v-8239-vr8w, reported by
+  @mrAndreyIsachenko). A `>` inside a quoted attribute hid the attributes after it from
+  the check; every `macro`, `textlink`, `linkedCell`, `listFillRange` and form-control
+  formula in the drawing is now checked wherever it appears. A form-control formula that
+  cannot be read, a formula tag with attributes, and a link to a legacy drawing whose name
+  carries `#`, `?` or `%` are refused, since Excel never writes them.
+
 ### Fixed
 
 - An empty criterion (`""`) in `COUNTIF`, `COUNTIFS`, `SUMIF` and the other
