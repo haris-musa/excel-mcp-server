@@ -6,11 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.8] - 2026-12-21
+
 ### Fixed
 
-- `RATE` finds a rate at and near zero, as Excel does, instead of returning `#NUM!`.
-  For example `=RATE(10,-100,1000)` now gives a rate near zero; the balance calculation
-  no longer loses the rate to cancellation near zero.
+- `RATE` now finds rates at or near zero when payments exactly or almost repay the
+  starting balance. For example, `=RATE(10,-100,1000)` now returns a rate near zero
+  instead of `#NUM!` (#368, by @scar164).
 
 ## [2.5.7] - 2026-12-21
 
@@ -1137,7 +1139,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.7...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.8...HEAD
+[2.5.8]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.7...v2.5.8
 [2.5.7]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.6...v2.5.7
 [2.5.6]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.5...v2.5.6
 [2.5.5]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.4...v2.5.5
