@@ -299,6 +299,13 @@ def test_rate_finds_a_rate_at_and_near_zero() -> None:
     )
 
 
+def test_rate_preserves_small_growth_factors_over_many_periods() -> None:
+    # With no payments the growth factor is 1 / 10**9 after 3000 periods.
+    assert calculate("=RATE(3000,0,1000000000,-1,0,-0.005)") == pytest.approx(
+        1e-9 ** (1 / 3000) - 1, rel=1e-12
+    )
+
+
 def test_guesses_at_or_below_minus_one_are_errors_like_in_excel() -> None:
     assert calculate("=RATE(12,-100,1000,0,0,-1)") == "#VALUE!"
     assert calculate("=IRR({-100,1,1,1},-1)") == "#VALUE!"
