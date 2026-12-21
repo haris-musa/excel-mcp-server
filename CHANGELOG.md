@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- An empty criterion (`""`) in `COUNTIF`, `COUNTIFS`, `SUMIF` and the other
+  conditional aggregates counts cells whose formula returns `""` as well as
+  truly blank cells, as Excel does. It counted only blank cells, like `"="`;
+  `"<>"` still counts a formula returning `""` as not blank.
+
 ## [2.5.6] - 2026-12-19
 
 ### Security
