@@ -19,7 +19,15 @@ from openpyxl.workbook.properties import CalcProperties
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp import cell_budget, chart_roundtrip, lazy_edit, macros, package, shared_translator
+from excel_mcp import (
+    cell_budget,
+    chart_roundtrip,
+    lazy_edit,
+    macros,
+    package,
+    shared_translator,
+    xml_space,
+)
 from excel_mcp.cell_budget import CellBudget
 from excel_mcp.config import Limits
 from excel_mcp.errors import (
@@ -54,6 +62,7 @@ class Workspace:
         chart_roundtrip.install()
         shared_translator.install()
         lazy_records.install()
+        xml_space.install()
         self.paths = paths
         self.limits = limits
         self.allow_macro_workbooks = allow_macro_workbooks

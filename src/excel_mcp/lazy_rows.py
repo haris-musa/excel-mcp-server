@@ -28,6 +28,7 @@ from openpyxl.utils.datetime import from_excel, from_ISO8601
 from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
 
 from excel_mcp.shared_translator import SharedTranslator
+from excel_mcp.xml_space import keeps_whitespace
 
 _ROW = re.compile(rb'<row\b[^>]*?\br="(\d+)"[^>]*?(?:/>|>(.*)</row>)', re.S)
 _CELL = re.compile(
@@ -195,6 +196,6 @@ def _cell(cell: Any) -> str | None:
     if cell.data_type == "f":
         return f"{opening}><f>{escape(value[1:])}</f><v /></c>"
     if cell.data_type == "s":
-        space = ' xml:space="preserve"' if value.strip() and value != value.strip() else ""
+        space = ' xml:space="preserve"' if keeps_whitespace(value) else ""
         return f"{opening}><is><t{space}>{escape(value)}</t></is></c>"
     return f"{opening}><v>{escape(safe_string(value))}</v></c>"
