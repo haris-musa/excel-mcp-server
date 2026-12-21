@@ -61,11 +61,15 @@ _REMOTE_DATA = ("connections", "querytable", "externallink", "datamashup")
 _REMOTE_DATA_ROOTS = frozenset({"connections", "queryTable", "externalLink", "DataMashup"})
 # Power Query keeps its queries in a part of this name, which is binary in some files.
 _DATA_MASHUP = "datamashup"
+# The name Excel gives a legacy drawing. One it would read as another part (through an escape,
+# a query or a fragment) would be loaded as a drawing without being checked as one.
+_PLAIN_VML_NAME = re.compile(r"[^%?#\s]*\.vml", re.IGNORECASE)
 
 
 class Formula(NamedTuple):
     text: str
-    # PivotTable formulas name fields and items, so only their safety can be checked.
+    # PivotTable formulas name fields and items, so only their safety can be checked. Every
+    # other formula, form-control links included, must also be one the checker can read.
     pivot: bool = False
 
 
@@ -184,7 +188,7 @@ def _formulas(name: str, element: ElementTree.Element) -> Iterator[Formula]:
     elif name == "formControlPr":
         for attribute in _CONTROL_LINKS:
             if value := element.get(attribute):
-                yield Formula(value, pivot=True)
+                yield Formula(value)
     # Color scale, data bar and icon set thresholds can be formulas too.
     elif name == "cfvo" and (value := element.get("val")):
         yield Formula(value)
@@ -195,7 +199,7 @@ def _control_references(element: ElementTree.Element) -> Iterator[Formula]:
         _check_macro(element.get(attribute, ""))
     for attribute in _CELL_ATTRIBUTES:
         if value := element.get(attribute):
-            yield Formula(value, pivot=True)
+            yield Formula(value)
 
 
 def _check_macro(name: str) -> None:
@@ -268,7 +272,7 @@ def _check_declaration(name: str, element: ElementTree.Element, types: _Types) -
 def _check_drawing_name(part: str, declared: str) -> None:
     """Legacy drawings are checked by their .vml name, which Excel always gives them, but Excel
     loads one by its declared type whatever its name."""
-    if "vmldrawing" in declared.casefold() and not part.casefold().endswith(".vml"):
+    if "vmldrawing" in declared.casefold() and not _PLAIN_VML_NAME.fullmatch(part):
         raise InvalidArgumentError(
             f"The workbook declares a legacy drawing in {part!r}, which is not named .vml as Excel "
             "names them, so it cannot be checked and cannot be uploaded."
@@ -284,7 +288,7 @@ def _scan_vml(entry: _Entry, part: str, check_links: bool) -> Iterator[Formula]:
         if name.casefold() in ("fmlamacro", "macro"):
             _check_macro(value)
         elif value:
-            yield Formula(value, pivot=True)
+            yield Formula(value)
 
 
 def _check_link(target: str) -> None:

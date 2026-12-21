@@ -157,7 +157,11 @@ def copied(cells: LazyCells, sheet: Worksheet) -> LazyCells:
     ]
     masters = dict(source.masters)
     return LazyCells(
-        sheet, _assembled(source, rows, masters, source.hidden_rows), cells.strings, cells.budget
+        sheet,
+        _assembled(source, rows, masters, source.hidden_rows),
+        cells.strings,
+        cells.budget,
+        rich_text=cells.rich_text,
     )
 
 

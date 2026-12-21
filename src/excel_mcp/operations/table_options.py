@@ -16,7 +16,7 @@ from excel_mcp.operations.cells import store_value, stored_cells_in, writable_ce
 from excel_mcp.operations.shifting import Mover
 from excel_mcp.refs import MAX_ROW, CellRange, cell_name, parse_range
 from excel_mcp.structured import StructuredRef, qualify_formula
-from excel_mcp.values import to_cell
+from excel_mcp.values import plain_value, to_cell
 from excel_mcp.workspace import sheet_names
 
 TotalFunction = Literal[
@@ -318,16 +318,16 @@ def _new_column(
     taken = {column.name.casefold() for column in columns}
     header = table.headerRowCount != 0
     cell = sheet.cell(old.min_row, position)
-    name = cell.value if header and cell.value != "" else None
-    if name is None:
+    name = plain_value(cell.value) if header else None
+    if name is None or name == "":
         number = 1
         while f"column{number}" in taken:
             number += 1
         name = f"Column{number}"
+        if header:
+            store_value(writable_cell(sheet, old.min_row, position), name)
     elif not isinstance(name, str):
         raise InvalidArgumentError(f"{cell.coordinate} must be text to be a column header.")
     elif name.casefold() in taken:
         raise InvalidArgumentError(f"The header {name!r} in {cell.coordinate} is not unique.")
-    if header:
-        store_value(writable_cell(sheet, old.min_row, position), name)
     return TableColumn(id=max((c.id for c in columns), default=0) + 1, name=name)

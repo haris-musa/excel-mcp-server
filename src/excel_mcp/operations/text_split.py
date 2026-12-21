@@ -8,6 +8,7 @@ from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.operations.cells import store_typed, writable_cell
 from excel_mcp.refs import MAX_COLUMN, CellRange
 from excel_mcp.text_budget import TextBudget
+from excel_mcp.values import plain_value
 from excel_mcp.workspace import sheet_names
 
 _NAMED_DELIMITERS = {"tab": "\t", "semicolon": ";", "comma": ",", "space": " "}
@@ -82,7 +83,7 @@ def _split_rows(
     pieces_made = 0
     for row in range(area.min_row, area.max_row + 1):
         cell = sheet.cell(row, area.min_col)
-        if not isinstance(text := cell.value, str) or cell.data_type != "s":
+        if not isinstance(text := plain_value(cell.value), str) or cell.data_type != "s":
             continue
         budget.spend(len(text))
         pieces = []

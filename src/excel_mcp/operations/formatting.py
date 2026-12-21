@@ -4,6 +4,9 @@ import re
 from copy import copy
 from typing import Literal
 
+from openpyxl.cell.cell import Cell
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
 from openpyxl.styles import Alignment, Border, PatternFill, Protection, Side
 from openpyxl.worksheet.worksheet import Worksheet
 from pydantic import Field
@@ -67,6 +70,8 @@ def format_range(sheet: Worksheet, ref: str, style: CellFormat, max_cells: int) 
     ):
         for cell in row:
             cell.font = _font(cell.font, style)
+            if isinstance(cell, Cell) and isinstance(cell.value, CellRichText):
+                cell.value = _runs(cell.value, style)
             cell.alignment = _alignment(cell.alignment, style)
             cell.protection = _protection(cell.protection, style)
             if fill:
@@ -76,6 +81,16 @@ def format_range(sheet: Worksheet, ref: str, style: CellFormat, max_cells: int) 
             if style.number_format is not None:
                 cell.number_format = style.number_format
     return str(target)
+
+
+def _runs(text: CellRichText, style: CellFormat) -> CellRichText:
+    """The text with the style applied to each run's own font, as Excel does."""
+    return CellRichText(
+        [
+            TextBlock(_font(run.font, style), run.text) if isinstance(run, TextBlock) else run
+            for run in text
+        ]
+    )
 
 
 def _font(current, style: CellFormat):
@@ -89,7 +104,10 @@ def _font(current, style: CellFormat):
     if style.strikethrough is not None:
         font.strike = style.strikethrough
     if style.font_name is not None:
-        font.name = style.font_name
+        if isinstance(font, InlineFont):
+            font.rFont = style.font_name
+        else:
+            font.name = style.font_name
         font.scheme = None  # a scheme makes Excel use the theme's font instead of the name
     if style.font_size is not None:
         font.size = style.font_size
