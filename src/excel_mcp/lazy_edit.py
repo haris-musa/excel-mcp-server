@@ -201,7 +201,7 @@ class LazyEdit:
 def load(path: Path, budget: CellBudget) -> tuple[Workbook, LazyEdit | None]:
     """Load a workbook for editing, its large sheets without their rows."""
     parts: Parts = {}
-    reader = open_lazily(path, parts, _split, budget)
+    reader = open_lazily(path, parts, _split, budget, rich_text=True)
     reader.read()
     strings = reader.package.find(SHARED_STRINGS)
     edit = LazyEdit(path, strings.PartName.lstrip("/") if strings is not None else None)
@@ -211,11 +211,13 @@ def load(path: Path, budget: CellBudget) -> tuple[Workbook, LazyEdit | None]:
     return reader.wb, edit if lazy else None
 
 
-def _install(sheet: Worksheet, source: SheetSource, strings: list[str], budget: CellBudget) -> None:
+def _install(
+    sheet: Worksheet, source: SheetSource, strings: lazy_rows.Strings, budget: CellBudget
+) -> None:
     carried = sheet._cells
-    cells = LazyCells(sheet, source, strings, budget)
+    cells = LazyCells(sheet, source, strings, budget, rich_text=True)
     sheet._cells = cells
-    _bind_row_dimensions(sheet, source, strings)
+    _bind_row_dimensions(sheet, source)
     for (row, column), carried_cell in carried.items():
         # Cells that merged ranges, hyperlinks and comments were bound to while the sheet had
         # no rows. Their rows are parsed so that the bound cell is the one that holds the value.
@@ -232,14 +234,14 @@ def _install(sheet: Worksheet, source: SheetSource, strings: list[str], budget: 
     sheet.row_dimensions = RowDimensions(sheet)
 
 
-def _bind_row_dimensions(sheet: Worksheet, source: SheetSource, strings: list[str]) -> None:
+def _bind_row_dimensions(sheet: Worksheet, source: SheetSource) -> None:
     """Give the sheet the dimensions of all the rows that have any, as loading it whole does."""
     tags_ = [_self_closed(tag.group()) for tag in _ATTRIBUTED_ROW.finditer(source.data)]
     if not tags_:
         return
     document = source.root + b"<sheetData>" + b"".join(tags_) + b"</sheetData></worksheet>"
     book: Any = sheet.parent
-    reader = WorksheetReader(sheet, io.BytesIO(document), strings, book._data_only, False)
+    reader = WorksheetReader(sheet, io.BytesIO(document), [], book._data_only, False)
     for _ in reader.parser.parse():
         pass
     reader.bind_row_dimensions()

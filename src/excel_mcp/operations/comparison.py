@@ -6,7 +6,7 @@ from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.utils.datetime import to_excel
 
 from excel_mcp.calc.values import ExcelError
-from excel_mcp.values import CellValue
+from excel_mcp.values import CellValue, plain_value
 
 FormulaResults = dict[str, CellValue | dt.datetime | dt.time | dt.timedelta | ExcelError]
 
@@ -14,7 +14,7 @@ FormulaResults = dict[str, CellValue | dt.datetime | dt.time | dt.timedelta | Ex
 def cell_value(cell: Cell | MergedCell, results: FormulaResults) -> object:
     """The cell's value; for a formula, its calculated result. Errors come as their text."""
     if cell.data_type != "f":
-        return cell.value
+        return plain_value(cell.value)
     value = results.get(cell.coordinate)
     return value.code if isinstance(value, ExcelError) else value
 

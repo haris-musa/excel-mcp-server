@@ -22,6 +22,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from excel_mcp import (
     cell_budget,
     chart_roundtrip,
+    inline_text,
     lazy_edit,
     macros,
     package,
@@ -43,6 +44,7 @@ from excel_mcp.lazy_edit import LazyEdit
 from excel_mcp.lazy_workbook import Parts, held_cells, load_lazy
 from excel_mcp.package import lazy_records
 from excel_mcp.paths import MACRO_SUFFIXES, TEMPLATE_SUFFIXES, PathPolicy
+from excel_mcp.values import text_length
 from excel_mcp.zip_limits import check_expansion, too_large
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -60,6 +62,7 @@ class Workspace:
 
     def __init__(self, paths: PathPolicy, limits: Limits, allow_macro_workbooks: bool) -> None:
         chart_roundtrip.install()
+        inline_text.install()
         shared_translator.install()
         lazy_records.install()
         xml_space.install()
@@ -276,6 +279,7 @@ class Workspace:
                 handle,
                 data_only=data_only,
                 read_only=stream,
+                rich_text=not stream,
                 keep_vba=not stream and path.suffix.lower() in MACRO_SUFFIXES,
             )
         except Exception as error:
@@ -285,6 +289,7 @@ class Workspace:
         """The budget of the edit that this call is part of, or else a new one."""
         return _edit_budget.get() or CellBudget(self.limits.max_loaded_cells)
 
+    @inline_text.preserve()
     def _load_for_edit(self, path: Path, budget: CellBudget) -> tuple[Workbook, LazyEdit | None]:
         """Load for editing; a large sheet's rows are parsed only as far as the edit looks."""
         self._check_zip(path)
@@ -359,10 +364,9 @@ def _check_text_size(workbook: Workbook, limits: Limits) -> None:
     counted before anything is written.
     """
     characters = sum(
-        len(cell.value)
+        text_length(cell.value)
         for sheet in workbook.worksheets
         for cell in held_cells(sheet).values()
-        if isinstance(cell.value, str)
     )
     if characters > limits.max_unpacked_bytes:
         raise too_large(limits)

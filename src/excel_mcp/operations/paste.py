@@ -6,6 +6,7 @@ from copy import copy
 from typing import Any, Literal
 
 from openpyxl.cell.cell import Cell
+from openpyxl.cell.rich_text import CellRichText
 from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
@@ -107,7 +108,7 @@ def _paste_content(
     elif isinstance(value, dt.date | dt.time | dt.timedelta):
         cell.value = _serial(value)
     else:
-        store_value(cell, value)
+        store_value(cell, str(value) if isinstance(value, CellRichText) else value)
 
 
 def _serial(value: dt.date | dt.time | dt.timedelta) -> float:

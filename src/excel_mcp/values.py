@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from decimal import Decimal
 
 from openpyxl.cell.cell import Cell
+from openpyxl.cell.rich_text import CellRichText
 from openpyxl.worksheet.formula import ArrayFormula
 
 from excel_mcp.digits import ascii_digits
@@ -26,6 +27,18 @@ _ISO_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?", re
 
 DATE_FORMAT = "yyyy-mm-dd"
 DATETIME_FORMAT = "yyyy-mm-dd hh:mm:ss"
+
+
+def plain_value(value: object) -> object:
+    """Compare and calculate with the text of a cell, but keep its runs when moving it."""
+    return str(value) if isinstance(value, CellRichText) else value
+
+
+def text_length(value: object) -> int:
+    """Count characters, not the number of runs in a rich string."""
+    if isinstance(value, CellRichText):
+        return sum(len(str(run)) for run in value)
+    return len(value) if isinstance(value, str) else 0
 
 
 def to_json(value: object) -> CellValue:
