@@ -8,8 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Editing a workbook no longer strips formatting such as bold or color from parts of the
-  text in other cells, including those on other sheets (#359).
+- An empty criterion (`""`) in `COUNTIF`, `COUNTIFS`, `SUMIF` and the other
+  conditional aggregates counts cells whose formula returns `""` as well as
+  truly blank cells, as Excel does. It counted only blank cells, like `"="`;
+  `"<>"` still counts a formula returning `""` as not blank.
 
 ## [2.5.6] - 2026-12-19
 

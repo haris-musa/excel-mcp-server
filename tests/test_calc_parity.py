@@ -219,3 +219,15 @@ def test_new_functions() -> None:
     assert calculate("=SUM(TRANSPOSE({1,2,3}))") == 6
     assert calculate("=ADDRESS(5,28,2)") == "AB$5"
     assert calculate("=NORMDIST(0,0,1,TRUE)") == 0.5
+
+
+def test_empty_criteria_count_formulas_returning_empty_text() -> None:
+    cells = {"A1": 1, "A2": 2, "A3": '=""', "A5": "x", "B3": 30, "B4": 40}
+    # "" counts the blank A4 and the formula returning "" in A3, as COUNTBLANK
+    # does; "=" counts only the blank, and "<>" counts A3 as not blank.
+    assert calculate('=COUNTIF(A1:A5,"")', cells) == 2
+    assert calculate('=COUNTIF(A1:A5,"=")', cells) == 1
+    assert calculate('=COUNTIF(A1:A5,"<>")', cells) == 4
+    assert calculate('=COUNTIFS(A1:A5,"")', cells) == 2
+    assert calculate('=SUMIF(A1:A5,"",B1:B5)', cells) == 70
+    assert calculate('=SUMIF(A1:A5,"=",B1:B5)', cells) == 40

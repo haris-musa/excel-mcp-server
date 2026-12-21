@@ -27,6 +27,7 @@ from excel_mcp import (
     macros,
     package,
     shared_translator,
+    xml_space,
 )
 from excel_mcp.cell_budget import CellBudget
 from excel_mcp.config import Limits
@@ -64,6 +65,7 @@ class Workspace:
         inline_text.install()
         shared_translator.install()
         lazy_records.install()
+        xml_space.install()
         self.paths = paths
         self.limits = limits
         self.allow_macro_workbooks = allow_macro_workbooks
