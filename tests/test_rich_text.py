@@ -161,3 +161,29 @@ async def test_tables_and_pivots_use_text_for_names_and_groups(
         assert saved["Data"]["A1"].value == region
         assert saved["Data"]["C1"].value == units
         assert saved["Data"]["A2"].value == north
+
+
+async def test_format_applies_the_font_to_each_run_and_keeps_the_rest(
+    files: Path, call: ToolCall, lazy: bool
+) -> None:
+    path = files / "book.xlsx"
+    red = Color(rgb="FFFF0000")
+    text = CellRichText(TextBlock(InlineFont(b=True, u="single", color=red), "Big"), " text")
+    with closing(Workbook()) as book:
+        book.worksheets[0]["A1"] = text
+        book.worksheets[0]["A2"] = text
+        book.save(path)
+
+    style = {"bold": False, "italic": True, "font_name": "Arial", "font_size": 14}
+    await call("format_range", path=path.name, sheet="Sheet", range="A1", style=style)
+    with closing(load_workbook(path, rich_text=True)) as saved:
+        first, rest = saved["Sheet"]["A1"].value
+        assert (first.text, first.font.b, first.font.i, first.font.u) == (
+            "Big",
+            False,
+            True,
+            "single",
+        )
+        assert (first.font.rFont, first.font.sz, first.font.color.rgb) == ("Arial", 14, red.rgb)
+        assert rest == " text" and saved["Sheet"]["A1"].font.name == "Arial"
+        assert saved["Sheet"]["A2"].value == text
