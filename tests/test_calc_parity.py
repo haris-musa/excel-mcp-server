@@ -231,3 +231,22 @@ def test_empty_criteria_count_formulas_returning_empty_text() -> None:
     assert calculate('=COUNTIFS(A1:A5,"")', cells) == 2
     assert calculate('=SUMIF(A1:A5,"",B1:B5)', cells) == 70
     assert calculate('=SUMIF(A1:A5,"=",B1:B5)', cells) == 40
+
+
+def test_a_bare_ordering_operator_matches_nothing() -> None:
+    cells = {"A1": 1, "A2": 0, "A3": '=""', "A5": "x", "B1": 1, "B2": 2, "B3": 4, "B5": 16}
+    for operator in ("<", ">", "<=", ">="):
+        assert calculate(f'=COUNTIF(A1:A5,"{operator}")', cells) == 0
+        assert calculate(f'=SUMIFS(B1:B5,A1:A5,"{operator}")', cells) == 0
+    database = {f"A{r + 1}": v for r, v in enumerate(["V", 1, 0, '=""', None, "x"])}
+    database |= {f"B{r + 1}": v for r, v in enumerate(["W", 1, 2, 4, 8, 16])}
+    database |= {"D1": "V", "D2": ">", "E1": "V", "E2": ">="}
+    assert calculate("=DCOUNTA(A1:B6,2,D1:D2)", database) == 0
+    assert calculate("=DSUM(A1:B6,2,E1:E2)", database) == 0
+
+
+def test_dcount_passes_over_errors_the_other_database_functions_return() -> None:
+    cells = {"A1": "V", "A2": 1, "A3": "=NA()", "A4": 3, "C1": "V"}
+    assert calculate('=DCOUNT(A1:A4,"V",C1:C2)', cells) == 2
+    assert calculate('=DCOUNTA(A1:A4,"V",C1:C2)', cells) == 3
+    assert calculate('=DSUM(A1:A4,"V",C1:C2)', cells) == "#N/A"

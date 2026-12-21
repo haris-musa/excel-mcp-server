@@ -12,6 +12,11 @@ All notable changes to this project are documented here. The format follows
   conditional aggregates counts cells whose formula returns `""` as well as
   truly blank cells, as Excel does. It counted only blank cells, like `"="`;
   `"<>"` still counts a formula returning `""` as not blank.
+- A criterion of a bare `"<"`, `">"`, `"<="` or `">="` matches nothing, as in Excel, in
+  `COUNTIF`, `SUMIFS` and the other conditional aggregates and in the database
+  functions; it matched blank cells and text.
+- `DCOUNT` counts the numbers in its field and passes over errors, as Excel does,
+  instead of returning the first error it met.
 
 ## [2.5.6] - 2026-12-19
 

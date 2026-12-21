@@ -215,7 +215,9 @@ def _counted(engine: "Engine", database: Node, field: Node, criteria: Node, nume
     if isinstance(field, Literal) and field.value is None:  # the field left out: count records
         return float(len(source.selected()))
     values = [r[_field_index(source, _field(engine, field))] for r in source.selected()]
-    return float(len(_numbers(values)) if numeric else sum(v is not None for v in values))
+    # DCOUNT, like COUNT, passes over errors that DSUM and the others return.
+    counted = is_number if numeric else (lambda v: v is not None)
+    return float(sum(map(counted, values)))
 
 
 @function("DCOUNT", kind="lazy")

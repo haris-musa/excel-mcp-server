@@ -28,6 +28,9 @@ def criterion(raw: Scalar) -> Test:
         # formula returning "" matches both "" and "<>".
         return lambda value: value is None or value == ""
     operator = operator or "="
+    if operand == "" and operator not in ("=", "<>"):
+        # Excel compares nothing against a bare "<", ">", "<=" or ">=".
+        return lambda value: False
     if operator in ("=", "<>"):
         equal = _equals_text(operand)
         return equal if operator == "=" else (lambda value: not equal(value))
