@@ -40,24 +40,53 @@ def copy_range(
     skip_blanks: bool,
     results: FormulaResults,
     max_cells: int,
+    notes: bool = True,
 ) -> str:
     """Copy cells; relative references in formulas shift the way Excel shifts them.
 
     ``results`` holds the calculated results of the source's formulas, for pasting values.
+    Paste ``all`` also copies merged ranges and, unless ``notes`` is false (Fill, which
+    leaves notes alone), each cell's note, replacing any note at the destination.
     """
     area = parse_range(ref).within(max_cells)
     first_row, first_col = parse_cell(at)
     rows, cols = (area.cols, area.rows) if transpose else (area.rows, area.cols)
     destination = CellRange(first_row, first_col, first_row + rows - 1, first_col + cols - 1)
     snapshot = [
-        (cell.row, cell.column, cell.value, cell.data_type, copy(cell._style), copy(cell.hyperlink))
+        (
+            cell.row,
+            cell.column,
+            cell.value,
+            cell.data_type,
+            copy(cell._style),
+            copy(cell.hyperlink),
+            copy(cell.comment) if cell.comment else None,
+        )
         for row in source.iter_rows(
             min_row=area.min_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
         )
         for cell in row
     ]
+    merges = _copied_merges(source, area, destination, transpose) if paste == "all" else []
+    if paste == "all":
+        # A destination merge is only replaced when the paste recreates it exactly;
+        # any other overlap is refused, as writes to merged cells are elsewhere,
+        # rather than silently unmerging part of the sheet the paste does not cover.
+        for merged in list(target.merged_cells.ranges):
+            existing = CellRange.of(merged)
+            if existing in merges:
+                target.unmerge_cells(str(merged))
+            elif existing.overlaps(destination) and (
+                any(copied.overlaps(existing) for copied in merges)
+                or _overlap(existing, destination)
+                != (existing.min_row, existing.min_col, existing.min_row, existing.min_col)
+            ):
+                raise InvalidArgumentError(
+                    f"{existing} is a merged range at the destination; "
+                    "paste to an unmerged range or unmerge it first."
+                )
     names = sheet_names(target)
-    for row, col, value, data_type, style, link in snapshot:
+    for row, col, value, data_type, style, link, note in snapshot:
         if skip_blanks and value is None:
             continue
         down, right = row - area.min_row, col - area.min_col
@@ -71,7 +100,52 @@ def copy_range(
             cell._style = style
         if paste == "all":
             cell.hyperlink = link
+            if notes:
+                cell.comment = note
+    for merged in merges:
+        target.merge_cells(str(merged))
     return str(destination)
+
+
+def _overlap(a: CellRange, b: CellRange) -> tuple[int, int, int, int]:
+    return (
+        max(a.min_row, b.min_row),
+        max(a.min_col, b.min_col),
+        min(a.max_row, b.max_row),
+        min(a.max_col, b.max_col),
+    )
+
+
+def _copied_merges(
+    source: Worksheet, area: CellRange, destination: CellRange, transpose: bool
+) -> list[CellRange]:
+    """The source's merged ranges, clipped to the copied area and moved to the destination."""
+    copied = []
+    for merged in source.merged_cells.ranges:
+        whole = CellRange.of(merged)
+        if not whole.overlaps(area):
+            continue
+        clipped = CellRange(
+            max(whole.min_row, area.min_row),
+            max(whole.min_col, area.min_col),
+            min(whole.max_row, area.max_row),
+            min(whole.max_col, area.max_col),
+        )
+        if clipped.size < 2:
+            continue
+        down, right = clipped.min_row - area.min_row, clipped.min_col - area.min_col
+        height, width = clipped.rows, clipped.cols
+        if transpose:
+            down, right, height, width = right, down, width, height
+        copied.append(
+            CellRange(
+                destination.min_row + down,
+                destination.min_col + right,
+                destination.min_row + down + height - 1,
+                destination.min_col + right + width - 1,
+            )
+        )
+    return copied
 
 
 def _paste_content(

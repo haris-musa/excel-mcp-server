@@ -34,6 +34,10 @@ All notable changes to this project are documented here. The format follows
   sheet for each reference. On a large sheet whose formulas have no stored results, reading
   a page of calculated values took over 20 seconds; it now takes under a second (#361, by
   @zhaozhan110527-commits).
+- `copy_range` with `paste="all"` copies merged ranges and cell notes, as Excel's Paste does:
+  a note at the destination is replaced, and a paste over part of a merged range is refused.
+  Merges were dropped and old notes stayed on the overwritten cells (#363, by
+  @zhaozhan110527-commits).
 
 ## [2.5.6] - 2026-12-19
 
