@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.7] - 2026-12-21
+
 ### Security
 
 - `import_workbook` could still store a legacy (VML) drawing with a link to another
@@ -18,10 +20,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Editing a workbook no longer strips in-cell rich text (bold, italic or colored parts of a
+  cell's text) from every cell in the workbook, including cells the edit did not touch.
+  Copying, sorting and other moves keep the runs too (#362, by @a5768549; reported by
+  @MicroMilo in #359).
+- Text made only of spaces keeps its spaces when saved. Excel read it back as empty text, and
+  a rich-text run of only spaces made the file impossible to open (#364).
+- Edits keep the namespace prefix of a query table written with one (`<x:queryTable>`),
+  instead of writing its fields in no namespace (#360, by @MicroMilo; fixes #358).
 - An empty criterion (`""`) in `COUNTIF`, `COUNTIFS`, `SUMIF` and the other
   conditional aggregates counts cells whose formula returns `""` as well as
   truly blank cells, as Excel does. It counted only blank cells, like `"="`;
-  `"<>"` still counts a formula returning `""` as not blank.
+  `"<>"` still counts a formula returning `""` as not blank (#357, by @baimocn).
 - A criterion of a bare `"<"`, `">"`, `"<="` or `">="` matches nothing, as in Excel, in
   `COUNTIF`, `SUMIFS` and the other conditional aggregates and in the database
   functions; it matched blank cells and text.
@@ -1121,7 +1131,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.6...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.7...HEAD
+[2.5.7]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.6...v2.5.7
 [2.5.6]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.5...v2.5.6
 [2.5.5]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.4...v2.5.5
 [2.5.4]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.3...v2.5.4
