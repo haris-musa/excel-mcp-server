@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `copy_range` with `paste="all"` now copies merged ranges and cell notes as Excel's
+  Paste does, replacing merges and notes at the destination instead of dropping the
+  merges and leaving a stale note on the overwritten cells.
+
 ## [2.5.6] - 2026-12-19
 
 ### Security

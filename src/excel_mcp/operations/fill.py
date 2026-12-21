@@ -82,6 +82,7 @@ def _copy_fill(sheet: Worksheet, area: CellRange, down: bool, max_cells: int) ->
             skip_blanks=False,
             results={},
             max_cells=max_cells,
+            notes=False,
         )
     return area
 

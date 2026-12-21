@@ -342,3 +342,44 @@ async def test_moved_formulas_keep_the_sheet_of_a_name(call: ToolCall, files: Pa
     assert values[1][0] == "=T!Rate+A2"
     assert values[2][2] == "=T!Rate+C3"
     assert values[3][2] == "='My T'!Rate*C4"
+
+
+async def test_paste_all_copies_merges_and_notes(call: ToolCall, book: Path) -> None:
+    workbook = load_workbook(book)
+    sheet = workbook["Data"]
+    sheet["A5"] = "title"
+    sheet.merge_cells("A5:B5")
+    sheet["A6"] = 1
+    sheet["D6"] = "old"
+    workbook.save(book)
+    await call("set_note", **BOOK, cell="A6", text="check this", author="Ann")
+    await call("set_note", **BOOK, cell="D6", text="stale", author="Ann")
+    await copy(call, range="A5:B6", at="D5")
+    sheet = data(book)
+    assert "D5:E5" in {str(merged) for merged in sheet.merged_cells.ranges}
+    assert sheet["D5"].value == "title"
+    assert sheet["D6"].value == 1
+    assert sheet["D6"].comment is not None and sheet["D6"].comment.text == "check this"
+    # Pasting a cell without a note over one with a note removes the note,
+    # as Excel's Paste All does; the stale note must not survive on new data.
+    await copy(call, range="A3", at="D6")
+    sheet = data(book)
+    assert sheet["D6"].value == 5
+    assert sheet["D6"].comment is None
+
+
+async def test_paste_all_transposes_merges(call: ToolCall, book: Path) -> None:
+    workbook = load_workbook(book)
+    sheet = workbook["Data"]
+    sheet["A5"] = "title"
+    sheet.merge_cells("A5:B5")
+    sheet["D8"] = "old"
+    sheet.merge_cells("D8:E8")
+    workbook.save(book)
+    await copy(call, range="A5:B5", at="D10", transpose=True)
+    sheet = data(book)
+    ranges = {str(merged) for merged in sheet.merged_cells.ranges}
+    assert "D10:D11" in ranges
+    # A merge elsewhere at the destination is left alone, not replaced.
+    assert "D8:E8" in ranges
+    assert sheet["D10"].value == "title"
