@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   functions; it matched blank cells and text.
 - `DCOUNT` counts the numbers in its field and passes over errors, as Excel does,
   instead of returning the first error it met.
+- `format_range` applies bold, italic, underline, strikethrough, font name, size and
+  color to every run of a cell with formatted runs, as Excel does, and keeps each run's
+  other settings. Before, the run's own font overrode the change.
 
 ## [2.5.6] - 2026-12-19
 
