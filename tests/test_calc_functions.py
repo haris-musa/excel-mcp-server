@@ -286,6 +286,26 @@ def test_rate_does_not_settle_on_a_value_that_is_no_rate() -> None:
     assert calculate("=RATE(36,-5000,100000)") == pytest.approx(0.0360068534584775)
 
 
+def test_rate_finds_a_rate_at_and_near_zero() -> None:
+    # Excel returns a rate near zero here, not #NUM!.
+    assert calculate("=RATE(10,-100,1000)") == pytest.approx(0, abs=1e-9)
+    assert calculate("=RATE(10,-100,1000,0,1)") == pytest.approx(0, abs=1e-9)
+    assert calculate("=RATE(10,-90,1000,-100)") == pytest.approx(0, abs=1e-9)
+    assert calculate("=RATE(10,-100.0000001,1000)") == pytest.approx(
+        1.818181439904723e-10, abs=1e-12
+    )
+    assert calculate("=RATE(10,-99.9999999,1000)") == pytest.approx(
+        -1.818181439904723e-10, abs=1e-12
+    )
+
+
+def test_rate_preserves_small_growth_factors_over_many_periods() -> None:
+    # With no payments the growth factor is 1 / 10**9 after 3000 periods.
+    assert calculate("=RATE(3000,0,1000000000,-1,0,-0.005)") == pytest.approx(
+        1e-9 ** (1 / 3000) - 1, rel=1e-12
+    )
+
+
 def test_guesses_at_or_below_minus_one_are_errors_like_in_excel() -> None:
     assert calculate("=RATE(12,-100,1000,0,0,-1)") == "#VALUE!"
     assert calculate("=IRR({-100,1,1,1},-1)") == "#VALUE!"

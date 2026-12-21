@@ -111,6 +111,17 @@ def rate_(
     def balance(r: float) -> float:
         if r == 0:
             return present + payment * n + future
+        if abs(r) < 0.01:
+            # (1 + r) ** n - 1 loses the rate to cancellation near zero, so the
+            # search never settles on a zero or near-zero rate.
+            exponent = n * math.log1p(r)
+            # For long terms at negative rates, expm1 can round to -1.
+            # Compute the growth factor independently to retain its precision.
+            return (
+                present * math.exp(exponent)
+                + payment * (1 + r * due) * math.expm1(exponent) / r
+                + future
+            )
         growth = (1 + r) ** n
         return present * growth + payment * (1 + r * due) * (growth - 1) / r + future
 

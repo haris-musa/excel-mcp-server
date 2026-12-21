@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `RATE` finds a rate at and near zero, as Excel does, instead of returning `#NUM!`.
+  For example `=RATE(10,-100,1000)` now gives a rate near zero; the balance calculation
+  no longer loses the rate to cancellation near zero.
+
 ## [2.5.7] - 2026-12-21
 
 ### Security
