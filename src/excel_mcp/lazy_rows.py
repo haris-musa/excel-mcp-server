@@ -12,7 +12,7 @@ formulas, attributes that are not usual) is left to openpyxl: `read` gives None 
 
 import re
 import warnings
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from html import unescape
@@ -28,6 +28,7 @@ from openpyxl.utils.datetime import from_excel, from_ISO8601
 from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
 
 from excel_mcp.shared_translator import SharedTranslator
+from excel_mcp.xml_space import keeps_whitespace
 
 _ROW = re.compile(rb'<row\b[^>]*?\br="(\d+)"[^>]*?(?:/>|>(.*)</row>)', re.S)
 _CELL = re.compile(
@@ -40,6 +41,7 @@ _CELL = re.compile(
     rb"</c>)"
 )
 
+Strings = Sequence[str | CellRichText]
 Item = tuple[int, int, Any, str]
 """A cell: its column, style, value and type."""
 
@@ -48,7 +50,7 @@ Item = tuple[int, int, Any, str]
 class Reading:
     """What reading cells needs of the workbook."""
 
-    strings: list[str]
+    strings: Strings
     shared: dict[str, Translator]
     date_formats: set[int]
     timedelta_formats: set[int]
@@ -195,6 +197,6 @@ def _cell(cell: Any) -> str | None:
     if cell.data_type == "f":
         return f"{opening}><f>{escape(value[1:])}</f><v /></c>"
     if cell.data_type == "s":
-        space = ' xml:space="preserve"' if value.strip() and value != value.strip() else ""
+        space = ' xml:space="preserve"' if keeps_whitespace(value) else ""
         return f"{opening}><is><t{space}>{escape(value)}</t></is></c>"
     return f"{opening}><v>{escape(safe_string(value))}</v></c>"

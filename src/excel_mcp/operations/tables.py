@@ -10,6 +10,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.table_options import TableOptions, apply_options, refuse_merged_cells
 from excel_mcp.refs import parse_range
+from excel_mcp.values import plain_value
 
 _TABLE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,254}")
 _CELL_LIKE = re.compile(r"[A-Za-z]{1,3}[0-9]+|[RrCc]([0-9]*|[Rr]?[0-9]*[Cc][0-9]*)")
@@ -108,7 +109,7 @@ def _validate_table_name(workbook: Workbook, name: str) -> None:
 
 
 def _validate_headers(sheet: Worksheet, row: int, first_col: int, last_col: int) -> list[str]:
-    headers = [sheet.cell(row, col).value for col in range(first_col, last_col + 1)]
+    headers = [plain_value(sheet.cell(row, col).value) for col in range(first_col, last_col + 1)]
     labels = [header for header in headers if isinstance(header, str) and header.strip()]
     if len(labels) != len(headers):
         raise InvalidArgumentError("Every header cell in the table's first row must be text.")

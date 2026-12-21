@@ -18,6 +18,7 @@ from excel_mcp.calc.values import (
     flush,
 )
 from excel_mcp.lazy_workbook import LazyCells, extent
+from excel_mcp.values import plain_value
 
 CellKey = tuple[str, int, int]
 
@@ -61,7 +62,7 @@ def _double(number: int) -> float:
 
 
 def constant(cell: Any) -> Scalar:
-    value = cell.value
+    value = plain_value(cell.value)
     if cell.data_type == "e":
         return ERRORS.get(str(value), VALUE)
     match value:

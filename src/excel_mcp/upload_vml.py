@@ -2,7 +2,8 @@
 
 Excel reads VML as lenient HTML: attribute values need no quotes, any attribute named like
 `href` or `src` can link or load a file, and form controls keep their cell links and macros
-in elements. So the text is searched instead of parsed, which a broken tag cannot get around.
+in elements. So the whole text is searched instead of parsed, and nothing is looked for only
+inside what looks like a tag: quoting and broken tags cannot hide an attribute that way.
 """
 
 import html
@@ -11,7 +12,9 @@ from collections.abc import Iterator
 
 from excel_mcp.errors import InvalidArgumentError, UnsafeFormulaError
 
-_VALUE = r"""\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))"""
+# An unquoted value runs to whitespace or ">" as in HTML, quote marks included, so a stray or
+# unclosed quote cannot cut a value short.
+_VALUE = r"""\s*=\s*(?:"([^"]*)"|'([^']*)'|([^ \t\n\r\f>]+))"""
 LINK = re.compile(rf"(?<![\w.:-])(?:[\w.-]+:)?[\w.-]*(?:href|src){_VALUE}", re.IGNORECASE)
 # Shapes and form controls in DrawingML name their macro and linked cells in these
 # attributes; Excel never writes them in VML, but a lenient reader might still take them.
@@ -19,10 +22,10 @@ _CONTROL_ATTRIBUTE = re.compile(
     rf"(?<![\w.:-])(?:[\w.-]+:)?(macro|fmlaMacro|textlink|linkedCell|listFillRange){_VALUE}",
     re.IGNORECASE,
 )
-_TAG = re.compile(r"<[^>]*>")
 # A form-control formula element, its text, and the closing tag that must follow the text.
+# Excel writes these elements without attributes; any other form is left over and refused.
 _FORMULA = re.compile(
-    r"<(?:[\w.-]+:)?(fmla\w*)\b([^>]*)>([^<]*)(</(?:[\w.-]+:)?\1\s*>)?", re.IGNORECASE
+    r"<(?:[\w.-]+:)?(fmla\w*)\s*(/?)>([^<]*)(</(?:[\w.-]+:)?\1\s*>)?", re.IGNORECASE
 )
 # Any formula tag, however spaced: one left over after the elements are read hides its text.
 _FORMULA_TAG = re.compile(r"<\s*/?\s*((?:[\w.-]+:)?fmla\w*)", re.IGNORECASE)
@@ -45,17 +48,16 @@ def _value(found: re.Match[str]) -> str:
 
 
 def control_attributes(text: str) -> Iterator[tuple[str, str]]:
-    """Each macro or cell-link attribute in a tag, by name and value."""
-    for tag in _TAG.finditer(text):
-        for found in _CONTROL_ATTRIBUTE.finditer(tag[0]):
-            yield found[1], html.unescape(_value(found)).strip()
+    """Each macro or cell-link attribute, by name and value."""
+    for found in _CONTROL_ATTRIBUTE.finditer(text):
+        yield found[1], html.unescape(_value(found)).strip()
 
 
 def formulas(text: str) -> Iterator[tuple[str, str]]:
     """Each form-control formula element's name and text."""
     for found in _FORMULA.finditer(text):
-        name, attributes, value, end = found.groups()
-        closed = attributes.rstrip().endswith("/")
+        name, slash, value, end = found.groups()
+        closed = slash == "/"
         # Text after a tag written as closed could still be read as the element's text.
         if (closed and (end is not None or value.strip())) or (not closed and end is None):
             _refuse(name)

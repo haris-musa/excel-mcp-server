@@ -40,7 +40,7 @@ def load_matches(
     def mark(position: int) -> None:
         rows.add(source.row_numbers[bisect_right(starts, position) - 1])
 
-    hits = {index for index, text in enumerate(cells.strings) if matches(text)}
+    hits = {index for index, text in enumerate(cells.strings) if matches(str(text))}
     if hits:
         for found in _STRING.finditer(source.data):
             if int(found[1]) in hits:

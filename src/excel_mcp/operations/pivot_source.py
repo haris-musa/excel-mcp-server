@@ -19,6 +19,7 @@ from excel_mcp.operations.comparison import FormulaResults
 from excel_mcp.refs import CellRange, cell_name, parse_range
 from excel_mcp.text import quoted
 from excel_mcp.text_budget import TextBudget
+from excel_mcp.values import plain_value, text_length
 
 Value = str | int | float | bool | dt.datetime | ExcelError | None
 """A cell as a PivotTable sees it. Dates, times and durations are moments counted from `EPOCH`."""
@@ -108,9 +109,7 @@ def read_source(sheet: Worksheet, source_range: str, max_cells: int, results: Re
     if isinstance(sheet._cells, LazyCells) and (
         stored := sheet._cells.stored_rows(area.min_row, area.max_row)
     ):
-        budget.spend(
-            sum(len(c[1]) for row in stored for c in row.values() if isinstance(c[1], str))
-        )
+        budget.spend(sum(text_length(c[1]) for row in stored for c in row.values()))
         return _read_stored(sheet, area, stored)
     rows = [
         list(row)
@@ -118,9 +117,7 @@ def read_source(sheet: Worksheet, source_range: str, max_cells: int, results: Re
             min_row=area.min_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
         )
     ]
-    budget.spend(
-        sum(len(cell.value) for row in rows for cell in row if isinstance(cell.value, str))
-    )
+    budget.spend(sum(text_length(cell.value) for row in rows for cell in row))
     names = [_header(cell) for cell in rows[0]]
     folded = [name.strip().casefold() for name in names]
     if len(set(folded)) < len(folded):
@@ -205,7 +202,7 @@ def _plain(value: object) -> Value:
         number = to_excel(value)
         # Excel keeps a number outside its dates, such as a negative duration, as a number.
         return moment_of(number) if 0 <= number < LAST_SERIAL + 1 else number
-    return cast(Value, value)
+    return cast(Value, plain_value(value))
 
 
 def _result(result: object) -> Value:

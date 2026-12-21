@@ -6,11 +6,38 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `import_workbook` could still store a legacy (VML) drawing with a link to another
+  workbook or a macro from another workbook (GHSA-7m9v-8239-vr8w, reported by
+  @mrAndreyIsachenko). A `>` inside a quoted attribute hid the attributes after it from
+  the check; every `macro`, `textlink`, `linkedCell`, `listFillRange` and form-control
+  formula in the drawing is now checked wherever it appears. A form-control formula that
+  cannot be read, a formula tag with attributes, and a link to a legacy drawing whose name
+  carries `#`, `?` or `%` are refused, since Excel never writes them.
+
 ### Fixed
 
-- `copy_range` with `paste="all"` now copies merged ranges and cell notes as Excel's
-  Paste does, replacing merges and notes at the destination instead of dropping the
-  merges and leaving a stale note on the overwritten cells.
+- An empty criterion (`""`) in `COUNTIF`, `COUNTIFS`, `SUMIF` and the other
+  conditional aggregates counts cells whose formula returns `""` as well as
+  truly blank cells, as Excel does. It counted only blank cells, like `"="`;
+  `"<>"` still counts a formula returning `""` as not blank.
+- A criterion of a bare `"<"`, `">"`, `"<="` or `">="` matches nothing, as in Excel, in
+  `COUNTIF`, `SUMIFS` and the other conditional aggregates and in the database
+  functions; it matched blank cells and text.
+- `DCOUNT` counts the numbers in its field and passes over errors, as Excel does,
+  instead of returning the first error it met.
+- `format_range` applies bold, italic, underline, strikethrough, font name, size and
+  color to every run of a cell with formatted runs, as Excel does, and keeps each run's
+  other settings. Before, the run's own font overrode the change.
+- Calculating formulas with ordinary bounded references no longer counts every cell of the
+  sheet for each reference. On a large sheet whose formulas have no stored results, reading
+  a page of calculated values took over 20 seconds; it now takes under a second (#361, by
+  @zhaozhan110527-commits).
+- `copy_range` with `paste="all"` copies merged ranges and cell notes, as Excel's Paste does:
+  a note at the destination is replaced, and a paste over part of a merged range is refused.
+  Merges were dropped and old notes stayed on the overwritten cells (#363, by
+  @zhaozhan110527-commits).
 
 ## [2.5.6] - 2026-12-19
 
