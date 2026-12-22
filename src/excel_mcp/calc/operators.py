@@ -19,6 +19,7 @@ from excel_mcp.calc.values import (
     check_array_size,
     compare,
     flush,
+    single_cell,
     to_number,
     to_text,
 )
@@ -75,6 +76,33 @@ def apply_percent(operand: Scalar) -> Scalar:
 
 def elementwise(function: Callable[..., Scalar], *values: Value) -> Value:
     """Apply a scalar function to scalars and grids; grids broadcast like Excel's arrays."""
+
+    def apply(*elements: Scalar) -> Scalar:
+        return NA if _MISSING in elements else function(*elements)
+
+    return _broadcast(apply, *map(single_cell, values))
+
+
+def choose_elementwise(choose: Callable[..., Scalar], *values: Value) -> Value:
+    """`elementwise` for a function that returns one of its arguments, such as IF.
+
+    An element that an array is too small to have is #N/A only where it is used, and a blank
+    cell chosen into an array is 0.
+    """
+
+    def apply(*elements: Scalar) -> Scalar:
+        if _MISSING in elements:
+            elements = tuple(NA if e is _MISSING else e for e in elements)
+        try:
+            chosen = choose(*elements)
+        except FormulaError as error:
+            return error.error
+        return 0 if chosen is None else chosen
+
+    return _broadcast(apply, *values)
+
+
+def _broadcast(function: Callable[..., Scalar], *values: Value) -> Value:
     grids = [value for value in values if isinstance(value, Grid)]
     if not grids:
         return function(*values)
@@ -92,8 +120,7 @@ def elementwise(function: Callable[..., Scalar], *values: Value) -> Value:
     for row in range(height):
         out: list[Value] = []
         for col in range(width):
-            elements = [_element(value, row, col) for value in values]
-            out.append(NA if any(e is _MISSING for e in elements) else function(*elements))
+            out.append(function(*(_element(value, row, col) for value in values)))
         rows.append(out)
     return Grid(rows)
 

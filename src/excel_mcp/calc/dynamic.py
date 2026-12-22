@@ -185,6 +185,8 @@ class _Analysis:
             self.needs_arrays = True
             return True
         if name in _CHOOSING:
+            if _decided_by_range(node, shapes):
+                self.needs_arrays = True
             return any(shapes)
         if name == "INDEX":
             return _index_returns_array(node)
@@ -219,6 +221,31 @@ def _is_one(node: Node) -> bool:
 
 def _is_zero(node: Node) -> bool:
     return isinstance(node, Literal) and node.value == 0 and node.value is not None
+
+
+def _decided_by_range(node: Call, shapes: list[bool]) -> bool:
+    """Whether a choosing function gets a range where it takes a single value.
+
+    IFERROR and IFNA take single values only. The others pass on a range that they choose, and
+    an array that decides, unlike a range, does so for each element in ordinary formulas too.
+    """
+    if node.name in ("IFERROR", "IFNA"):
+        return any(shapes)
+    return any(
+        shape and _decides(node.name, position, len(shapes)) and not _is_array_value(argument)
+        for position, (shape, argument) in enumerate(zip(shapes, node.args, strict=True))
+    )
+
+
+def _decides(name: str, position: int, count: int) -> bool:
+    """Whether the argument decides what IF, IFS, SWITCH or CHOOSE returns."""
+    if name == "SWITCH":
+        return position == 0 or (position % 2 == 1 and position < count - 1)
+    return position % 2 == 0 if name == "IFS" else position == 0
+
+
+def _is_array_value(node: Node) -> bool:
+    return isinstance(node, ArrayLiteral) or (isinstance(node, Call) and node.name in _ARRAYS)
 
 
 def _index_returns_array(node: Call) -> bool:

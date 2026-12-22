@@ -275,6 +275,7 @@ def test_lambda_helpers_apply_a_lambda_to_rows_columns_and_elements() -> None:
     assert calculate("=LET(f,LAMBDA(x,y,x+y),f(2,3))") == 5
     assert calculate("=LET(f,LAMBDA(x,x),f(1,2))") == "#VALUE!"
     assert calculate("=LET(f,LAMBDA(x,x),f)") == "#CALC!"
+    assert calculate("=LET(f,LAMBDA(r,SUM(IF(r>1,1,0))),f(A1:B2))", cells) == 3
     assert calculate("=INDEX(MAP({1,2},{1,2,3},LAMBDA(a,b,a+b)),1,3)") == "#N/A"
     assert calculate("=INDEX(MAP({1,2,3},LAMBDA(x,{1,2})),1,1)") == "#CALC!"
 
