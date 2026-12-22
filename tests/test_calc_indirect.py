@@ -71,6 +71,28 @@ async def test_indirect_reads_cells_named_by_text(call: ToolCall, files: Path) -
     assert data["values"] == [[11], [20], [7], [30], [10], ["label"], ["#REF!"], ["#REF!"], [11]]
 
 
+async def test_indirect_refuses_the_wrong_style_and_cells_off_the_sheet(
+    call: ToolCall, files: Path
+) -> None:
+    _book(
+        files / "calc.xlsx",
+        {
+            "D1": '=INDIRECT("A2",FALSE)',
+            "D2": '=SUM(INDIRECT("A2:A3",FALSE))',
+            "D3": '=INDIRECT("Data!A2",FALSE)',
+            "D4": '=INDIRECT("A1048577")',
+            "D5": '=INDIRECT("XFE1")',
+            "D6": '=INDIRECT("A0")',
+            "D7": '=INDIRECT("R2C1",FALSE)',
+            "D8": '=INDIRECT("A2",TRUE)',
+        },
+    )
+
+    data = await read_values(call, "D1:D8")
+
+    assert data["values"] == [["#REF!"]] * 6 + [[10], [10]]
+
+
 async def test_indirect_to_another_workbook_is_left_uncalculated(
     call: ToolCall, files: Path
 ) -> None:

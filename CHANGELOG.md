@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `INDIRECT` now returns `#REF!` for A1-style text read as R1C1 (for example,
+  `=INDIRECT("A1",FALSE)`) and for references outside the sheet (for example,
+  `=INDIRECT("A1048577")`), as Excel does.
+
 ## [2.5.8] - 2026-12-21
 
 ### Fixed
