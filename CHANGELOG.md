@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `LET` passes whole ranges and arrays on in a dynamic array formula. `=LET(x,A1:A5,x*2)` and
+  `=LET(x,A1:A5,SUM(x*2))` gave `#VALUE!` in the calculator, and `IF(ISBLANK(x),"-",x)` for an
+  `x` from `FILTER` was not calculated.
+
 ## [2.5.8] - 2026-12-21
 
 ### Fixed

@@ -114,6 +114,19 @@ async def test_spilled_cells_hold_the_results_and_read_back(call: ToolCall, numb
     assert formulas["values"] == [["=FILTER(Data!A2:B6,Data!B2:B6>4)"]]
 
 
+async def test_let_passes_whole_ranges_and_arrays_on(call: ToolCall, numbers: Path) -> None:
+    await call("write_range", **BOOK, sheet="Data", at="A4", rows=[[None]])
+    formulas = [
+        "=LET(qty,Data!B2:B6,qty*2)",
+        # Microsoft's example for LET: a dash for each blank cell of the filtered rows.
+        '=LET(least,4,found,FILTER(Data!A2:B6,Data!B2:B6>least),IF(ISBLANK(found),"-",found))',
+    ]
+    await call("write_range", **BOOK, sheet="Out", at="A1", rows=[formulas])
+
+    data = await call("read_range", **BOOK, sheet="Out")
+    assert data["values"] == [[10, "a", 5], [6, "-", 9], [18, "e", 7], [2], [14]]
+
+
 async def test_ordinary_formulas_stay_ordinary(call: ToolCall, numbers: Path) -> None:
     rows = [["=SUM(Data!B2:B6)", "=INDEX(Data!B2:B6,MATCH(9,Data!B2:B6,0))", "=Data!B2*2"]]
     await call("write_range", **BOOK, sheet="Out", at="A1", rows=rows)
