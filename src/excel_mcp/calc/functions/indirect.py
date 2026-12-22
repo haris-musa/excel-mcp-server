@@ -56,27 +56,16 @@ def indirect_target(engine: "Engine", ref_text: Node, a1: Node | None = None) ->
     body = ascii_digits(body)
     if a1 is not None and not to_bool(engine.scalar(a1)):
         converted = to_a1(body, engine.here.row, engine.here.col)
-        if converted == body and isinstance(parse_reference(body), Ref):
-            # A1-style text is not an R1C1 reference; a defined name is left alone.
+        if converted is not None:
+            body = converted
+        elif isinstance(parse_reference(body), Ref):
             raise FormulaError(REF)
-        body = converted
     target = parse_reference(body if qualifier is None else f"{qualifier}!{body}")
-    if isinstance(target, Ref) and not _within_sheet(target):
-        raise FormulaError(REF)
     here = engine.here
     target = bind(target, engine.workbook, here.sheet, here.row, here.col)
     if isinstance(target, Name) and not engine.is_defined(target):
         raise FormulaError(REF)
     return target
-
-
-def _within_sheet(ref: Ref) -> bool:
-    return (
-        (ref.top is None or 1 <= ref.top <= MAX_ROW)
-        and (ref.bottom is None or 1 <= ref.bottom <= MAX_ROW)
-        and (ref.left is None or 1 <= ref.left <= MAX_COLUMN)
-        and (ref.right is None or 1 <= ref.right <= MAX_COLUMN)
-    )
 
 
 @function("INDIRECT", kind="lazy")

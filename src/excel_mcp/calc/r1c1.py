@@ -14,17 +14,17 @@ _ROW = re.compile(rf"R{_NUMBER}", re.IGNORECASE | re.ASCII)
 _COLUMN = re.compile(rf"C{_NUMBER}", re.IGNORECASE | re.ASCII)
 
 
-def to_a1(text: str, row: int, col: int) -> str:
+def to_a1(text: str, row: int, col: int) -> str | None:
     """Convert "R2C3", "R[1]C[-1]:R5C6", "R2:R4" or "C3" as seen from the cell at (row, col).
 
-    Text that is not an R1C1 reference (a defined name) is returned unchanged.
+    None for text that is not an R1C1 reference, such as a defined name.
     """
     parts = text.split(":")
     if len(parts) > 2:
-        return text
+        return None
     converted = [_part(part, row, col) for part in parts]
     if any(kind is None for kind, _ in converted):
-        return text
+        return None
     kinds = {kind for kind, _ in converted}
     if len(kinds) > 1:
         raise FormulaError(REF)

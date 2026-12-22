@@ -9,6 +9,7 @@ from openpyxl.formula.tokenizer import Token, TokenizerError
 from openpyxl.utils.cell import column_index_from_string
 
 from excel_mcp.calc.values import ERRORS, REF, UncalculableError, number_literal
+from excel_mcp.refs import MAX_COLUMN, MAX_ROW
 from excel_mcp.structured import StructuredRef, parse_structured
 
 MAX_NESTING = 64  # Excel's limit on nested function calls
@@ -328,6 +329,16 @@ def parse_reference(text: str) -> Node:
     if body.upper() == "#REF!":
         return ErrorLiteral(REF.code)
     sheets = _sheets(qualifier) if qualifier is not None else ()
+    ref = _cells(sheets, body)
+    # Letters and digits past the last column or row can be a defined name, such as ZIP1.
+    if ref is not None and _on_sheet(ref):
+        return ref
+    if text.upper() in ERRORS:
+        return ErrorLiteral(text.upper())
+    return Name(sheets[0] if sheets else None, body.removeprefix("_xlpm."))
+
+
+def _cells(sheets: tuple[str, ...], body: str) -> Ref | None:
     if match := _RANGE.fullmatch(body):
         first = match.groups()[:4]
         last = match.groups()[5:9] if match[5] else first
@@ -346,9 +357,14 @@ def parse_reference(text: str) -> Node:
     if match := _ROWS.fullmatch(body):
         relative = not (match[1] and match[3])
         return Ref(sheets, int(match[2]), None, int(match[4]), None, relative)
-    if text.upper() in ERRORS:
-        return ErrorLiteral(text.upper())
-    return Name(sheets[0] if sheets else None, body.removeprefix("_xlpm."))
+    return None
+
+
+def _on_sheet(ref: Ref) -> bool:
+    rows, columns = (ref.top, ref.bottom), (ref.left, ref.right)
+    return all(row is None or 1 <= row <= MAX_ROW for row in rows) and all(
+        column is None or column <= MAX_COLUMN for column in columns
+    )
 
 
 def _ref(sheets: tuple[str, ...], first: tuple[str, ...], last: tuple[str, ...]) -> Ref:
