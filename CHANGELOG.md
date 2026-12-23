@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Concurrent writes from separate server processes to the same workbook are now serialized
+  with an OS file lock in addition to the in-process lock, preventing lost edits (#378).
+
 ## [2.5.8] - 2026-12-21
 
 ### Fixed

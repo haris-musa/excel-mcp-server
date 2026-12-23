@@ -85,6 +85,38 @@ async def test_concurrent_edits_are_not_lost(client: Client, sample: Path) -> No
     assert [sheet[f"A{row}"].value for row in range(1, 21)] == list(range(1, 21))
 
 
+def test_cross_process_concurrent_edits_are_not_lost(sample: Path) -> None:
+    import subprocess
+    import sys
+
+    worker = (
+        "import sys\n"
+        "from pathlib import Path\n"
+        "from excel_mcp.config import Limits\n"
+        "from excel_mcp.paths import PathPolicy\n"
+        "from excel_mcp.workspace import Workspace\n"
+        "root, name, col, start, stop = sys.argv[1:]\n"
+        "ws = Workspace(PathPolicy([Path(root)]), Limits(), allow_macro_workbooks=False)\n"
+        "for row in range(int(start), int(stop)):\n"
+        "    with ws.edit(name) as wb:\n"
+        "        wb['Report'][f'{col}{row}'] = f'{col}{row}'\n"
+    )
+    procs = [
+        subprocess.Popen(
+            [sys.executable, "-c", worker, str(sample.parent), sample.name, "A", "1", "11"]
+        ),
+        subprocess.Popen(
+            [sys.executable, "-c", worker, str(sample.parent), sample.name, "B", "1", "11"]
+        ),
+    ]
+    codes = [proc.wait(timeout=30) for proc in procs]
+    assert codes == [0, 0]
+
+    sheet = load_workbook(sample)["Report"]
+    assert [sheet[f"A{row}"].value for row in range(1, 11)] == [f"A{row}" for row in range(1, 11)]
+    assert [sheet[f"B{row}"].value for row in range(1, 11)] == [f"B{row}" for row in range(1, 11)]
+
+
 async def test_edits_keep_pictures(call: ToolCall, sample: Path) -> None:
     picture = io.BytesIO()
     PillowImage.new("RGB", (4, 4), "red").save(picture, format="PNG")
