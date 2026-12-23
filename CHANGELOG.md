@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `TEXTJOIN` now calculates with several delimiters, given as a range or an array, and takes
+  them in turn. For example, `=TEXTJOIN({"-","/"},TRUE,1,2,3)` returns `1-2/3` instead of
+  being left without a result.
+
 ## [2.5.8] - 2026-12-21
 
 ### Fixed

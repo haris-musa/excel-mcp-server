@@ -1,8 +1,10 @@
 """Text functions."""
 
 import re
+from itertools import cycle
 
 from excel_mcp.calc.functions.helpers import flat
+from excel_mcp.calc.functions.lookup import exact_extent
 from excel_mcp.calc.numberformat import format_value
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.textformat import format_fixed, format_number
@@ -96,10 +98,12 @@ def concatenate(*args: Scalar) -> str:
 
 @function("TEXTJOIN")
 def textjoin(delimiter: Value, ignore_empty: Value, *args: Value) -> str:
-    separator = to_text(delimiter)
+    # Excel takes several delimiters in turn, starting again after the last one.
+    separators = [to_text(v) for v in exact_extent(delimiter).flat()]
     skip = to_bool(ignore_empty)
-    items = [to_text(v) for v in flat(args)]
-    return _joined(separator, [i for i in items if i or not skip])
+    items = [i for i in (to_text(v) for v in flat(args)) if i or not skip]
+    pieces = [piece for pair in zip(items, cycle(separators), strict=False) for piece in pair]
+    return _joined("", pieces[:-1])
 
 
 def joined_length(separator: str, items: list[str]) -> int:
