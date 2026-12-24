@@ -77,6 +77,40 @@ async def test_zero_and_decimals_below_one_are_numbers(
     assert [cell.value for cell in _sheet(files)[1]] == [0, 0.5, 0, -7, 1000.0]
 
 
+async def test_scientific_notation_with_signed_zero_padded_exponents(
+    call: ToolCall, sample: Path, files: Path
+) -> None:
+    await _import(
+        call,
+        files,
+        "1e-05,-1.23E+03,2.5e+00,0.05e-02,007e-05,-007E+03\r\n",
+    )
+    sheet = _sheet(files)
+    assert [cell.value for cell in sheet[1]] == [
+        1e-05,
+        -1230.0,
+        2.5,
+        0.0005,
+        "007e-05",
+        "-007E+03",
+    ]
+    assert [cell.number_format for cell in sheet[1][:4]] == ["0.00E+00"] * 4
+    assert [cell.data_type for cell in sheet[1][4:]] == ["s", "s"]
+
+    await call(
+        "import_csv",
+        path="sales.xlsx",
+        csv_path=_csv(files, "1,25E-04;007E-04\r\n", "eu-sci.csv"),
+        sheet="EuSci",
+        delimiter="semicolon",
+        decimal=",",
+    )
+    eu_sheet = _sheet(files, "EuSci")
+    assert [cell.value for cell in eu_sheet[1]] == [0.000125, "007E-04"]
+    assert eu_sheet["A1"].number_format == "0.00E+00"
+    assert eu_sheet["B1"].data_type == "s"
+
+
 @pytest.mark.parametrize(
     ("order", "text", "expected"),
     [
