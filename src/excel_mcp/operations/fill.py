@@ -2,6 +2,8 @@
 
 import calendar
 import datetime as dt
+import math
+from fractions import Fraction
 from typing import Literal
 
 from openpyxl.utils.datetime import to_excel
@@ -123,7 +125,10 @@ def _limit(series: Series, stop: str | float | None, unit: DateUnit) -> float | 
         return float(to_excel(date))
     if isinstance(stop, str):
         raise InvalidArgumentError("For a number series, stop is a number.")
-    return float(stop)
+    value = float(stop)
+    if not math.isfinite(value):
+        raise InvalidArgumentError("For a number series, stop is a finite number.")
+    return value
 
 
 def _values(
@@ -131,39 +136,111 @@ def _values(
 ) -> list[int | float | dt.date]:
     """The seed and its successors, up to ``count`` values and not past ``limit``."""
     if series == "date":
-        if not isinstance(seed, dt.date):
-            raise InvalidArgumentError("A date series starts from a date cell.")
-        if step != int(step):
-            raise InvalidArgumentError("A date series needs a whole-number step.")
+        return _date_values(seed, step, unit, count, limit)
+    if series == "copy":
+        raise InvalidArgumentError("Copy fill does not generate a series.")
+    return _number_values(seed, series, step, count, limit)
+
+
+def _date_values(
+    seed: object, step: float, unit: DateUnit, count: int, limit: float | None
+) -> list[int | float | dt.date]:
+    if not isinstance(seed, dt.date):
+        raise InvalidArgumentError("A date series starts from a date cell.")
+    if not math.isfinite(step) or step != int(step):
+        raise InvalidArgumentError("A date series needs a whole-number step.")
+    whole_step = int(step)
+    rising = count > 1 and whole_step >= 0
+    values: list[int | float | dt.date] = []
+    for index in range(count):
         try:
-            values: list[int | float | dt.date] = [
-                _add_dates(seed, unit, int(step) * index) for index in range(count)
-            ]
+            value = _add_dates(seed, unit, whole_step * index)
         except (OverflowError, ValueError):
+            if limit is not None and index > 0:
+                break
             raise InvalidArgumentError(
                 "The series goes past the last date a cell can hold."
             ) from None
-        numbers = [float(to_excel(value)) for value in values]
-    else:
-        if isinstance(seed, bool) or not isinstance(seed, int | float):
-            raise InvalidArgumentError("A number series starts from a number cell.")
-        if series == "growth" and step == 0:
-            raise InvalidArgumentError("A growth series needs a step other than 0.")
-        try:
-            numbers = [
-                float(f"{seed + step * index if series == 'linear' else seed * step**index:.15g}")
-                for index in range(count)
-            ]
-        except OverflowError:
-            raise InvalidArgumentError("The series grows too large for a cell.") from None
-        values = [int(n) if n == int(n) and abs(n) < 1e15 else n for n in numbers]
-    if limit is None:
-        return values
-    rising = len(numbers) > 1 and numbers[1] >= numbers[0]
-    for index, number in enumerate(numbers):
-        if number > limit if rising else number < limit:
-            return values[:index]
+        number = float(to_excel(value))
+        if limit is not None and (number > limit if rising else number < limit):
+            break
+        values.append(value)
     return values
+
+
+def _number_values(
+    seed: object,
+    series: Literal["linear", "growth"],
+    step: float,
+    count: int,
+    limit: float | None,
+) -> list[int | float | dt.date]:
+    if isinstance(seed, bool) or not isinstance(seed, int | float):
+        raise InvalidArgumentError("A number series starts from a number cell.")
+    if series == "growth" and step == 0:
+        raise InvalidArgumentError("A growth series needs a step other than 0.")
+    if count <= 0:
+        return []
+    raw0, n0 = _number_step(seed, series, step, 0, 0.0)
+    if not math.isfinite(n0):
+        raise InvalidArgumentError("The series grows too large for a cell.")
+    if not math.isfinite(step):
+        raise InvalidArgumentError("The series grows too large for a cell.")
+    if count == 1:
+        if limit is not None and n0 < limit:
+            return []
+        return [_cell_number(n0)]
+    raw1, n1 = _number_step(seed, series, step, 1, raw0)
+    rising = n1 >= n0
+    if limit is not None and (n0 > limit if rising else n0 < limit):
+        return []
+    values: list[int | float | dt.date] = [_cell_number(n0)]
+    prev_raw = raw0
+    for index in range(1, count):
+        raw, number = (
+            (raw1, n1) if index == 1 else _number_step(seed, series, step, index, prev_raw)
+        )
+        if not math.isfinite(number):
+            if limit is not None and (number > limit if rising else number < limit):
+                break
+            raise InvalidArgumentError("The series grows too large for a cell.")
+        if limit is not None and (number > limit if rising else number < limit):
+            break
+        values.append(_cell_number(number))
+        prev_raw = raw
+    return values
+
+
+def _number_step(
+    seed: int | float,
+    series: Literal["linear", "growth"],
+    step: float,
+    index: int,
+    prev_raw: float,
+) -> tuple[float, float]:
+    """Compute ``(raw, rounded)`` for ``index``, falling back to stepping from ``prev_raw``."""
+    try:
+        if series == "linear":
+            raw = float(seed + step * index)
+        else:
+            raw = 0.0 if seed == 0 else float(seed * step**index)
+    except OverflowError:
+        raw = math.nan
+    if not math.isfinite(raw) and index > 0:
+        if series == "linear":
+            exact = Fraction(seed) + Fraction(step) * index
+            try:
+                raw = float(exact)
+            except OverflowError:
+                raw = math.inf if exact > 0 else -math.inf
+        else:
+            raw = prev_raw * step
+    rounded = float(f"{raw:.15g}") if math.isfinite(raw) else raw
+    return raw, rounded
+
+
+def _cell_number(number: float) -> int | float:
+    return int(number) if abs(number) < 1e15 and number == int(number) else number
 
 
 def _add_dates(seed: dt.date, unit: DateUnit, amount: int) -> dt.date:
