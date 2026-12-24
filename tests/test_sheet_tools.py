@@ -40,6 +40,21 @@ async def test_an_unexpected_exception_is_logged_and_reported_without_details(
     assert load_workbook(sample).sheetnames == ["Data", "Report"]
 
 
+async def test_rename_sheet_case_only_and_same_name(
+    call: ToolCall, call_error: ToolCall, sample: Path
+) -> None:
+    # Excel allows changing only the case of a sheet's own name; the sheet
+    # itself must not count as the conflicting existing sheet.
+    await call("rename_sheet", path="sales.xlsx", sheet="Data", new_name="DATA")
+    assert load_workbook(sample).sheetnames == ["DATA", "Report"]
+    await call("rename_sheet", path="sales.xlsx", sheet="DATA", new_name="DATA")
+    assert load_workbook(sample).sheetnames == ["DATA", "Report"]
+    # Another sheet's name is still refused, whatever the case.
+    assert "already exists" in await call_error(
+        "rename_sheet", path="sales.xlsx", sheet="DATA", new_name="report"
+    )
+
+
 async def test_sheet_name_rules(call_error: ToolCall, sample: Path) -> None:
     assert "already exists" in await call_error("create_sheet", path="sales.xlsx", new_name="data")
     assert "cannot contain" in await call_error("create_sheet", path="sales.xlsx", new_name="a/b")
