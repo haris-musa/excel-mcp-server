@@ -188,6 +188,8 @@ def update_filter(
         else:
             sort.ref = str(sort_area)
             for condition in sort.sortCondition:
+                if not condition.ref:
+                    continue
                 moved = edit.range(parse_range(condition.ref))
                 condition.ref = str(moved) if moved else str(sort_area)
     auto_filter.ref = str(new)
