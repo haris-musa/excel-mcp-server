@@ -5,6 +5,9 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.comments import Comment
 from openpyxl.styles import Font
 
+from excel_mcp.errors import InvalidArgumentError
+from excel_mcp.operations.columns import find_column
+from excel_mcp.refs import CellRange
 from tests.conftest import ToolCall
 
 pytestmark = pytest.mark.anyio
@@ -254,3 +257,19 @@ async def test_text_order_matches_excel(call: ToolCall, files: Path) -> None:
         "Zz",
         "zz",
     ]
+
+
+def test_find_column_blank_header_is_not_named_none() -> None:
+    # A blank header cell must not match the column name "None" (the text of
+    # Python's None): sorting/filtering by "None" would silently pick the
+    # blank-headed column instead of reporting an unknown column.
+    sheet = Workbook().worksheets[0]
+    sheet.append(["Name", None, "City"])
+    area = CellRange(1, 1, 5, 3)
+    with pytest.raises(InvalidArgumentError, match="is not in"):
+        find_column(sheet, area, "None", has_header=True)
+    # A header that really reads "None" still matches, blank neighbours aside.
+    sheet["A1"] = "None"
+    assert find_column(sheet, area, "none", has_header=True) == 1
+    # Column letters are read with the same trimming as header names.
+    assert find_column(sheet, area, " B ", has_header=True) == 2
