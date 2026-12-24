@@ -64,7 +64,7 @@ def delete_pivot(sheet: Worksheet, name: str, max_cells: int) -> PivotInfo:
     """Remove a PivotTable and the cells it filled."""
     pivots = sheet_pivots(sheet)
     for pivot in pivots:
-        if pivot.name.casefold() == name.strip().casefold():
+        if pivot.name.strip().casefold() == name.strip().casefold():
             check_pivot_removal(sheet, pivot.name)
             info = PivotInfo(name=pivot.name, range=pivot.location.ref, source=_source(pivot))
             pivots.remove(pivot)

@@ -263,3 +263,30 @@ async def test_a_source_beyond_the_range_limit_still_makes_a_pivot(
         ["Group 2", 3333 * 9],
         ["Grand Total", 10_000 * 9],
     ]
+
+
+async def test_whitespace_padded_pivot_name_is_normalized_and_deletable(
+    call: ToolCall, sample: Path
+) -> None:
+    created = await call(
+        "create_pivot_table",
+        **PIVOT,
+        name=" P1 ",
+        row_fields=["Region"],
+        value_fields=[{"field": "Units"}],
+    )
+    assert created["name"] == "P1"
+    await call("delete_pivot_table", path="sales.xlsx", sheet="Report", name=" P1 ")
+
+    # Also handle pre-existing workbooks whose stored PivotTable name has surrounding spaces.
+    await call(
+        "create_pivot_table",
+        **PIVOT,
+        name="P2",
+        row_fields=["Region"],
+        value_fields=[{"field": "Units"}],
+    )
+    book = load_workbook(sample)
+    book["Report"]._pivots[0].name = " P2 "  # pyright: ignore[reportAttributeAccessIssue]
+    book.save(sample)
+    await call("delete_pivot_table", path="sales.xlsx", sheet="Report", name=" P2 ")

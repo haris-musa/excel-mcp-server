@@ -97,7 +97,7 @@ def find_source(
     sheet = get_sheet(workbook, sheet_name)
     wanted = name.strip().casefold()
     tables = [t for t in sheet.tables.values() if t.displayName.casefold() == wanted]
-    pivots = [p for p in sheet_pivots(sheet) if p.name.casefold() == wanted]
+    pivots = [p for p in sheet_pivots(sheet) if p.name.strip().casefold() == wanted]
     if len(tables) + len(pivots) == 1:
         return sheet, (tables or pivots)[0]
     if tables and pivots:
