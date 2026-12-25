@@ -28,6 +28,7 @@ from excel_mcp.text_budget import CHARS_PER_CELL, TextBudget
 from excel_mcp.values import CellValue, date_number_format, to_cell, to_json, typed_value
 from excel_mcp.workspace import sheet_names
 from excel_mcp.xlfn import display_formula
+from excel_mcp.xlsb.worksheet import BinaryWorksheet
 
 
 class RangeData(BaseModel):
@@ -107,6 +108,9 @@ def used_range(sheet: Worksheet) -> CellRange:
 
 def streamed_cells(sheet: ReadOnlyWorksheet) -> Iterator[tuple[int, int, object]]:
     """Cells that hold a value as (row, column, value), row by row, in constant memory."""
+    if isinstance(sheet, BinaryWorksheet):
+        yield from sheet.stored_values()
+        return
     # A wrong <dimension> in the file would otherwise cut the pass short.
     sheet.reset_dimensions()
     for row_number, row in enumerate(sheet.iter_rows(values_only=True), start=1):

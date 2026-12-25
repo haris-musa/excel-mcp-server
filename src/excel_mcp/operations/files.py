@@ -20,6 +20,7 @@ from excel_mcp.formulas import check_formula
 from excel_mcp.upload_links import RemovedLink, neutralise_links
 from excel_mcp.upload_scan import scan_package
 from excel_mcp.workspace import close_workbook
+from excel_mcp.xlsb import is_binary_package
 
 
 def encode_file(path: Path) -> str:
@@ -49,6 +50,11 @@ def decode_workbook(content_base64: str, limits: Limits) -> Upload:
         raise LimitExceededError(f"File is {len(content):,} bytes; the limit is {max_bytes:,}.")
     if not zipfile.is_zipfile(io.BytesIO(content)):
         raise InvalidArgumentError("The uploaded content is not an .xlsx/.xlsm workbook.")
+    if is_binary_package(io.BytesIO(content)):
+        raise InvalidArgumentError(
+            "The uploaded content is a binary workbook (.xlsb), which cannot be uploaded. Save it "
+            "as .xlsx in Excel."
+        )
     # The first pass validates the whole package, so it is only rewritten once it is safe.
     for _ in scan_package(content, limits, check_links=False):
         pass

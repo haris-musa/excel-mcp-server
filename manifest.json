@@ -239,7 +239,7 @@
     },
     {
       "name": "read_vba",
-      "description": "Show the VBA macro code in an .xlsm or .xltm workbook, module by module."
+      "description": "Show the VBA macro code in an .xlsm, .xltm or .xlsb workbook, module by module."
     }
   ],
   "tools_generated": false,

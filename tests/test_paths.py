@@ -45,12 +45,40 @@ def test_symlink_escape_is_rejected(tmp_path: Path) -> None:
         pytest.skip("symlinks are not available")
     with pytest.raises(PathNotAllowedError, match="outside"):
         PathPolicy([root]).resolve("link/book.xlsx")
+    with pytest.raises(PathNotAllowedError, match="outside"):
+        PathPolicy([root]).resolve_readable("link/book.xlsb")
 
 
 @pytest.mark.parametrize("raw", ["notes.txt", "script.py", "book.xls", "book.csv", "book"])
 def test_non_excel_files_are_rejected(tmp_path: Path, raw: str) -> None:
     with pytest.raises(PathNotAllowedError, match="Excel file"):
         PathPolicy([tmp_path]).resolve(raw)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "",
+        "a\x00b.xlsb",
+        "../outside.xlsb",
+        "a/../../outside.xlsb",
+        "nul.xlsb",
+        "reports/COM1.xlsb",
+        "book.xlsb:stream",
+        "book.xlsb::$DATA",
+        "book.xls",
+    ],
+)
+def test_binary_workbooks_pass_the_same_checks(tmp_path: Path, raw: str) -> None:
+    with pytest.raises(PathNotAllowedError):
+        PathPolicy([tmp_path]).resolve_readable(raw)
+
+
+def test_binary_workbooks_are_only_readable(tmp_path: Path) -> None:
+    policy = PathPolicy([tmp_path])
+    assert policy.resolve_readable("book.xlsb") == tmp_path.resolve() / "book.xlsb"
+    with pytest.raises(PathNotAllowedError, match="binary workbook"):
+        policy.resolve("book.xlsb")
 
 
 @pytest.mark.parametrize("raw", ["", "   ", "a\x00b.xlsx"])
@@ -121,6 +149,8 @@ def test_network_and_device_paths_are_rejected_confined_or_not(tmp_path: Path, r
     for policy in (PathPolicy([tmp_path]), PathPolicy([])):
         with pytest.raises(PathNotAllowedError, match=r"(network|device) path"):
             policy.resolve(raw)
+        with pytest.raises(PathNotAllowedError, match=r"(network|device) path"):
+            policy.resolve_readable(raw.replace(".xlsx", ".xlsb"))
         with pytest.raises(PathNotAllowedError, match=r"(network|device) path"):
             policy.resolve_image(raw.replace(".xlsx", ".png"))
         with pytest.raises(PathNotAllowedError, match=r"(network|device) path"):

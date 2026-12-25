@@ -177,12 +177,15 @@ def _slim_schema(schema: dict[str, Any]) -> None:
     """Drop generated titles and keywords the model does not need, and turn ``X | null`` into ``X``.
 
     Unknown fields are rejected on the server, an absent optional
-    boolean or list is false or empty anyway, and a count or size is obviously not negative.
+    boolean or list is false or empty anyway, an absent object has the defaults that its own
+    fields list, and a count or size is obviously not negative.
     """
     schema.pop("title", None)
     if schema.get("additionalProperties") is False:
         del schema["additionalProperties"]
     if schema.get("default") is False or schema.get("default") == []:
+        del schema["default"]
+    if "$ref" in schema and isinstance(schema.get("default"), dict):
         del schema["default"]
     if schema.get("exclusiveMinimum") == 0:
         del schema["exclusiveMinimum"]

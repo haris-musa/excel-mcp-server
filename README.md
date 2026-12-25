@@ -76,9 +76,9 @@ Excel**, and runs on Windows, macOS and Linux.
 - Optional folder confinement, a formula safety check, read-only mode, localhost-only HTTP by
   default, and atomic saves that never leave a half-written file
 
-Works with `.xlsx`, `.xlsm` (macros are preserved), `.xltx` and `.xltm` files. Existing
-threaded comments, shapes, form controls and other content the tools cannot edit are kept as
-they are.
+Works with `.xlsx`, `.xlsm` (macros are preserved), `.xltx` and `.xltm` files, and reads the
+saved values of `.xlsb` (Excel Binary Workbook) files. Existing threaded comments,
+shapes, form controls and other content the tools cannot edit are kept as they are.
 
 ## Quick start
 
@@ -342,6 +342,13 @@ Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 - Functions Excel added after 2007 (`IFS`, `XLOOKUP`, `STDEV.S`, `SORT`, ...) are written
   with the `_xlfn.` prefix Excel expects, wherever formulas are stored (cells, copied and
   sorted cells, conditional formats, data validation, defined names).
+- `.xlsb` files are read-only and only their saved values are read: `describe_workbook`,
+  `read_range`, `find_cells`, `export_csv` and `read_vba` open them. Formula cells give the
+  results Excel last saved, never recalculated ones. When the file says it was saved before
+  Excel finished calculating, only `describe_workbook` warns that they may be out of date.
+  `#SPILL!`, `#CALC!` and other errors newer than Excel 2007 read as `#VALUE!`, which is how
+  the file stores them. The formulas themselves, defined names and the details
+  `describe_sheet` lists are not read. To edit one, save it as `.xlsx` in Excel.
 - Legacy `.xls` files are not supported; use `import_csv` for CSV files.
 - PivotTables are created from a snapshot and can use text, number and date columns of up to
   3,000,000 cells (`--max-pivot-cells`); Excel refreshes them from the live source data. They support number formats,

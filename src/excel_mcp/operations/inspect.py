@@ -29,9 +29,10 @@ from excel_mcp.operations.workbook_settings import (
     read_properties,
     structure_protected,
 )
-from excel_mcp.paths import EXCEL_SUFFIXES
+from excel_mcp.paths import BINARY_SUFFIXES, EXCEL_SUFFIXES
 from excel_mcp.workspace import streamed_worksheets
 from excel_mcp.xlfn import display_operand
+from excel_mcp.xlsb.workbook import BinaryWorkbook
 
 MAX_LISTED = 200
 _VISIBILITY: dict[str, Literal["visible", "hidden", "very_hidden"]] = {
@@ -57,6 +58,7 @@ class WorkbookInfo(BaseModel):
     doc_properties: PropertiesInfo = PropertiesInfo()
     calculation: CalculationInfo = CalculationInfo()
     structure_protected: bool = False
+    note: str | None = None
 
 
 class DataValidationInfo(BaseModel):
@@ -137,7 +139,18 @@ def describe_workbook(
         doc_properties=read_properties(workbook, company),
         calculation=read_calculation(workbook),
         structure_protected=structure_protected(workbook),
+        note=_binary_note(workbook) if isinstance(workbook, BinaryWorkbook) else None,
     )
+
+
+def _binary_note(workbook: BinaryWorkbook) -> str:
+    """What the description of an .xlsb workbook leaves out, so that nobody takes it as absent."""
+    note = "Binary workbook, read-only here: formula cells show their saved results."
+    if workbook.partly_calculated:
+        note += " It was saved before Excel finished calculating, so they may be out of date."
+    if workbook.unlisted_names:
+        note += f" Defined names not listed: {workbook.unlisted_names}."
+    return note
 
 
 def describe_sheet(sheet: Worksheet) -> SheetDetails:
@@ -193,7 +206,7 @@ def list_workbooks(directory: Path, recursive: bool, limit: int) -> list[Path]:
     found = (
         path
         for path in directory.glob(pattern)
-        if path.suffix.lower() in EXCEL_SUFFIXES
+        if path.suffix.lower() in EXCEL_SUFFIXES | BINARY_SUFFIXES
         and path.is_file()
         and not path.name.startswith(("~$", ".~"))
     )
