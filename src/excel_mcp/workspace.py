@@ -4,6 +4,7 @@ import io
 import os
 import tempfile
 import threading
+import time
 import zipfile
 import zlib
 from collections.abc import Iterator
@@ -44,10 +45,12 @@ from excel_mcp.lazy_edit import LazyEdit
 from excel_mcp.lazy_workbook import Parts, held_cells, load_lazy
 from excel_mcp.package import lazy_records
 from excel_mcp.paths import BINARY_SUFFIXES, MACRO_SUFFIXES, TEMPLATE_SUFFIXES, PathPolicy
+from excel_mcp.process_lock import process_lock
 from excel_mcp.values import text_length
 from excel_mcp.xlsb import DamagedError, is_binary_package, load_binary
 from excel_mcp.zip_limits import check_expansion, too_large
 
+_REPLACE_SECONDS = 1.0
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 # The cells loaded by the edit this call is part of, which reads it makes for results share.
 _edit_budget: ContextVar[CellBudget | None] = ContextVar("edit_budget", default=None)
@@ -132,7 +135,7 @@ class Workspace:
 
     def store_csv(self, raw_path: str, content: bytes, *, overwrite: bool) -> Path:
         path = self.paths.resolve_csv(raw_path)
-        with self._write_lock:
+        with self._writing(path):
             self._check_overwrite(path, overwrite)
             write_atomically(path, content)
         return path
@@ -229,7 +232,7 @@ class Workspace:
     @contextmanager
     def edit(self, raw_path: str) -> Iterator[Workbook]:
         """Open a workbook and save it only if the block finishes without error."""
-        with self._write_lock:
+        with self._writing(self.resolve(raw_path)):
             path = self.resolve_existing(raw_path)
             budget = CellBudget(self.limits.max_loaded_cells)
             workbook, lazy = self._load_for_edit(path, budget)
@@ -267,7 +270,7 @@ class Workspace:
         workbook.template = path.suffix.lower() in TEMPLATE_SUFFIXES
         if macro_enabled:
             macros.store_project(workbook, macros.new_project(workbook))
-        with self._write_lock:
+        with self._writing(path):
             try:
                 self._check_overwrite(path, overwrite)
                 save_atomically(workbook, path, self.limits.max_file_bytes)
@@ -285,10 +288,16 @@ class Workspace:
             self._check_macro_target(path, "Uploads cannot be stored as macro-enabled workbooks")
         else:
             content = macros.without_macros(content)
-        with self._write_lock:
+        with self._writing(path):
             self._check_overwrite(path, overwrite)
             write_atomically(path, content)
         return path
+
+    @contextmanager
+    def _writing(self, path: Path) -> Iterator[None]:
+        """Let one edit at a time through, here and in other server processes."""
+        with self._write_lock, process_lock(path):
+            yield
 
     def _check_macro_target(self, path: Path, problem: str) -> None:
         if path.suffix.lower() in MACRO_SUFFIXES and not self.allow_macro_workbooks:
@@ -423,11 +432,25 @@ def write_atomically(path: Path, content: bytes) -> None:
     try:
         with os.fdopen(handle, "wb") as file:
             file.write(content)
-        temp_path.replace(path)
+        _swap_in(temp_path, path)
     except OSError as error:
         raise WorkbookError(f"Could not save the workbook: {error.strerror}.") from None
     finally:
         temp_path.unlink(missing_ok=True)
+
+
+def _swap_in(temp_path: Path, path: Path) -> None:
+    """Replace ``path``. Windows refuses while a virus scanner or indexer has the file open,
+    which it does for a moment after each save, so a refusal only counts if it lasts."""
+    deadline = time.monotonic() + _REPLACE_SECONDS
+    while True:
+        try:
+            temp_path.replace(path)
+            return
+        except PermissionError:
+            if os.name != "nt" or time.monotonic() > deadline:
+                raise
+            time.sleep(0.02)
 
 
 def close_workbook(workbook: Workbook) -> None:

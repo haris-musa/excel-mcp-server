@@ -17,7 +17,7 @@ DateOrder = Literal["ymd", "dmy", "mdy"]
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 _ISO_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?", re.ASCII)
 _NUMERIC_DATE = re.compile(r"(\d{1,2})([/.-])(\d{1,2})\2(\d{4})", re.ASCII)
-_LEADING_ZERO = re.compile(r"(?<![\d.,eE])0\d", re.ASCII)
+_LEADING_ZERO = re.compile(r"(?<![\d.,])0\d", re.ASCII)
 _EXCEL_PRECISION = 15
 
 Typed = tuple[CellValue | dt.date | dt.datetime, str | None]
@@ -41,9 +41,10 @@ def _number(text: str, decimal: str) -> Typed | None:
     That is leading zeros ('007') and more than 15 digits, which Excel rounds. A leading '+'
     also stays text, as every field that starts like a formula does.
     """
-    if text.startswith("+") or _LEADING_ZERO.search(text):
+    mantissa = re.split("[eE]", text, maxsplit=1)[0]
+    if text.startswith("+") or _LEADING_ZERO.search(mantissa):
         return None
-    if sum(c.isdigit() for c in re.split("[eE]", text)[0]) > _EXCEL_PRECISION:
+    if sum(c.isdigit() for c in mantissa) > _EXCEL_PRECISION:
         return None
     reading = read_number(text, decimal)
     return None if reading is None else (number_value(reading), reading.number_format)

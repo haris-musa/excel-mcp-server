@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from openpyxl.cell import Cell
-from openpyxl.utils import get_column_letter
+from openpyxl.utils import column_index_from_string, get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.calc.parser import Call, Name, Node, Ref, parse_reference, split_sheet
@@ -55,7 +55,11 @@ def indirect_target(engine: "Engine", ref_text: Node, a1: Node | None = None) ->
     qualifier, body = split_sheet(text)
     body = ascii_digits(body)
     if a1 is not None and not to_bool(engine.scalar(a1)):
-        body = to_a1(body, engine.here.row, engine.here.col)
+        converted = to_a1(body, engine.here.row, engine.here.col)
+        if converted is not None:
+            body = converted
+        elif isinstance(parse_reference(body), Ref):
+            raise FormulaError(REF)
     target = parse_reference(body if qualifier is None else f"{qualifier}!{body}")
     here = engine.here
     target = bind(target, engine.workbook, here.sheet, here.row, here.col)
@@ -132,9 +136,10 @@ def _prefix(value: Scalar, stored: Cell | None) -> str:
 
 
 def _width(sheet: Worksheet, col: int) -> float:
-    dimension = sheet.column_dimensions.get(get_column_letter(col))
-    if dimension is not None and (dimension.width or dimension.hidden):
-        raise UncalculableError("CELL width of a resized column")
+    for dimension in sheet.column_dimensions.values():
+        first = dimension.min or column_index_from_string(dimension.index)
+        if first <= col <= (dimension.max or first) and (dimension.width or dimension.hidden):
+            raise UncalculableError("CELL width of a resized column")
     return float(_DEFAULT_COLUMN_WIDTH)
 
 

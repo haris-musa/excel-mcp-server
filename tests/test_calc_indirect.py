@@ -3,7 +3,8 @@
 from pathlib import Path
 
 import pytest
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
+from openpyxl.workbook.defined_name import DefinedName
 
 from excel_mcp.calc.r1c1 import to_a1
 from excel_mcp.calc.values import FormulaError
@@ -25,10 +26,12 @@ pytestmark = pytest.mark.anyio
         ("R3", "3:3"),
         ("C3", "C:C"),
         ("C[1]:C[2]", "D:E"),
-        ("Rate", "Rate"),
+        ("C:C", "C:C"),
+        ("Rate", None),
+        ("A1", None),
     ],
 )
-def test_r1c1_references_become_a1(text: str, expected: str) -> None:
+def test_r1c1_references_become_a1(text: str, expected: str | None) -> None:
     assert to_a1(text, 5, 3) == expected
 
 
@@ -71,6 +74,57 @@ async def test_indirect_reads_cells_named_by_text(call: ToolCall, files: Path) -
     assert data["values"] == [[11], [20], [7], [30], [10], ["label"], ["#REF!"], ["#REF!"], [11]]
 
 
+async def test_indirect_refuses_the_wrong_style_and_cells_off_the_sheet(
+    call: ToolCall, files: Path
+) -> None:
+    _book(
+        files / "calc.xlsx",
+        {
+            "D1": '=INDIRECT("A2",FALSE)',
+            "D2": '=SUM(INDIRECT("A2:A3",FALSE))',
+            "D3": '=INDIRECT("Data!A2",FALSE)',
+            "D4": '=INDIRECT("A1048577")',
+            "D5": '=INDIRECT("XFE1")',
+            "D6": '=INDIRECT("A0")',
+            "D7": '=INDIRECT("R2C1",FALSE)',
+            "D8": '=INDIRECT("A2",TRUE)',
+        },
+    )
+
+    data = await read_values(call, "D1:D8")
+
+    assert data["values"] == [["#REF!"]] * 6 + [[10], [10]]
+
+
+async def test_a_column_that_reads_the_same_in_both_styles_is_a_reference(
+    call: ToolCall, files: Path
+) -> None:
+    _book(files / "calc.xlsx", {"C1": "=SUM(INDIRECT(\"'My Sheet'!C:C\",FALSE))"})
+    workbook = load_workbook(files / "calc.xlsx")
+    workbook["My Sheet"]["C4"] = 15
+    workbook.save(files / "calc.xlsx")
+
+    data = await read_values(call, "C1")
+
+    assert data["values"] == [[15]]
+
+
+async def test_a_name_that_looks_like_a_cell_past_the_last_column_is_a_name(
+    call: ToolCall, files: Path
+) -> None:
+    _book(
+        files / "calc.xlsx",
+        {"D1": "=ZIP1", "D2": '=INDIRECT("ZIP1")', "D3": '=INDIRECT("ZIP1",FALSE)'},
+    )
+    workbook = load_workbook(files / "calc.xlsx")
+    workbook.defined_names["ZIP1"] = DefinedName("ZIP1", attr_text="Data!$A$2")
+    workbook.save(files / "calc.xlsx")
+
+    data = await read_values(call, "D1:D3")
+
+    assert data["values"] == [[10], [10], [10]]
+
+
 async def test_indirect_to_another_workbook_is_left_uncalculated(
     call: ToolCall, files: Path
 ) -> None:
@@ -100,6 +154,28 @@ async def test_cell_reports_what_excel_would(call: ToolCall, files: Path) -> Non
     data = await read_values(call, "D1:D8")
 
     assert data["values"] == [["$A$2"], [302], [20], ["lvb"], ["#VALUE!"], [8], [1], ["G"]]
+
+
+async def test_cell_width_inside_a_resized_column_span_is_left_uncalculated(
+    call: ToolCall, files: Path
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet.title = "Data"
+    sheet["D1"], sheet["D2"], sheet["D3"] = (
+        '=CELL("width",H1)',
+        '=CELL("width",B1)',
+        '=CELL("width",C1)',
+    )
+    # Excel stores A:C resized together as one <col min="1" max="3"> entry.
+    span = sheet.column_dimensions["A"]
+    span.min, span.max, span.width = 1, 3, 20
+    workbook.save(files / "calc.xlsx")
+
+    data = await read_values(call, "D1:D3")
+
+    assert data["values"] == [[8]]
+    assert set(data["uncalculated"]) == {"D2", "D3"}
 
 
 async def test_cell_filename_shows_the_path_the_server_shows(call: ToolCall, files: Path) -> None:
