@@ -6,13 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- `rename_sheet` no longer refuses a case-only rename (such as `Data` to `DATA`) or
-  renaming a sheet to its current name with "already exists": the sheet itself no
-  longer counts as the conflicting sheet. Renaming to another sheet's name is still
-  refused, whatever the case.
-
 ## [2.5.8] - 2026-12-21
 
 ### Fixed
