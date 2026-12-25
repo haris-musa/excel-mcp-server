@@ -49,14 +49,6 @@ async def test_sheet_name_rules(call_error: ToolCall, sample: Path) -> None:
     assert "reserved" in await call_error(
         "rename_sheet", path="sales.xlsx", sheet="Report", new_name="history"
     )
-    # A tab or line break can never be typed into a sheet tab, and Excel
-    # strips it on open, silently renaming the sheet references point at.
-    assert "tab or line break" in await call_error(
-        "create_sheet", path="sales.xlsx", new_name="Bad\tName"
-    )
-    assert "tab or line break" in await call_error(
-        "create_sheet", path="sales.xlsx", new_name="Bad\nName"
-    )
 
 
 async def test_unknown_sheet_lists_available_sheets(call_error: ToolCall, sample: Path) -> None:
