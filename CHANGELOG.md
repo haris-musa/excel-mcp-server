@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Creating or renaming a sheet to "History" (in any case) or to a name holding a
+  tab or line break is now refused, as Excel refuses both, instead of writing a
+  sheet Excel renames or repairs on open.
+
 ## [2.5.8] - 2026-12-21
 
 ### Fixed
