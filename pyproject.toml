@@ -64,6 +64,7 @@ dev = [
     "pyright>=1.1.414",
     "pytest>=9.1",
     "pytest-timeout>=2.4.0",
+    "pytest-xdist>=3.8",
     "ruff>=0.16",
 ]
 
