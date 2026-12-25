@@ -7,7 +7,7 @@ values, when an operator or a function that expects single values receives a ran
 for functions that only exist for arrays. The rules come from what Excel itself writes.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from excel_mcp.calc import functions as functions
 from excel_mcp.calc.parser import (
@@ -70,21 +70,51 @@ _EVALUATED_AS_ARRAYS = frozenset(
     ["TRANSPOSE", "MAP", "BYROW", "BYCOL", "REDUCE", "SCAN", "MAKEARRAY"]
 )
 # Arguments (by position) that are single values although the function reads ranges.
-_SINGLE_VALUES = {
+_SINGLE_VALUES: dict[str, Sequence[int]] = {
     "LARGE": (1,),
     "SMALL": (1,),
     "COUNTIF": (1,),
+    "COUNTIFS": range(1, 255, 2),
     "SUMIF": (1,),
+    "SUMIFS": range(2, 255, 2),
     "AVERAGEIF": (1,),
+    "AVERAGEIFS": range(2, 255, 2),
+    "MAXIFS": range(2, 255, 2),
+    "MINIFS": range(2, 255, 2),
+    "RANK": (0, 2),
+    "RANK.AVG": (0, 2),
+    "RANK.EQ": (0, 2),
     "PERCENTILE": (1,),
+    "PERCENTILE.EXC": (1,),
+    "PERCENTILE.INC": (1,),
     "QUARTILE": (1,),
+    "QUARTILE.EXC": (1,),
+    "QUARTILE.INC": (1,),
+    "PERCENTRANK": (1, 2),
+    "PERCENTRANK.EXC": (1, 2),
+    "PERCENTRANK.INC": (1, 2),
+    "TRIMMEAN": (1,),
+    "FORECAST": (0,),
+    "FORECAST.LINEAR": (0,),
+    "PROB": (2, 3),
+    "T.TEST": (2, 3),
+    "TTEST": (2, 3),
+    "Z.TEST": (1, 2),
+    "ZTEST": (1, 2),
+    "IRR": (1,),
+    "MIRR": (1, 2),
+    "NPV": (0,),
+    "NETWORKDAYS.INTL": (2,),
+    "WORKDAY.INTL": (2,),
     "INDEX": (1, 2),
-    "MATCH": (0,),
+    "MATCH": (0, 2),
     "XMATCH": (0,),
-    "VLOOKUP": (0,),
-    "HLOOKUP": (0,),
+    "VLOOKUP": (0, 2, 3),
+    "HLOOKUP": (0, 2, 3),
     "LOOKUP": (0,),
     "XLOOKUP": (0,),
+    "TEXTJOIN": (1,),
+    "ISFORMULA": (0,),
 }
 _CHOOSING = frozenset(["IF", "IFS", "IFERROR", "IFNA", "SWITCH", "CHOOSE"])
 _PASSING_THROUGH = frozenset(["N", "T"])

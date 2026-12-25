@@ -192,6 +192,73 @@ def test_formulas_excel_saves_as_ordinary_formulas(formula: str) -> None:
     assert not is_dynamic_array(formula, lambda name: None)
 
 
+# Excel 16.0 build 19127 shows another result for each of these as an ordinary formula than as
+# an array formula: it takes one cell of a range, and for VLOOKUP and HLOOKUP one value of an
+# array constant, where the function expects a single value. A1:A5 held 1 to 5, B1:B5 10 to 50,
+# C1:C5 0.1 to 0.5 and D1:D5 formulas; the formula was in row 3.
+SINGLE_VALUE_ARGUMENTS = [
+    "=SUM(SUMIFS(B1:B5,A1:A5,A1:A2))",
+    '=SUM(SUMIFS(B1:B5,A1:A5,">1",B1:B5,B1:B4))',
+    "=SUMIFS(B1:B5,A1:A5,A1:A5)",
+    "=SUM(AVERAGEIFS(B1:B5,A1:A5,A1:A2))",
+    "=SUM(MAXIFS(B1:B5,A1:A5,A1:A2))",
+    "=SUM(MINIFS(B1:B5,A1:A5,A1:A2))",
+    "=SUM(COUNTIFS(A1:A5,A1:A5))",
+    '=SUM(COUNTIFS(A1:A5,">1",B1:B5,B1:B4))',
+    "=SUM(VLOOKUP(3,A1:B5,{1,2},FALSE))",
+    "=SUM(VLOOKUP(3,A1:B5,A1:A2))",
+    "=SUM(HLOOKUP(1,A1:B5,{2,3},FALSE))",
+    "=SUM(MATCH(3,A1:A5,A1:A2))",
+    "=RANK(A1:A5,A1:A5)",
+    "=SUM(RANK.EQ(A1:A5,A1:A5))",
+    "=SUM(RANK.AVG(A1:A5,A1:A5))",
+    "=SUM(PERCENTILE.INC(A1:A5,C1:C5))",
+    "=SUM(PERCENTILE.EXC(A1:A5,C1:C5))",
+    "=SUM(TRIMMEAN(A1:A5,C1:C5))",
+    "=SUM(QUARTILE.INC(B1:B5,A1:A3))",
+    "=SUM(QUARTILE.EXC(B1:B5,A1:A3))",
+    "=SUM(PERCENTRANK(A1:A5,A1:A5))",
+    "=SUM(PERCENTRANK.INC(A1:A5,A1:A5))",
+    "=SUM(PERCENTRANK.EXC(A1:A5,A1:A5))",
+    "=SUM(FORECAST(A1:A5,B1:B5,A1:A5))",
+    "=SUM(FORECAST.LINEAR(A1:A5,B1:B5,A1:A5))",
+    "=SUM(PROB({1,2,3},{0.5,0.25,0.25},A1:A3))",
+    "=SUM(T.TEST(A1:A5,B1:B5,A1:A2,1))",
+    "=SUM(TTEST(A1:A5,B1:B5,A1:A2,1))",
+    "=SUM(Z.TEST(A1:A5,A1:A5))",
+    "=SUM(ZTEST(A1:A5,A1:A5))",
+    "=SUM(NPV(A1:A5,B1:B5))",
+    "=SUM(IRR({-100,60,70},A1:A2))",
+    "=SUM(MIRR({-100,60,70},A1:A2,0.1))",
+    "=SUM(NETWORKDAYS.INTL(45300,45400,A1:A5))",
+    "=SUM(WORKDAY.INTL(45300,5,A1:A5))",
+    '=SUM(LEN(TEXTJOIN("-",A1:A2,A1:A5)))',
+    "=SUM(--ISFORMULA(D1:D5))",
+]
+
+
+@pytest.mark.parametrize("formula", SINGLE_VALUE_ARGUMENTS)
+def test_a_range_where_a_function_expects_one_value_needs_an_array_formula(formula: str) -> None:
+    assert is_dynamic_array(formula, lambda name: None)
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "=SUMIFS(B1:B5,A1:A5,A1,B1:B5,B1)",
+        "=COUNTIFS(A1:A5,A1,B1:B5,B1)",
+        "=VLOOKUP(A1,A1:B5,A2,FALSE)",
+        "=RANK(A1,A1:A5,1)",
+        "=PERCENTILE.INC(A1:A5,A1/10)",
+        '=TEXTJOIN(",",TRUE,A1:A5,B1:B5)',
+        "=NPV(A1,B1:B5)",
+        "=ISFORMULA(A1)",
+    ],
+)
+def test_single_values_there_need_no_array_formula(formula: str) -> None:
+    assert not is_dynamic_array(formula, lambda name: None)
+
+
 def test_names_are_looked_through() -> None:
     names = {"Prices": "Data!$B$2:$B$9", "One": "Data!$B$2"}
     resolve = lambda name: names.get(name.name)  # noqa: E731

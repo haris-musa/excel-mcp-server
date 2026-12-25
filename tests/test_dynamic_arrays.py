@@ -141,6 +141,22 @@ async def test_a_blocked_spill_is_reported_and_leaves_the_cells_alone(
     assert [row[0] for row in data["values"]] == [1, 3, 5, 7, 9]
 
 
+async def test_criteria_and_columns_given_as_arrays_are_stored_as_array_formulas(
+    call: ToolCall, numbers: Path
+) -> None:
+    """As ordinary formulas, Excel would use one criterion and one column of them."""
+    rows = [
+        [
+            "=SUM(SUMIFS(Data!B2:B6,Data!A2:A6,Data!A2:A3))",
+            '=SUM(VLOOKUP("c",Data!A2:B6,{1,2},FALSE))',
+        ]
+    ]
+    await call("write_range", **BOOK, sheet="Out", at="A1", rows=rows)
+
+    anchors = _anchors(read_parts(numbers), "Out")
+    assert [(a.cm, a.attributes["t"]) for a in anchors.values()] == [("1", "array")] * 2
+
+
 async def test_a_result_the_calculator_cannot_size_is_left_to_excel(
     call: ToolCall, numbers: Path
 ) -> None:
