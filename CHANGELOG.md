@@ -6,12 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- Reading values from part of a sheet now includes what an uncalculated dynamic array
-  formula above or left of the page spills into it, so a subrange or a later page no longer
-  comes back empty (#375).
-
 ## [2.5.8] - 2026-12-21
 
 ### Fixed
