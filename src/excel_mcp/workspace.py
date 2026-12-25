@@ -1,11 +1,7 @@
 """Opening and saving workbooks safely."""
 
-import errno
-import hashlib
 import io
 import os
-import stat
-import sys
 import tempfile
 import threading
 import time
@@ -17,11 +13,6 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import BinaryIO, TypeVar, cast
 from xml.etree.ElementTree import ParseError
-
-if sys.platform == "win32":
-    import msvcrt
-else:
-    import fcntl
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.chart import AreaChart
@@ -54,9 +45,11 @@ from excel_mcp.lazy_edit import LazyEdit
 from excel_mcp.lazy_workbook import Parts, held_cells, load_lazy
 from excel_mcp.package import lazy_records
 from excel_mcp.paths import MACRO_SUFFIXES, TEMPLATE_SUFFIXES, PathPolicy
+from excel_mcp.process_lock import process_lock
 from excel_mcp.values import text_length
 from excel_mcp.zip_limits import check_expansion, too_large
 
+_REPLACE_SECONDS = 1.0
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 # The cells loaded by the edit this call is part of, which reads it makes for results share.
 _edit_budget: ContextVar[CellBudget | None] = ContextVar("edit_budget", default=None)
@@ -131,7 +124,7 @@ class Workspace:
 
     def store_csv(self, raw_path: str, content: bytes, *, overwrite: bool) -> Path:
         path = self.paths.resolve_csv(raw_path)
-        with self._lock(path):
+        with self._writing(path):
             self._check_overwrite(path, overwrite)
             write_atomically(path, content)
         return path
@@ -206,8 +199,7 @@ class Workspace:
     @contextmanager
     def edit(self, raw_path: str) -> Iterator[Workbook]:
         """Open a workbook and save it only if the block finishes without error."""
-        target = self.resolve(raw_path)
-        with self._lock(target):
+        with self._writing(self.resolve(raw_path)):
             path = self.resolve_existing(raw_path)
             budget = CellBudget(self.limits.max_loaded_cells)
             workbook, lazy = self._load_for_edit(path, budget)
@@ -245,7 +237,7 @@ class Workspace:
         workbook.template = path.suffix.lower() in TEMPLATE_SUFFIXES
         if macro_enabled:
             macros.store_project(workbook, macros.new_project(workbook))
-        with self._lock(path):
+        with self._writing(path):
             try:
                 self._check_overwrite(path, overwrite)
                 save_atomically(workbook, path, self.limits.max_file_bytes)
@@ -263,15 +255,15 @@ class Workspace:
             self._check_macro_target(path, "Uploads cannot be stored as macro-enabled workbooks")
         else:
             content = macros.without_macros(content)
-        with self._lock(path):
+        with self._writing(path):
             self._check_overwrite(path, overwrite)
             write_atomically(path, content)
         return path
 
     @contextmanager
-    def _lock(self, path: Path) -> Iterator[None]:
-        """Serialize writes to ``path`` across both threads and separate server processes."""
-        with self._write_lock, _process_lock(path):
+    def _writing(self, path: Path) -> Iterator[None]:
+        """Let one edit at a time through, here and in other server processes."""
+        with self._write_lock, process_lock(path):
             yield
 
     def _check_macro_target(self, path: Path, problem: str) -> None:
@@ -346,63 +338,6 @@ class Workspace:
         )
 
 
-def _lock_path(path: Path) -> Path:
-    """Return a per-workbook lock file path in a user-private temp directory."""
-    key = os.path.normcase(os.path.realpath(path))
-    digest = hashlib.sha256(key.encode("utf-8", errors="surrogateescape")).hexdigest()
-    base = Path(tempfile.gettempdir())
-    if sys.platform == "win32":
-        lock_dir = base / "excel-mcp-locks"
-        lock_dir.mkdir(exist_ok=True)
-        return lock_dir / f"{digest}.lock"
-    lock_dir = base / f"excel-mcp-locks-{os.getuid()}"
-    lock_dir.mkdir(mode=0o700, exist_ok=True)
-    return lock_dir / f"{digest}.lock"
-
-
-@contextmanager
-def _process_lock(path: Path) -> Iterator[None]:
-    """Acquire an exclusive OS file lock for ``path`` across processes."""
-    lock_file = _lock_path(path)
-    flags = os.O_CREAT | os.O_RDWR
-    if sys.platform != "win32":
-        flags |= os.O_NOFOLLOW
-    try:
-        fd = os.open(lock_file, flags, 0o600)
-    except OSError as error:
-        raise WorkbookError(f"Could not lock the workbook: {error.strerror}.") from None
-    try:
-        if sys.platform == "win32":
-            if os.fstat(fd).st_size == 0:
-                os.write(fd, b"\0")
-            while True:
-                os.lseek(fd, 0, os.SEEK_SET)
-                try:
-                    msvcrt.locking(fd, msvcrt.LK_LOCK, 1)
-                    break
-                except OSError as error:
-                    if error.errno not in (errno.EACCES, errno.EDEADLK):
-                        raise
-                    time.sleep(0.01)
-        else:
-            info = os.fstat(fd)
-            if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid():
-                raise WorkbookError("Could not lock the workbook: unexpected lock file.")
-            fcntl.flock(fd, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            if sys.platform == "win32":
-                os.lseek(fd, 0, os.SEEK_SET)
-                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-            else:
-                fcntl.flock(fd, fcntl.LOCK_UN)
-    except OSError as error:
-        raise WorkbookError(f"Could not lock the workbook: {error.strerror}.") from None
-    finally:
-        os.close(fd)
-
-
 def save_atomically(
     workbook: Workbook, path: Path, max_bytes: int, lazy: LazyEdit | None = None
 ) -> None:
@@ -458,11 +393,25 @@ def write_atomically(path: Path, content: bytes) -> None:
     try:
         with os.fdopen(handle, "wb") as file:
             file.write(content)
-        temp_path.replace(path)
+        _swap_in(temp_path, path)
     except OSError as error:
         raise WorkbookError(f"Could not save the workbook: {error.strerror}.") from None
     finally:
         temp_path.unlink(missing_ok=True)
+
+
+def _swap_in(temp_path: Path, path: Path) -> None:
+    """Replace ``path``. Windows refuses while a virus scanner or indexer has the file open,
+    which it does for a moment after each save, so a refusal only counts if it lasts."""
+    deadline = time.monotonic() + _REPLACE_SECONDS
+    while True:
+        try:
+            temp_path.replace(path)
+            return
+        except PermissionError:
+            if os.name != "nt" or time.monotonic() > deadline:
+                raise
+            time.sleep(0.02)
 
 
 def close_workbook(workbook: Workbook) -> None:

@@ -3,6 +3,9 @@
 import asyncio
 import base64
 import io
+import subprocess
+import sys
+import threading
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -80,15 +83,12 @@ async def test_concurrent_edits_are_not_lost(client: Client, sample: Path) -> No
             for row in range(1, 21)
         )
     )
-    assert not any(result.is_error for result in results)
+    assert [result.content for result in results if result.is_error] == []
     sheet = load_workbook(sample)["Report"]
     assert [sheet[f"A{row}"].value for row in range(1, 21)] == list(range(1, 21))
 
 
 def test_cross_process_concurrent_edits_are_not_lost(sample: Path) -> None:
-    import subprocess
-    import sys
-
     worker = (
         "import sys\n"
         "from pathlib import Path\n"
@@ -115,6 +115,27 @@ def test_cross_process_concurrent_edits_are_not_lost(sample: Path) -> None:
     sheet = load_workbook(sample)["Report"]
     assert [sheet[f"A{row}"].value for row in range(1, 11)] == [f"A{row}" for row in range(1, 11)]
     assert [sheet[f"B{row}"].value for row in range(1, 11)] == [f"B{row}" for row in range(1, 11)]
+
+
+async def test_a_failed_save_is_not_reported_as_a_lock_problem(
+    call_error: ToolCall, sample: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full(*_: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr("excel_mcp.workspace.save_atomically", full)
+    message = await call_error("write_range", path="sales.xlsx", sheet="Data", at="A1", rows=[[1]])
+    assert "lock" not in message
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows refuses to replace an open file")
+async def test_a_file_open_for_a_moment_is_still_saved(call: ToolCall, sample: Path) -> None:
+    held = sample.open("rb")
+    timer = threading.Timer(0.3, held.close)
+    timer.start()
+    await call("write_range", path="sales.xlsx", sheet="Data", at="A1", rows=[["saved"]])
+    timer.join()
+    assert load_workbook(sample)["Data"]["A1"].value == "saved"
 
 
 async def test_edits_keep_pictures(call: ToolCall, sample: Path) -> None:
