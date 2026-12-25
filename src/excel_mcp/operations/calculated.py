@@ -53,9 +53,7 @@ def read_calculated(
         if errors is not None:
             errors.update(_stored_errors(stored_sheet, area))
     with workspace.stream(path) as formulas:
-        formula_sheet = get_streamed_sheet(formulas, sheet)
-        formula_cells = _formula_cells(formula_sheet, area)
-        anchors = _anchors_before(formula_sheet, area)
+        formula_cells, anchors = _formulas(get_streamed_sheet(formulas, sheet), area)
     missing = [(row, col) for row, col in formula_cells if _stored(data, area, row, col) is None]
     if anchors:
         with workspace.stream(path, data_only=True) as stored:
@@ -133,29 +131,23 @@ def _moment(text: str) -> str | dt.datetime | dt.time:
     return text
 
 
-def _formula_cells(sheet: ReadOnlyWorksheet, area: CellRange) -> list[tuple[int, int]]:
-    found = []
-    for row in sheet.iter_rows(
-        min_row=area.min_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
-    ):
-        found.extend((cell.row, cell.column) for cell in row if cell.data_type == "f")
-    return found
-
-
-def _anchors_before(sheet: ReadOnlyWorksheet, area: CellRange) -> list[tuple[int, int]]:
-    """Dynamic array formulas above or left of ``area``, whose spill could reach into it."""
+def _formulas(
+    sheet: ReadOnlyWorksheet, area: CellRange
+) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+    """The formula cells in ``area``, and the dynamic array formulas above or left of it, whose
+    spill could reach into it. One pass, as streaming reads the rows above the area anyway."""
     # Without dimensions rows end at their last cell, so a far-off page is not padded to it.
     sheet.reset_dimensions()
-    return [
-        (row_number, col_number)
-        for row_number, row in enumerate(sheet.iter_rows(max_row=area.max_row), start=1)
-        for col_number, cell in enumerate(row, start=1)
-        if cell.data_type == "f"
-        and isinstance(cell.value, ArrayFormula)
-        and parse_range(cell.value.ref).size == 1
-        and col_number <= area.max_col
-        and (row_number < area.min_row or col_number < area.min_col)
-    ]
+    inside, before = [], []
+    for row_number, row in enumerate(sheet.iter_rows(max_row=area.max_row), start=1):
+        for col_number, cell in enumerate(row[: area.max_col], start=1):
+            if cell.data_type != "f":
+                continue
+            if _inside(area, row_number, col_number):
+                inside.append((row_number, col_number))
+            elif isinstance(cell.value, ArrayFormula) and parse_range(cell.value.ref).size == 1:
+                before.append((row_number, col_number))
+    return inside, before
 
 
 def _without_result(
