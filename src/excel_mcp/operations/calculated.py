@@ -1,6 +1,8 @@
 """Results for formula cells that Excel has not calculated yet."""
 
 import datetime as dt
+import logging
+from contextlib import suppress
 from typing import cast
 
 from openpyxl.cell.cell import Cell
@@ -11,7 +13,7 @@ from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.calc.engine import Engine
-from excel_mcp.calc.values import ExcelError, Scalar, UncalculableError
+from excel_mcp.calc.values import MAX_ARRAY_CELLS, ExcelError, Scalar, UncalculableError
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.operations import cells
 from excel_mcp.operations.cells import RangeData
@@ -20,6 +22,8 @@ from excel_mcp.operations.spill import is_free
 from excel_mcp.refs import CellRange, cell_name, parse_range
 from excel_mcp.values import CellValue, to_json
 from excel_mcp.workspace import Workspace, get_sheet, get_streamed_sheet
+
+logger = logging.getLogger(__name__)
 
 MAX_LISTED = 20
 
@@ -52,10 +56,18 @@ def read_calculated(
     if binary:  # every formula cell of an .xlsb file holds a result
         return data
     with workspace.stream(path) as formulas:
-        formula_cells = _formula_cells(get_streamed_sheet(formulas, sheet), area)
+        formula_cells, anchors = _formulas(get_streamed_sheet(formulas, sheet), area)
     missing = [(row, col) for row, col in formula_cells if _stored(data, area, row, col) is None]
+    if anchors:
+        with workspace.stream(path, data_only=True) as stored:
+            anchors = _without_result(get_streamed_sheet(stored, sheet), anchors)
+    errors = set() if errors is None else errors
     if missing:
-        _fill(workspace, path, sheet, data, missing, set() if errors is None else errors)
+        _fill(workspace, path, sheet, data, missing, errors)
+    if anchors:
+        # A page that reads without these formulas must not fail because of them.
+        with suppress(LimitExceededError):
+            _fill_from_outside(workspace, path, sheet, data, anchors, errors)
     return data
 
 
@@ -122,13 +134,36 @@ def _moment(text: str) -> str | dt.datetime | dt.time:
     return text
 
 
-def _formula_cells(sheet: ReadOnlyWorksheet, area: CellRange) -> list[tuple[int, int]]:
-    found = []
-    for row in sheet.iter_rows(
-        min_row=area.min_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
-    ):
-        found.extend((cell.row, cell.column) for cell in row if cell.data_type == "f")
-    return found
+def _formulas(
+    sheet: ReadOnlyWorksheet, area: CellRange
+) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+    """The formula cells in ``area``, and the dynamic array formulas above or left of it, whose
+    spill could reach into it. One pass, as streaming reads the rows above the area anyway."""
+    # Without dimensions rows end at their last cell, so a far-off page is not padded to it.
+    sheet.reset_dimensions()
+    inside, before = [], []
+    for row_number, row in enumerate(sheet.iter_rows(max_row=area.max_row), start=1):
+        for col_number, cell in enumerate(row[: area.max_col], start=1):
+            if cell.data_type != "f":
+                continue
+            if _inside(area, row_number, col_number):
+                inside.append((row_number, col_number))
+            elif isinstance(cell.value, ArrayFormula) and parse_range(cell.value.ref).size == 1:
+                before.append((row_number, col_number))
+    return inside, before
+
+
+def _without_result(
+    sheet: ReadOnlyWorksheet, anchors: list[tuple[int, int]]
+) -> list[tuple[int, int]]:
+    wanted = set(anchors)
+    sheet.reset_dimensions()
+    rows = sheet.iter_rows(max_row=max(row for row, _ in anchors), values_only=True)
+    for row_number, row in enumerate(rows, start=1):
+        for col_number, value in enumerate(row, start=1):
+            if value is not None:
+                wanted.discard((row_number, col_number))
+    return sorted(wanted)
 
 
 def _stored_errors(sheet: ReadOnlyWorksheet, area: CellRange) -> set[str]:
@@ -182,6 +217,34 @@ def _fill(
         data.uncalculated = listed
 
 
+def _fill_from_outside(
+    workspace: Workspace,
+    path: str,
+    sheet: str,
+    data: RangeData,
+    anchors: list[tuple[int, int]],
+    errors: set[str],
+) -> None:
+    """Add what the formulas at ``anchors``, outside the page, spill into it.
+
+    They have their own engine, so they take no work from the formulas of the page.
+    """
+    area = parse_range(data.range)
+    with workspace.read_lazy(path) as (stored, formulas):
+        target = get_sheet(formulas, sheet)
+        engine = Engine(stored, formulas, workspace.display(workspace.resolve(path)))
+        for row, col in anchors:
+            # An array is built before it is charged: stop while there is room for any array.
+            if engine.work + MAX_ARRAY_CELLS > engine.max_work:
+                break
+            try:
+                _fill_spill(engine, cast(Cell, target._cells[(row, col)]), data, area, errors)
+            except Exception as error:
+                # As in the scheduler: a formula can fail in ways such as recursion limits.
+                # How far this one would spill is unknown, so there is nothing to report.
+                logger.debug("spill calculation failed: %s", type(error).__name__)
+
+
 def _is_empty_text(stored: Worksheet, row: int, col: int) -> bool:
     """Whether Excel stored the result "", which openpyxl reads as no value at all.
 
@@ -207,16 +270,23 @@ def _fill_spill(
     spilled = CellRange(
         anchor.row, anchor.column, anchor.row + grid.height - 1, anchor.column + grid.width - 1
     )
+    if spilled.max_row < area.min_row or spilled.max_col < area.min_col:
+        return  # an outside formula whose spill stops short of the page
     if not is_free(sheet, spilled, anchor):
-        spill = ExcelError("#SPILL!")
-        _put_result(data, area, (anchor.row, anchor.column), spill, anchor.number_format, errors)
+        if _inside(area, anchor.row, anchor.column):
+            at, spill = (anchor.row, anchor.column), ExcelError("#SPILL!")
+            _put_result(data, area, at, spill, anchor.number_format, errors)
         return
     for row_offset, line in enumerate(grid.rows):
         for col_offset, item in enumerate(line):
             row, col = anchor.row + row_offset, anchor.column + col_offset
-            inside = area.min_row <= row <= area.max_row and area.min_col <= col <= area.max_col
-            if inside and (row_offset == col_offset == 0 or _stored(data, area, row, col) is None):
+            first_cell = row_offset == col_offset == 0
+            if _inside(area, row, col) and (first_cell or _stored(data, area, row, col) is None):
                 _put_result(data, area, (row, col), item, anchor.number_format, errors)
+
+
+def _inside(area: CellRange, row: int, col: int) -> bool:
+    return area.min_row <= row <= area.max_row and area.min_col <= col <= area.max_col
 
 
 def _put_result(
