@@ -287,6 +287,9 @@ def _engine(formula: str) -> tuple[Engine, object]:
         ("=A1:A3*2", [[2], [4], [6]]),
         ("=_xlfn._xlws.SORT(B1:B5,1,-1)", [[50], [40], [30], [20], [10]]),
         ("=_xlfn.XLOOKUP(3,A1:A5,A1:B5)", [[3, 30]]),
+        ("=_xlfn.LET(_xlpm.x,A1:A5,_xlpm.x*2)", [[2], [4], [6], [8], [10]]),
+        ("=_xlfn.LET(_xlpm.a,A1:A5,_xlpm.b,_xlpm.a*2,SUM(_xlpm.b))", [[30]]),
+        ("=SUM(_xlfn.LET(_xlpm.x,A1:A5,_xlpm.x*2))", [[30]]),
     ],
 )
 def test_the_calculator_evaluates_dynamic_arrays(

@@ -215,8 +215,8 @@ def let(engine: "Engine", *args: Node) -> Value:
                 raise UncalculableError("LET: not a name")
             is_lambda = isinstance(value, Call) and value.name == "LAMBDA"
             scope[name.name.casefold()] = (
-                lambda_of(engine, value) if is_lambda else engine.eval(value)
+                lambda_of(engine, value) if is_lambda else engine.eval(value, engine.array_mode)
             )
-        return engine.eval(args[-1])
+        return engine.eval(args[-1], engine.array_mode)
     finally:
         engine.scopes.pop()
