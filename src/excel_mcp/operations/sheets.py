@@ -30,6 +30,11 @@ def validate_sheet_name(name: str, existing: list[str]) -> None:
         raise InvalidArgumentError("Sheet names cannot contain any of [ ] : * ? / \\.")
     if name.startswith("'") or name.endswith("'"):
         raise InvalidArgumentError("Sheet names cannot start or end with an apostrophe.")
+    if name.casefold() == "history":
+        raise InvalidArgumentError(
+            "'History' is a reserved sheet name Excel uses for change tracking; "
+            "choose another name."
+        )
     if name.casefold() in (other.casefold() for other in existing):
         raise InvalidArgumentError(f"A sheet named {name!r} already exists.")
 
