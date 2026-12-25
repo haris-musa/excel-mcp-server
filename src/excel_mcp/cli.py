@@ -180,9 +180,7 @@ def _parser() -> argparse.ArgumentParser:
         "streamable-http", parents=[common], help="Serve over Streamable HTTP (remote)."
     )
     http.add_argument("--host", default=os.environ.get("EXCEL_MCP_HOST", DEFAULT_HOST))
-    http.add_argument(
-        "--port", type=int, default=int(os.environ.get("EXCEL_MCP_PORT", DEFAULT_PORT))
-    )
+    http.add_argument("--port", type=int, default=_env_default("EXCEL_MCP_PORT", DEFAULT_PORT))
     http.add_argument(
         "--allow-unauthenticated",
         action="store_true",

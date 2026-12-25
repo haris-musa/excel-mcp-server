@@ -72,6 +72,16 @@ def test_bad_limit_values_are_usage_errors(
     assert "argument --max-cells: expected a whole number above 0" in capsys.readouterr().err
 
 
+def test_bad_port_in_the_environment_is_a_usage_error_for_http_only(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("EXCEL_MCP_PORT", "tcp://10.0.0.1:8017")
+    assert cli._parser().parse_args(["stdio"]).transport == "stdio"
+    with pytest.raises(SystemExit):
+        cli._parser().parse_args(["streamable-http"])
+    assert "argument --port: invalid int value" in capsys.readouterr().err
+
+
 def test_refuses_public_host_without_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("EXCEL_MCP_AUTH_TOKEN", raising=False)
     with pytest.raises(SystemExit, match="without authentication"):
