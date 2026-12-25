@@ -57,15 +57,16 @@ def edit_lines(
     formula_values: FormulaValues,
 ) -> None:
     """Insert ``count`` rows or columns before ``at``, or delete them from ``at``."""
-    edit = keep_table_row(sheet, LineEdit(sheet.title, axis, at, count, delete))
-    if at + count - 1 > edit.limit:
+    raw = LineEdit(sheet.title, axis, at, count, delete)
+    if at + count - 1 > raw.limit:
         raise InvalidArgumentError(
-            f"The {axis} {at:,} to {at + count - 1:,} go past Excel's last of {edit.limit:,}."
+            f"The {axis} {at:,} to {at + count - 1:,} go past Excel's last of {raw.limit:,}."
         )
+    check_table_cuts(sheet, raw)
+    edit = keep_table_row(sheet, raw)
     if not delete:
         _check_room(sheet, edit)
     _check_arrays(workbook, sheet, edit)
-    check_table_cuts(sheet, edit)
     dead = dead_tables(sheet, edit)
     drop_table_slicers(workbook, sheet, dead)
     shifter = Shifter(edit, dead)

@@ -333,3 +333,62 @@ async def test_inserted_lines_inherit_sizes_and_rule_ranges(call: ToolCall, samp
     assert data.column_dimensions["C"].width == 20 and not data.column_dimensions["C"].hidden
     assert data.column_dimensions["E"].hidden and not data.column_dimensions["F"].hidden
     assert str(data.data_validations.dataValidation[0].sqref) == "A2:A7"
+
+
+async def test_insert_rows_skips_sort_condition_without_ref(call: ToolCall, files: Path) -> None:
+    from openpyxl.worksheet.filters import SortCondition, SortState
+
+    book = Workbook()
+    sheet = book.worksheets[0]
+    sheet.title = "Data"
+    sheet.append(["Name", "Value"])
+    sheet.append(["a", 1])
+    sheet.append(["b", 2])
+    sheet.auto_filter.ref = "A1:B3"
+    sheet.auto_filter.sortState = SortState(ref="A2:B3", sortCondition=[SortCondition()])
+    book.save(files / "sort_no_ref.xlsx")
+
+    await call(
+        "insert_rows_or_columns",
+        path="sort_no_ref.xlsx",
+        sheet="Data",
+        axis="rows",
+        start=2,
+        count=1,
+    )
+    loaded = load_workbook(files / "sort_no_ref.xlsx")["Data"]
+    assert loaded.auto_filter.ref == "A1:B4"
+    assert loaded.auto_filter.sortState is not None
+    assert loaded.auto_filter.sortState.ref == "A3:B4"
+
+
+async def test_delete_sole_data_row_across_two_tables_is_refused(
+    call_error: ToolCall, files: Path
+) -> None:
+    from openpyxl.worksheet.table import Table
+
+    book = Workbook()
+    sheet = book.worksheets[0]
+    sheet.title = "T"
+    sheet["A1"], sheet["B1"] = "K", "V"
+    sheet["A2"], sheet["B2"] = "l1", 1
+    sheet["A3"], sheet["B3"] = "l2", 2
+    sheet["D1"], sheet["E1"] = "X", "Y"
+    sheet["D2"], sheet["E2"] = "r1", 9
+    sheet.add_table(Table(displayName="Left", ref="A1:B3"))
+    sheet.add_table(Table(displayName="Right", ref="D1:E2"))
+    path = files / "two_tables.xlsx"
+    book.save(path)
+
+    message = await call_error(
+        "delete_rows_or_columns",
+        path="two_tables.xlsx",
+        sheet="T",
+        axis="rows",
+        start=2,
+        count=1,
+    )
+    assert "cut through tables" in message
+    loaded = load_workbook(path)["T"]
+    assert (loaded["A2"].value, loaded["B2"].value) == ("l1", 1)
+    assert (loaded["D2"].value, loaded["E2"].value) == ("r1", 9)
