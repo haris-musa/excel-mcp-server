@@ -14,7 +14,8 @@ def find_column(sheet: Worksheet, area: CellRange, key: str, has_header: bool) -
         matches = [
             area.min_col + index
             for index, header in enumerate(headers)
-            if str(header).strip().casefold() == wanted
+            # A blank header is not headed "None", the text of Python's None.
+            if header is not None and str(header).strip().casefold() == wanted
         ]
         if len(matches) > 1:
             raise InvalidArgumentError(
@@ -22,8 +23,9 @@ def find_column(sheet: Worksheet, area: CellRange, key: str, has_header: bool) -
             )
         if matches:
             return matches[0]
-    if key.isalpha() and len(key) <= 3:
-        column = column_index_from_string(key.upper())
+    letter = key.strip()
+    if letter.isalpha() and len(letter) <= 3:
+        column = column_index_from_string(letter.upper())
         if area.min_col <= column <= area.max_col:
             return column
     where = f"a header ({', '.join(repr(header) for header in headers)}) or " if has_header else ""
