@@ -6,15 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- More formulas are stored as dynamic array formulas because a function gets a range or an
-  array for a single value: the criteria of `SUMIFS`, `COUNTIFS`, `AVERAGEIFS`, `MAXIFS` and
-  `MINIFS`, the column of `VLOOKUP`, the row of `HLOOKUP`, and arguments of `RANK`,
-  `PERCENTILE.INC`, `QUARTILE.INC` and others. Stored as ordinary formulas, Excel showed a
-  wrong result for them: `=SUM(VLOOKUP("North",A2:D11,{3,4},FALSE))` added the first column
-  only, and `=COUNTIFS(A2:A11,A2:A11)` did not spill.
-
 ## [2.5.8] - 2026-12-21
 
 ### Fixed
