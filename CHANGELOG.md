@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `CELL("width",...)` no longer answers the default width 8 for a column that shares a width
+  with its neighbours. Excel stores such columns as one definition (`<col min="1" max="3">`),
+  and only the first column of it was seen as resized; the others are now left uncalculated too.
+
 ## [2.5.8] - 2026-12-21
 
 ### Fixed

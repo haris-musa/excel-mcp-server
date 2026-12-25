@@ -102,6 +102,28 @@ async def test_cell_reports_what_excel_would(call: ToolCall, files: Path) -> Non
     assert data["values"] == [["$A$2"], [302], [20], ["lvb"], ["#VALUE!"], [8], [1], ["G"]]
 
 
+async def test_cell_width_inside_a_resized_column_span_is_left_uncalculated(
+    call: ToolCall, files: Path
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet.title = "Data"
+    sheet["D1"], sheet["D2"], sheet["D3"] = (
+        '=CELL("width",H1)',
+        '=CELL("width",B1)',
+        '=CELL("width",C1)',
+    )
+    # Excel stores A:C resized together as one <col min="1" max="3"> entry.
+    span = sheet.column_dimensions["A"]
+    span.min, span.max, span.width = 1, 3, 20
+    workbook.save(files / "calc.xlsx")
+
+    data = await read_values(call, "D1:D3")
+
+    assert data["values"] == [[8]]
+    assert set(data["uncalculated"]) == {"D2", "D3"}
+
+
 async def test_cell_filename_shows_the_path_the_server_shows(call: ToolCall, files: Path) -> None:
     _book(files / "calc.xlsx", {"D1": '=CELL("filename",A1)'})
     (files / "reports").mkdir()
