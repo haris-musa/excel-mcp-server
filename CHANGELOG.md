@@ -6,13 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-
-- `.xlsb` files (Excel Binary Workbook) can be read: `describe_workbook`, `read_range`,
-  `find_cells`, `export_csv` and `read_vba` accept them and `list_workbooks` lists them.
-  Formula cells give the results Excel last saved. Formula text and defined names are not read,
-  and every other tool refuses the file with an error that says it is read-only.
-
 ## [2.5.8] - 2026-12-21
 
 ### Fixed
