@@ -6,14 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- Sorting, filtering and removing duplicates no longer treat a blank header cell as
-  a column headed "None": asking for a column named `None` when no header reads
-  that now reports the unknown column instead of silently using the blank-headed
-  column. A header that really reads "None" still matches, and column letters are
-  now read with surrounding spaces trimmed, like header names already were.
-
 ## [2.5.8] - 2026-12-21
 
 ### Fixed
