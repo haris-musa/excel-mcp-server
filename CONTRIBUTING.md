@@ -20,7 +20,7 @@ Run these before opening a pull request; CI runs the same:
 uv run ruff format .
 uv run ruff check .
 uv run pyright
-uv run pytest
+uv run pytest -n auto
 ```
 
 If you change a tool, regenerate the tool reference and update `manifest.json` if a tool
