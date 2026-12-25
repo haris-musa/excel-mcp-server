@@ -78,6 +78,7 @@ class Position:
     sheet: Worksheet
     row: int
     col: int
+    array: bool = False  # whether the formula there is an array formula
 
 
 class Engine:
@@ -235,7 +236,7 @@ class Engine:
         """The array that a formula entered as a dynamic array formula in this cell produces."""
         tree = bind(parse(formula), self.workbook, sheet, row, col)
         outer = self.here
-        self.here = Position(sheet, row, col)
+        self.here = Position(sheet, row, col, array=True)
         try:
             self.scheduler.calculate_precedents(tree, sheet)
             try:
@@ -520,7 +521,10 @@ class Engine:
 
     def dispatch(self, spec: Function, args: tuple[Node, ...], array: bool) -> Value:
         if spec.kind == "lazy":
-            outer, self.array_mode = self.array_mode, array
+            # In an ordinary formula, IF and its like take single values even inside SUMPRODUCT,
+            # though not in the body of a LAMBDA.
+            in_arrays = array and (self.here.array or bool(self.scopes))
+            outer, self.array_mode = self.array_mode, in_arrays
             try:
                 return spec.call(self, *args)
             finally:

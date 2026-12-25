@@ -167,6 +167,13 @@ def scalar(value: Value) -> Scalar:
     return value
 
 
+def single_cell(value: Value) -> Value:
+    """A reference to one cell as its value: Excel does not take it for an array."""
+    if isinstance(value, RefGrid) and value.total_rows == value.total_cols == 1:
+        return value.rows[0][0]
+    return value
+
+
 def serial_to_date(serial: float) -> dt.date:
     days = serial_day(serial)
     if days < 0 or days > LAST_SERIAL:

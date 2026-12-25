@@ -67,7 +67,7 @@ def evaluate(engine: Engine, sheet: Worksheet, row: int, col: int, limit: int) -
     cell = sheet._cells[(row, col)]
     tree = formula_tree(engine, cell)
     array = isinstance(cell.value, ArrayFormula)
-    outer, engine.here = engine.here, Position(sheet, row, col)
+    outer, engine.here = engine.here, Position(sheet, row, col, array)
     try:
         engine.scheduler.calculate_precedents(tree, sheet)
         walk = _Walk(engine, limit)

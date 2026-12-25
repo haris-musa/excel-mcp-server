@@ -124,6 +124,19 @@ async def test_ordinary_formulas_stay_ordinary(call: ToolCall, numbers: Path) ->
     assert " cm=" not in text(parts, sheet_part(parts, "Out"))
 
 
+async def test_iferror_over_a_range_is_stored_as_an_array_formula(
+    call: ToolCall, numbers: Path
+) -> None:
+    """As an ordinary formula, Excel would take one cell of the range and show 0."""
+    rows = [["=SUM(IFERROR(Data!B2:B6,0))"]]
+    await call("write_range", **BOOK, sheet="Out", at="A1", rows=rows)
+
+    anchor = _anchors(read_parts(numbers), "Out")["A1"]
+    assert (anchor.cm, anchor.attributes["t"], anchor.value) == ("1", "array", "25")
+    data = await call("read_range", **BOOK, sheet="Out")
+    assert data["values"] == [[25]]
+
+
 async def test_a_blocked_spill_is_reported_and_leaves_the_cells_alone(
     call: ToolCall, numbers: Path
 ) -> None:

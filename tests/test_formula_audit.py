@@ -160,6 +160,24 @@ async def test_evaluate_shows_each_step_in_excels_order(call: ToolCall, files: P
     ]
 
 
+async def test_evaluate_follows_iferror_through_an_array(call: ToolCall, files: Path) -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet.title = "Data"
+    sheet["A1"], sheet["A2"], sheet["A3"] = 1, "=1/0", 3
+    sheet["B1"] = ArrayFormula("B1", "=SUM(IFERROR(A1:A3,0))")
+    workbook.save(files / "a.xlsx")
+
+    result = await call(
+        "trace_formula", path="a.xlsx", sheet="Data", range="B1", direction="evaluate"
+    )
+    assert [[step["expr"], step["value"]] for step in result["steps"]] == [
+        ["A1:A3", "{1;#DIV/0!;3}"],
+        ["IFERROR(A1:A3,0)", "{1;0;3}"],
+        ["SUM(IFERROR(A1:A3,0))", "4"],
+    ]
+
+
 async def test_results_are_capped_with_a_count(call: ToolCall, files: Path) -> None:
     workbook = Workbook()
     sheet = workbook.worksheets[0]
