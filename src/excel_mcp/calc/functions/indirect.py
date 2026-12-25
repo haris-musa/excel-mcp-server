@@ -55,7 +55,11 @@ def indirect_target(engine: "Engine", ref_text: Node, a1: Node | None = None) ->
     qualifier, body = split_sheet(text)
     body = ascii_digits(body)
     if a1 is not None and not to_bool(engine.scalar(a1)):
-        body = to_a1(body, engine.here.row, engine.here.col)
+        converted = to_a1(body, engine.here.row, engine.here.col)
+        if converted is not None:
+            body = converted
+        elif isinstance(parse_reference(body), Ref):
+            raise FormulaError(REF)
     target = parse_reference(body if qualifier is None else f"{qualifier}!{body}")
     here = engine.here
     target = bind(target, engine.workbook, here.sheet, here.row, here.col)
