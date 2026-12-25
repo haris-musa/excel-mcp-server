@@ -6,15 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- `IFERROR`, `IFNA`, `IFS`, `SWITCH` and `CHOOSE` handle each element of a range or array, as
-  `IF` does. `=SUM(IFERROR(A1:A10,0))` gave 0 or `#VALUE!` in the calculator, and also in Excel
-  because the formula was stored as an ordinary one; it is now stored as a dynamic array
-  formula. A condition of a single cell, as in `=SUM(IF(A1>0,5,B1:B10*2))`, is no longer
-  repeated for each element, a blank cell that `IF` puts into an array is 0, and `SWITCH`
-  takes a blank cell for 0 and not for empty text.
-
 ## [2.5.8] - 2026-12-21
 
 ### Fixed
