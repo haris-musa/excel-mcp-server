@@ -38,7 +38,8 @@ def read_calculated(
     because evaluating a formula needs the cells it refers to, wherever they are. ``errors``,
     if given, collects the cells whose value is an error rather than text that reads the same.
     """
-    with workspace.stream(path) as formulas:
+    binary = workspace.is_binary(path)
+    with workspace.stream(path, data_only=binary) as formulas:
         formula_sheet = get_streamed_sheet(formulas, sheet)
         # A used range found from stored results alone would miss formulas never calculated.
         window = str(cells.read_window(formula_sheet, ref))
@@ -48,6 +49,8 @@ def read_calculated(
         area = parse_range(data.range)
         if errors is not None:
             errors.update(_stored_errors(stored_sheet, area))
+    if binary:  # every formula cell of an .xlsb file holds a result
+        return data
     with workspace.stream(path) as formulas:
         formula_cells = _formula_cells(get_streamed_sheet(formulas, sheet), area)
     missing = [(row, col) for row, col in formula_cells if _stored(data, area, row, col) is None]

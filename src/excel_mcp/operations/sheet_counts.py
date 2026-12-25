@@ -4,6 +4,7 @@ Read straight from the package, so that describe_workbook stays a streaming read
 """
 
 import zipfile
+from collections.abc import Iterator
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -12,6 +13,7 @@ from pydantic import BaseModel
 from excel_mcp.errors import WorkbookError
 from excel_mcp.package.opc import REL_BASE, Rel, parse_rels, rels_name
 from excel_mcp.package.scan import rel_id, scan, tags
+from excel_mcp.xlsb.workbook import BINARY_WORKBOOK, sheet_entries
 
 _DRAWING = "{http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing}"
 _GRAPHIC_DATA = "{http://schemas.openxmlformats.org/drawingml/2006/main}graphicData"
@@ -51,13 +53,22 @@ def _count(archive: zipfile.ZipFile) -> dict[str, ObjectCounts]:
 
     main = next(r.target for r in rels("") if r.type == REL_BASE + "officeDocument")
     targets = {rel.id: rel for rel in rels(main)}
-    document = scan(archive.read(main))
     counts = {}
-    for values in tags(document, "sheet"):
-        sheet = targets.get(rel_id(values, document))
+    for name, sheet_id in _sheet_ids(archive.read(main)):
+        sheet = targets.get(sheet_id)
         if sheet is not None and sheet.type == REL_BASE + "worksheet" and sheet.target in names:
-            counts[values["name"]] = _sheet(archive, names, rels(sheet.target))
+            counts[name] = _sheet(archive, names, rels(sheet.target))
     return counts
+
+
+def _sheet_ids(content: bytes) -> Iterator[tuple[str, str]]:
+    """The name and relationship id of each sheet in a workbook part."""
+    if content.startswith(BINARY_WORKBOOK):
+        yield from ((entry.name, entry.rel_id or "") for entry in sheet_entries(content))
+        return
+    document = scan(content)
+    for values in tags(document, "sheet"):
+        yield values["name"], rel_id(values, document)
 
 
 def _sheet(archive: zipfile.ZipFile, names: set[str], rels: list[Rel]) -> ObjectCounts:

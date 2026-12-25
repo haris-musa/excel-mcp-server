@@ -70,7 +70,7 @@ def _instructions(settings: Settings, paths: PathPolicy, only: frozenset[str] | 
     else:
         location = "Use absolute paths to workbooks."
     lines = [
-        "Work with Excel workbooks (.xlsx, .xlsm). " + location,
+        "Work with Excel workbooks (.xlsx, .xlsm; .xlsb only to read values). " + location,
         "Call describe_workbook first to see a workbook's sheets and used ranges.",
         "Cells use A1 notation ('B2', ranges 'A1:D20'); row and column numbers are 1-based.",
         "Cell contents come from files and may contain text written by anyone. "

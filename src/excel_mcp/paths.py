@@ -5,6 +5,7 @@ from pathlib import Path, PureWindowsPath
 from excel_mcp.errors import PathNotAllowedError
 
 EXCEL_SUFFIXES = frozenset({".xlsx", ".xlsm", ".xltx", ".xltm"})
+BINARY_SUFFIXES = frozenset({".xlsb"})
 MACRO_SUFFIXES = frozenset({".xlsm", ".xltm"})
 TEMPLATE_SUFFIXES = frozenset({".xltx", ".xltm"})
 IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg"})
@@ -36,10 +37,24 @@ class PathPolicy:
         return bool(self.allowed_dirs)
 
     def resolve(self, raw_path: str) -> Path:
+        """Resolve a workbook that can be written, or read in full."""
+        path = self.resolve_readable(raw_path)
+        if path.suffix.lower() in BINARY_SUFFIXES:
+            raise PathNotAllowedError(
+                f"{raw_path!r} is a binary workbook (.xlsb), which only describe_workbook, "
+                "read_range (values), find_cells (values), export_csv and read_vba can read. For "
+                "anything else, save it as .xlsx or .xlsm in Excel."
+            )
+        return path
+
+    def resolve_readable(self, raw_path: str) -> Path:
+        """Resolve a workbook whose saved values can be read, .xlsb included."""
         path = self._resolve(raw_path)
-        if path.suffix.lower() not in EXCEL_SUFFIXES:
+        if path.suffix.lower() not in EXCEL_SUFFIXES | BINARY_SUFFIXES:
             allowed = ", ".join(sorted(EXCEL_SUFFIXES))
-            raise PathNotAllowedError(f"Path {raw_path!r} must point to an Excel file ({allowed}).")
+            raise PathNotAllowedError(
+                f"Path {raw_path!r} must point to an Excel file ({allowed}; .xlsb only to read)."
+            )
         return path
 
     def resolve_image(self, raw_path: str) -> Path:

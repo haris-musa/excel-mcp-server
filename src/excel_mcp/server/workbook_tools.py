@@ -44,8 +44,8 @@ def register(tools: ToolRegistry, workspace: Workspace) -> None:
     def describe_workbook(path: WorkbookPath) -> WorkbookInfo:
         """Start here: a workbook's sheets (used range, object counts), defined names,
         properties and calculation settings. `has_vba` appears only when true (read_vba)."""
-        with workspace.stream(path) as workbook:
-            resolved = workspace.resolve(path)
+        with workspace.stream(path, data_only=workspace.is_binary(path)) as workbook:
+            resolved = workspace.resolve_readable(path)
             return inspect.describe_workbook(
                 workbook, vba.has_vba(resolved), read_company(resolved), count_objects(resolved)
             )

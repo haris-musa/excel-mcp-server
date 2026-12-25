@@ -43,8 +43,9 @@ from excel_mcp.errors import (
 from excel_mcp.lazy_edit import LazyEdit
 from excel_mcp.lazy_workbook import Parts, held_cells, load_lazy
 from excel_mcp.package import lazy_records
-from excel_mcp.paths import MACRO_SUFFIXES, TEMPLATE_SUFFIXES, PathPolicy
+from excel_mcp.paths import BINARY_SUFFIXES, MACRO_SUFFIXES, TEMPLATE_SUFFIXES, PathPolicy
 from excel_mcp.values import text_length
+from excel_mcp.xlsb import DamagedError, is_binary_package, load_binary
 from excel_mcp.zip_limits import check_expansion, too_large
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -75,7 +76,17 @@ class Workspace:
         return self.paths.resolve(raw_path)
 
     def resolve_existing(self, raw_path: str) -> Path:
-        path = self.resolve(raw_path)
+        return self._check_existing(self.resolve(raw_path))
+
+    def resolve_readable(self, raw_path: str) -> Path:
+        """`resolve_existing`, also for .xlsb files, which only some readers can open."""
+        return self._check_existing(self.paths.resolve_readable(raw_path))
+
+    def is_binary(self, raw_path: str) -> bool:
+        """Whether this is an .xlsb workbook, of which only the saved values are read."""
+        return self.paths.resolve_readable(raw_path).suffix.lower() in BINARY_SUFFIXES
+
+    def _check_existing(self, path: Path) -> Path:
         if not path.is_file():
             raise WorkbookNotFoundError(f"Workbook {self.display(path)} does not exist.")
         size = path.stat().st_size
@@ -175,8 +186,12 @@ class Workspace:
 
         Its worksheets are openpyxl read-only views: they hold only cell values (no
         formatting, merged ranges, tables or charts) and re-parse the sheet on each pass.
+        Of an .xlsb workbook only stored results can be read (``data_only``).
         """
-        path = self.resolve_existing(raw_path)
+        path = self.resolve_readable(raw_path)
+        if path.suffix.lower() in BINARY_SUFFIXES:
+            yield from self._stream_binary(path, data_only=data_only)
+            return
         if not data_only:  # stored results are read as they are, without translating formulas
             self._check_zip(path)
             try:
@@ -192,6 +207,24 @@ class Workspace:
                     yield workbook
             finally:
                 close_workbook(workbook)
+
+    def _stream_binary(self, path: Path, *, data_only: bool) -> Iterator[Workbook]:
+        if not data_only:
+            raise InvalidArgumentError(
+                f"The formulas of {self.display(path)} cannot be shown, because .xlsb files "
+                "store them compiled. Use mode='values' for their saved results, or save the "
+                "workbook as .xlsx in Excel."
+            )
+        self._check_zip(path)
+        try:
+            workbook = load_binary(path)
+        except Exception as error:
+            raise self._unreadable(path, error) from None
+        try:
+            with self._damage_as_error(path):
+                yield workbook
+        finally:
+            close_workbook(workbook)
 
     @contextmanager
     def edit(self, raw_path: str) -> Iterator[Workbook]:
@@ -308,8 +341,14 @@ class Workspace:
     def _check_zip(self, path: Path) -> None:
         if not zipfile.is_zipfile(path):
             raise WorkbookError(
-                f"{self.display(path)} is not an Excel workbook. Only .xlsx/.xlsm files are "
-                "supported; legacy .xls and CSV files must be converted first."
+                f"{self.display(path)} is not an Excel workbook. Only .xlsx/.xlsm files, "
+                "and .xlsb files for reading, are supported; legacy .xls and CSV files must be "
+                "converted first."
+            )
+        if path.suffix.lower() not in BINARY_SUFFIXES and is_binary_package(path):
+            raise WorkbookError(
+                f"{self.display(path)} is a binary workbook with the wrong extension. Rename it to "
+                ".xlsb to read its values, or save it as .xlsx in Excel."
             )
 
     @contextmanager
@@ -317,7 +356,7 @@ class Workspace:
         """Parts are parsed as sheets are read, so damage surfaces after the workbook is open."""
         try:
             yield
-        except (ParseError, zipfile.BadZipFile, zlib.error) as error:
+        except (ParseError, zipfile.BadZipFile, zlib.error, EOFError, DamagedError) as error:
             raise self._unreadable(path, error) from None
 
     def _unreadable(self, path: Path, error: Exception) -> ExcelMCPError:

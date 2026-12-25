@@ -86,7 +86,7 @@ def export_csv(
 
 
 def _formats(workspace: Workspace, path: str, sheet: str, area: CellRange) -> list[list[str]]:
-    with workspace.stream(path) as workbook:
+    with workspace.stream(path, data_only=workspace.is_binary(path)) as workbook:
         rows = get_streamed_sheet(workbook, sheet).iter_rows(
             min_row=area.min_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
         )

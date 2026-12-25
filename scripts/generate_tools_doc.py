@@ -23,6 +23,8 @@ This file is generated from the server's tool schemas by
 `scripts/generate_tools_doc.py`. Do not edit it by hand.
 
 Every tool that takes a `path` accepts `.xlsx`, `.xlsm`, `.xltx` and `.xltm` files.
+`describe_workbook`, `read_range`, `find_cells`, `export_csv` and `read_vba` also read the saved
+values and macros of `.xlsb` files.
 Cells use A1 notation and row and column numbers are 1-based.
 """
 

@@ -25,8 +25,8 @@ Security fixes are made for the latest 2.x release.
 The server acts on behalf of whoever can call its tools: the local MCP client in stdio mode,
 or anyone who can reach the HTTP endpoint. Its defences are:
 
-- **Files**: only Excel files (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`), confined to the
-  `--allow-dir` folders when they are set (always in HTTP mode), after resolving symlinks.
+- **Files**: only Excel files (`.xlsx`, `.xlsm`, `.xltx`, `.xltm`, and `.xlsb` for reading
+  only), confined to the `--allow-dir` folders when they are set (always in HTTP mode), after resolving symlinks.
   Existing files are only replaced when a tool is asked to overwrite them. Pictures for
   `insert_image` follow the same folder rules, must be PNG or JPEG files up to 10 MB and
   50 megapixels, and are validated with Pillow before they are embedded. Network (UNC)
