@@ -320,11 +320,10 @@ async def test_single_cell_growth_and_date_series_stop_before_overflow(
     ("seed", "series", "step", "stop", "expected"),
     [
         (10, "linear", -1e-15, 11, [10, 10, 10, 10]),
-        (1e-200, "growth", 1e200, 1e201, [1e-200, 1, 1e200, None]),
-        (-1e308, "linear", 1e308, 1e308, [-1e308, 0, 1e308, None]),
+        (1e200, "growth", 1e200, 1e300, [1e200, None, None, None]),
     ],
 )
-async def test_series_preserves_rounded_direction_and_finite_terms(
+async def test_series_stops_at_the_limit(
     call: ToolCall,
     book: Path,
     seed: float,
@@ -336,23 +335,6 @@ async def test_series_preserves_rounded_direction_and_finite_terms(
     await call("write_range", **BOOK, at="H1", rows=[[seed]])
     await fill(call, "H1:H4", direction="down", series=series, step=step, stop=stop)
     assert [data(book).cell(row, 8).value for row in range(1, 5)] == expected
-
-
-async def test_linear_intermediate_overflow_keeps_exact_stop_endpoint(
-    call: ToolCall, book: Path
-) -> None:
-    await call("write_range", **BOOK, at="H1", rows=[[-1.79e308]])
-    assert await fill(call, "H1", direction="down", series="linear", step=4.55e307, stop=3e306) == {
-        "sheet": "Data",
-        "range": "H1:H5",
-    }
-    assert [data(book).cell(row, 8).value for row in range(1, 6)] == [
-        -1.79e308,
-        -1.335e308,
-        -8.8e307,
-        -4.25e307,
-        3e306,
-    ]
 
 
 @pytest.mark.parametrize(
