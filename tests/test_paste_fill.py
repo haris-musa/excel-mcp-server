@@ -293,6 +293,78 @@ async def test_series_right_and_single_cell_with_stop(call: ToolCall, book: Path
     assert [data(book).cell(1, col).value for col in range(8, 13)] == [10, 12, 14, 16, None]
 
 
+async def test_single_cell_growth_and_date_series_stop_before_overflow(
+    call: ToolCall, book: Path
+) -> None:
+    await call("write_range", **BOOK, at="H1", rows=[[2]])
+    assert await fill(call, "H1", direction="down", series="growth", step=3, stop=100) == {
+        "sheet": "Data",
+        "range": "H1:H4",
+    }
+    assert [data(book).cell(row, 8).value for row in range(1, 6)] == [2, 6, 18, 54, None]
+
+    await call("write_range", **BOOK, at="I1", rows=[["2026-01-31"]])
+    assert await fill(
+        call, "I1", direction="down", series="date", unit="year", step=1, stop="2028-01-31"
+    ) == {"sheet": "Data", "range": "I1:I3"}
+    found = [data(book).cell(row, 9).value for row in range(1, 5)]
+    assert [v.date().isoformat() if isinstance(v, dt.datetime) else v for v in found] == [
+        "2026-01-31",
+        "2027-01-31",
+        "2028-01-31",
+        None,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("seed", "series", "step", "stop", "expected"),
+    [
+        (10, "linear", -1e-15, 11, [10, 10, 10, 10]),
+        (1e200, "growth", 1e200, 1e300, [1e200, None, None, None]),
+    ],
+)
+async def test_series_stops_at_the_limit(
+    call: ToolCall,
+    book: Path,
+    seed: float,
+    series: str,
+    step: float,
+    stop: float,
+    expected: list[float | None],
+) -> None:
+    await call("write_range", **BOOK, at="H1", rows=[[seed]])
+    await fill(call, "H1:H4", direction="down", series=series, step=step, stop=stop)
+    assert [data(book).cell(row, 8).value for row in range(1, 5)] == expected
+
+
+@pytest.mark.parametrize(
+    ("seed", "series", "step"),
+    [
+        (1e308, "linear", 1e308),
+        (-1e308, "linear", -1e308),
+        (1e200, "growth", 1e200),
+    ],
+)
+async def test_float_overflow_series_returns_clear_error(
+    call: ToolCall,
+    call_error: ToolCall,
+    book: Path,
+    seed: float,
+    series: str,
+    step: float,
+) -> None:
+    await call("write_range", **BOOK, at="H1", rows=[[seed]])
+    before = book.read_bytes()
+    message = await call_error(
+        "transform_range",
+        **BOOK,
+        range="H1:H2",
+        transform={"operation": "fill", "direction": "down", "series": series, "step": step},
+    )
+    assert "grows too large" in message
+    assert book.read_bytes() == before
+
+
 @pytest.mark.parametrize(
     ("range", "options", "message"),
     [

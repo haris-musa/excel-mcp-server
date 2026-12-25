@@ -2,6 +2,7 @@
 
 import calendar
 import datetime as dt
+import math
 from typing import Literal
 
 from openpyxl.utils.datetime import to_excel
@@ -123,47 +124,66 @@ def _limit(series: Series, stop: str | float | None, unit: DateUnit) -> float | 
         return float(to_excel(date))
     if isinstance(stop, str):
         raise InvalidArgumentError("For a number series, stop is a number.")
-    return float(stop)
+    value = float(stop)
+    if not math.isfinite(value):
+        raise InvalidArgumentError("For a number series, stop is a finite number.")
+    return value
 
 
 def _values(
     seed: object, series: Series, step: float, unit: DateUnit, count: int, limit: float | None
 ) -> list[int | float | dt.date]:
     """The seed and its successors, up to ``count`` values and not past ``limit``."""
+    values: list[int | float | dt.date] = []
+    first = 0.0
+    rising = True
+    for index in range(count):
+        try:
+            value = _term(seed, series, step, unit, index)
+        except InvalidArgumentError:
+            # The seed was fine, so this term is too large for a cell and past any limit.
+            if index == 0 or limit is None:
+                raise
+            break
+        number = float(to_excel(value)) if isinstance(value, dt.date) else value
+        if index == 0:
+            first = number
+        elif index == 1:
+            rising = number >= first
+            # The direction is known only now, so the seed is checked against the limit here.
+            if limit is not None and (first > limit if rising else first < limit):
+                return []
+        if index and limit is not None and (number > limit if rising else number < limit):
+            break
+        values.append(value)
+    return values
+
+
+def _term(
+    seed: object, series: Series, step: float, unit: DateUnit, index: int
+) -> int | float | dt.date:
     if series == "date":
         if not isinstance(seed, dt.date):
             raise InvalidArgumentError("A date series starts from a date cell.")
         if step != int(step):
             raise InvalidArgumentError("A date series needs a whole-number step.")
         try:
-            values: list[int | float | dt.date] = [
-                _add_dates(seed, unit, int(step) * index) for index in range(count)
-            ]
+            return _add_dates(seed, unit, int(step) * index)
         except (OverflowError, ValueError):
             raise InvalidArgumentError(
                 "The series goes past the last date a cell can hold."
             ) from None
-        numbers = [float(to_excel(value)) for value in values]
-    else:
-        if isinstance(seed, bool) or not isinstance(seed, int | float):
-            raise InvalidArgumentError("A number series starts from a number cell.")
-        if series == "growth" and step == 0:
-            raise InvalidArgumentError("A growth series needs a step other than 0.")
-        try:
-            numbers = [
-                float(f"{seed + step * index if series == 'linear' else seed * step**index:.15g}")
-                for index in range(count)
-            ]
-        except OverflowError:
-            raise InvalidArgumentError("The series grows too large for a cell.") from None
-        values = [int(n) if n == int(n) and abs(n) < 1e15 else n for n in numbers]
-    if limit is None:
-        return values
-    rising = len(numbers) > 1 and numbers[1] >= numbers[0]
-    for index, number in enumerate(numbers):
-        if number > limit if rising else number < limit:
-            return values[:index]
-    return values
+    if isinstance(seed, bool) or not isinstance(seed, int | float):
+        raise InvalidArgumentError("A number series starts from a number cell.")
+    if series == "growth" and step == 0:
+        raise InvalidArgumentError("A growth series needs a step other than 0.")
+    try:
+        number = float(f"{seed + step * index if series == 'linear' else seed * step**index:.15g}")
+    except OverflowError:
+        number = math.inf
+    if not math.isfinite(number):
+        raise InvalidArgumentError("The series grows too large for a cell.")
+    return int(number) if number == int(number) and abs(number) < 1e15 else number
 
 
 def _add_dates(seed: dt.date, unit: DateUnit, amount: int) -> dt.date:
