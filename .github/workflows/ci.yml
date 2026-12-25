@@ -30,20 +30,26 @@ jobs:
       - name: Audit dependencies
         run: |
           uv export --frozen --no-dev --no-emit-project -o requirements.txt
-          uvx pip-audit --strict --disable-pip -r requirements.txt
+          # No Pillow release fixes GHSA-rr9w-vmjp-9cg9 yet; it is in ImageMath, which is not used.
+          uvx pip-audit --strict --disable-pip --ignore-vuln GHSA-rr9w-vmjp-9cg9 -r requirements.txt
       - name: Audit workflows
         run: uvx zizmor .github/workflows
 
   test:
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
     strategy:
       fail-fast: false
+      # Every Python on Linux; the oldest and newest on Windows; macOS runners are scarce.
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14"]
+        include:
+          - { os: windows-latest, python-version: "3.11" }
+          - { os: windows-latest, python-version: "3.14" }
+          - { os: macos-latest, python-version: "3.14" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,13 +59,13 @@ jobs:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
       - run: uv sync --locked
-      - run: uv run pytest
+      - run: uv run pytest -n auto
 
   # openpyxl writes XML through lxml when it is installed, as it is in many users'
   # environments, and that XML is formatted differently.
   test-lxml:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -70,7 +76,7 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run --with lxml pytest
+      - run: uv run --with lxml pytest -n auto
 
   docker:
     runs-on: ubuntu-latest
