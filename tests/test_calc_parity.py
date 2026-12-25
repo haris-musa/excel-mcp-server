@@ -250,3 +250,25 @@ def test_dcount_passes_over_errors_the_other_database_functions_return() -> None
     assert calculate('=DCOUNT(A1:A4,"V",C1:C2)', cells) == 2
     assert calculate('=DCOUNTA(A1:A4,"V",C1:C2)', cells) == 3
     assert calculate('=DSUM(A1:A4,"V",C1:C2)', cells) == "#N/A"
+
+
+def test_textjoin_takes_several_delimiters_in_turn() -> None:
+    # The third example of Microsoft's TEXTJOIN page.
+    rows = [
+        ("Tulsa", "OK", "74133", "US"),
+        ("Seattle", "WA", "98109", "US"),
+        ("Iselin", "NJ", "08830", "US"),
+        ("Fort Lauderdale", "FL", "33309", "US"),
+        ("Tempe", "AZ", "85285", "US"),
+        ("end",),
+        (",", ",", ",", ";"),
+    ]
+    cells = {f"{'ABCD'[c]}{r}": v for r, row in enumerate(rows, 2) for c, v in enumerate(row)}
+    assert calculate("=TEXTJOIN(A8:D8, TRUE, A2:D7)", cells) == (
+        "Tulsa,OK,74133,US;Seattle,WA,98109,US;Iselin,NJ,08830,US;"
+        "Fort Lauderdale,FL,33309,US;Tempe,AZ,85285,US;end"
+    )
+    assert calculate('=TEXTJOIN({"-","/"},FALSE,1,2,3,4)') == "1-2/3-4"
+    assert calculate('=TEXTJOIN({"-","/"},FALSE,"a")') == "a"
+    assert calculate("=TEXTJOIN(A1:B1,FALSE,1,2,3)", {"A1": "-", "B1": "=NA()"}) == "#N/A"
+    assert calculate('=TEXTJOIN({"-","/"},FALSE,REPT("a",20000),REPT("b",12767))') == "#VALUE!"
