@@ -6,13 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- `transform_range` (`fill` series) now stops generating values once a `stop` limit is
-  crossed—fixing single-cell `growth` and `date` series with `stop` that previously
-  overflowed while precomputing unused cells—and reports a clear invalid-argument error
-  instead of crashing when a float series overflows to infinity.
-
 ## [2.5.8] - 2026-12-21
 
 ### Fixed

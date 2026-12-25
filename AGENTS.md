@@ -61,7 +61,7 @@ Use **`uv`** for everything: environments, running, locking, building. Do not us
 
 ```bash
 uv sync                       # install project + dev dependencies
-uv run pytest                 # tests
+uv run pytest -n auto         # tests, on every core
 uv run ruff check --fix . ; uv run ruff format .     # lint + format
 uv run pyright                # type check (or the checker configured in pyproject.toml)
 uv run excel-mcp-server stdio # run locally
@@ -243,8 +243,9 @@ a requirement, not a nice-to-have.**
   in-process MCP client (schema as listed, success result, `isError` failure).
 - Tests are deterministic, offline, fast, and create files only in temporary directories.
   Hand-crafted fixtures, if truly needed, live in `tests/fixtures/`.
-- CI runs lint, type check, tests (all supported Pythons × Linux/macOS/Windows), dependency
-  audit, and a protocol smoke/conformance check on every PR.
+- CI runs lint, type check, tests (every supported Python on Linux, the oldest and newest on
+  Windows, the newest on macOS), dependency audit, and a protocol smoke/conformance check on
+  every PR.
 
 ## 9. Git, PRs, CI
 
