@@ -6,15 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- `INDIRECT` now returns `#REF!` for A1-style text read as R1C1 (for example,
-  `=INDIRECT("A1",FALSE)`) and for references outside the sheet (for example,
-  `=INDIRECT("A1048577")`), as Excel does.
-- Formulas that use a defined name such as `ZIP1`, which looks like a cell past the last column,
-  now get the name's value instead of an empty cell. References past the edge of the sheet that
-  are not names give `#NAME?`, as in Excel.
-
 ## [2.5.8] - 2026-12-21
 
 ### Fixed

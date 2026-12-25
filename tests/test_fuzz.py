@@ -84,6 +84,8 @@ async def test_every_tool_survives_nasty_arguments(
     sheets = sheet_names(workbook)
     server = create_server(Settings(allowed_dirs=[work], allow_vba_write=True))
     failures: list[str] = []
+    gc.collect()
+    gc.freeze()  # the collections below then only look at what the calls left behind
     async with Client(server) as client:
         for tool in (await client.list_tools()).tools:
             for attempt in range(ROUNDS):
