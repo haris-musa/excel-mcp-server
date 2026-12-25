@@ -6,12 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- `import_csv` now imports scientific-notation numbers with signed zero-padded exponents
-  (such as `1e-05`, `-1.23E+03`, and `2.5e+00`) as numbers instead of text, while keeping
-  leading-zero mantissas (such as `007` and `007e-05`) as text.
-
 ## [2.5.8] - 2026-12-21
 
 ### Fixed

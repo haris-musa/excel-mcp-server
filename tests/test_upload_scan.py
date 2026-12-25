@@ -156,7 +156,7 @@ def test_deeply_nested_xml_is_rejected() -> None:
 
 
 def test_scanning_uses_constant_memory() -> None:
-    rows = b"".join(b"<row><c><v>%d</v></c></row>" % number for number in range(300_000))
+    rows = b"".join(b"<row><c><v>%d</v></c></row>" % number for number in range(60_000))
     sheet = b"<worksheet><sheetData>" + rows + b"</sheetData></worksheet>"
     content = _package([("docs/rows.xml", sheet)])
     tracemalloc.start()
@@ -165,7 +165,7 @@ def test_scanning_uses_constant_memory() -> None:
         peak = tracemalloc.get_traced_memory()[1]
     finally:
         tracemalloc.stop()
-    assert peak < 20 * 1024 * 1024
+    assert peak < 5 * 1024 * 1024  # holding the whole tree takes 25 MB
 
 
 async def test_import_reports_unsafe_packages(call_error: ToolCall, files: Path) -> None:
