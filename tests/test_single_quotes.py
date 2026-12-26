@@ -7,6 +7,7 @@ it is read from the file.
 
 import re
 import shutil
+import time
 import zipfile
 from pathlib import Path
 
@@ -132,3 +133,27 @@ def test_a_single_quoted_array_formula_loads_the_sheet_whole(
         _, edit = lazy_edit.load(files / "book.xlsx", CellBudget(3_000_000))
 
     assert edit is None
+
+
+@pytest.mark.parametrize(
+    "xml",
+    [
+        b"<t>" + b"a= b =" * 400_000 + b"</t>",
+        b"<!-- =' " * 400_000,
+        b"<![CDATA[ =' " * 400_000 + b"<a b='1'/>",
+        b"<a b='1'/>" + b"<!--" * 400_000,
+        b"<" * 400_000 + b" a='1'",
+        b"<a b='1'" + b" " * 400_000 + b">",
+        b"<a " + b"b= " * 400_000,
+    ],
+    ids=["text", "comments", "cdata", "unclosed", "openings", "spaces", "attributes"],
+)
+def test_double_quoted_takes_time_in_proportion_to_the_part(xml: bytes) -> None:
+    started = time.process_time()
+    double_quoted(xml)
+    assert time.process_time() - started < 5  # a second or less; quadratic takes many minutes
+
+
+def test_double_quoted_finds_an_attribute_after_text_that_looks_like_one() -> None:
+    xml = b"<a><t>x = 'y' = z</t><b c='1'/><t>= '</t></a>"
+    assert double_quoted(xml) == b"<a><t>x = 'y' = z</t><b c=\"1\"/><t>= '</t></a>"

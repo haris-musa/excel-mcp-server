@@ -15,6 +15,7 @@ formulas. A long fill-down is parsed whole only if its first cell is overwritten
 """
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 from html import unescape
 from typing import TYPE_CHECKING
@@ -29,7 +30,8 @@ if TYPE_CHECKING:
     from excel_mcp.lazy_workbook import LazyCells
 
 # Only a master has the text of the formula; a child is `<f t="shared" si="3"/>`.
-_MASTER = re.compile(rb'<f\b([^>]*\bt="shared"[^>]*)>([^<]+)</f>')
+_MASTER = re.compile(rb'<f\b((?>[^<>]*?\bt="shared")[^<>]*+)>([^<]++)</f>')
+_USER = re.compile(rb'<f\b[^<>]*?\bsi="(\d+)"')
 _COORDINATE = re.compile(rb'\br="([A-Z]+)(\d+)"')
 _REF = re.compile(rb'\bref="([^"]+)"')
 _GROUP = re.compile(rb'\bsi="(\d+)"')
@@ -63,9 +65,11 @@ class SharedMaster:
 def index(data: bytes, start: int, end: int) -> dict[str, SharedMaster]:
     """The masters of the shared formulas in ``data[start:end]``, by group number."""
     masters: dict[str, SharedMaster] = {}
+    after = start
     for found in _MASTER.finditer(data, start, end):
         group, ref = _GROUP.search(found[1]), _REF.search(found[1])
-        cell = _COORDINATE.search(data, data.rfind(b"<c ", start, found.start()))
+        cell = _COORDINATE.search(data, data.rfind(b"<c ", after, found.start()))
+        after = found.end()
         if group is None or ref is None or cell is None:
             continue
         name = group[1].decode()
@@ -80,6 +84,12 @@ def index(data: bytes, start: int, end: int) -> dict[str, SharedMaster]:
             ),
         )
     return masters
+
+
+def expanded_length(data: bytes, masters: dict[str, SharedMaster]) -> int:
+    """The characters of formula text that the shared formulas of a sheet expand to."""
+    users = Counter(_USER.findall(data))
+    return sum(len(master.text) * users[group.encode()] for group, master in masters.items())
 
 
 class _Translator(SharedTranslator):

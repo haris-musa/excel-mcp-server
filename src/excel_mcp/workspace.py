@@ -51,6 +51,10 @@ from excel_mcp.xlsb import DamagedError, is_binary_package, load_binary
 from excel_mcp.zip_limits import check_expansion, too_large
 
 _REPLACE_SECONDS = 1.0
+NO_SHEETS = (
+    "has no sheets that can be read here. If it was saved as 'Strict Open XML Spreadsheet', save "
+    "it in Excel as an ordinary Excel Workbook (.xlsx)."
+)
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 # The cells loaded by the edit this call is part of, which reads it makes for results share.
 _edit_budget: ContextVar[CellBudget | None] = ContextVar("edit_budget", default=None)
@@ -248,7 +252,7 @@ class Workspace:
                 from excel_mcp.operations.results import store_results
                 from excel_mcp.operations.spill import refresh_spills
 
-                refresh_spills(workbook, self.limits.max_cells)
+                refresh_spills(workbook, self.limits)
                 if lazy is None:  # the rows of a large sheet that were not parsed are unknown
                     store_results(workbook)
                 _pin_hyperlinks(workbook)
@@ -317,7 +321,7 @@ class Workspace:
     ) -> Workbook:
         self._check_zip(path)
         try:
-            return load_workbook(
+            workbook = load_workbook(
                 handle,
                 data_only=data_only,
                 read_only=stream,
@@ -326,6 +330,9 @@ class Workspace:
             )
         except Exception as error:
             raise self._unreadable(path, error) from None
+        if not workbook.sheetnames:
+            raise WorkbookError(f"{self.display(path)} {NO_SHEETS}")
+        return workbook
 
     def _budget(self) -> CellBudget:
         """The budget of the edit that this call is part of, or else a new one."""

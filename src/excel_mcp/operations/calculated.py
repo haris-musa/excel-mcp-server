@@ -43,10 +43,13 @@ def read_calculated(
     if given, collects the cells whose value is an error rather than text that reads the same.
     """
     binary = workspace.is_binary(path)
-    with workspace.stream(path, data_only=binary) as formulas:
-        formula_sheet = get_streamed_sheet(formulas, sheet)
-        # A used range found from stored results alone would miss formulas never calculated.
-        window = str(cells.read_window(formula_sheet, ref))
+
+    def used_range() -> CellRange:
+        # One found from stored results alone would miss formulas never calculated.
+        with workspace.stream(path, data_only=binary) as formulas:
+            return cells.streamed_used_range(get_streamed_sheet(formulas, sheet))
+
+    window = str(cells.read_window(ref, used_range))
     with workspace.stream(path, data_only=True) as stored:
         stored_sheet = get_streamed_sheet(stored, sheet)
         data = cells.read_range(stored_sheet, window, max_cells)

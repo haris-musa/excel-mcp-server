@@ -7,6 +7,7 @@ attributes), and so does every cell of a merged range or hyperlink range, which 
 from the one element that names the range.
 """
 
+from collections import Counter
 from pathlib import Path
 from typing import IO
 from xml.parsers import expat
@@ -14,7 +15,6 @@ from xml.parsers import expat
 from openpyxl.reader.excel import ExcelReader
 from openpyxl.xml.constants import SHEET_MAIN_NS, WORKSHEET_TYPE
 
-from excel_mcp import shared_text
 from excel_mcp.errors import LimitExceededError
 from excel_mcp.refs import parse_range
 from excel_mcp.text_budget import TextBudget
@@ -22,6 +22,7 @@ from excel_mcp.text_budget import TextBudget
 _CHUNK = 1 << 20
 _NAMESPACE = f"{SHEET_MAIN_NS} "
 _COUNTED = {f"{_NAMESPACE}c", f"{_NAMESPACE}row"}
+_FORMULA = f"{_NAMESPACE}f"
 _MERGED = f"{_NAMESPACE}mergeCell"
 _LINKED = f"{_NAMESPACE}hyperlink"
 # A cell that holds a link takes about three times the memory of one that does not.
@@ -57,36 +58,64 @@ class CellBudget:
             )
 
 
-def spend_sheet(source: IO[bytes], budget: CellBudget) -> None:
-    """Spend the cells and rows of one worksheet's XML, stopping at the first one over the limit."""
+def spend_sheet(
+    source: IO[bytes], budget: CellBudget, *, cells: bool = True, formulas: bool = True
+) -> None:
+    """Spend what loading one worksheet's XML creates, before any of it is loaded: its cells
+    and rows, stopping at the first one over the limit, and the text of its shared formulas.
+
+    A shared formula is stored once, as its master, and each other cell of the group names
+    only the group (`si`). Loading translates the master's text for every one of those cells.
+    """
     parser = expat.ParserCreate(namespace_separator=" ")
+    users: Counter[str] = Counter()
+    masters: dict[str, int] = {}
 
     def start(name: str, attributes: dict[str, str]) -> None:
-        if name in _COUNTED:
+        if name == _FORMULA:
+            if formulas and attributes.get("t") == "shared":
+                share(attributes.get("si", ""))
+        elif not cells:
+            return
+        elif name in _COUNTED:
             budget.spend(1)
         elif name == _MERGED:
             budget.spend(parse_range(attributes["ref"]).size)
         elif name == _LINKED:
             budget.spend(_LINK_COST * parse_range(attributes["ref"]).size)
 
+    def share(group: str) -> None:
+        users[group] += 1
+        length = 0
+
+        def text(part: str) -> None:
+            nonlocal length
+            length += len(part)
+
+        def end(name: str) -> None:
+            if name == _FORMULA:
+                # The longest, should several cells give a text for the group.
+                masters[group] = max(masters.get(group, 0), length)
+                parser.CharacterDataHandler = parser.EndElementHandler = None
+
+        parser.CharacterDataHandler = text
+        parser.EndElementHandler = end
+
     parser.StartElementHandler = start
     while chunk := source.read(_CHUNK):
         parser.Parse(chunk, False)
     parser.Parse(b"", True)
+    budget.formula_text.spend(sum(masters[group] * count for group, count in users.items()))
 
 
 def check_workbook(path: Path, budget: CellBudget, *, cells: bool = True) -> None:
-    """Spend the cells and rows that loading all of a workbook's worksheets would create, and
-    the text of the formulas they would expand to. Streaming creates no cells: ``cells=False``."""
+    """Spend what loading all of a workbook's worksheets would create. Streaming creates no
+    cells, only the text of formulas: ``cells=False``."""
     reader = ExcelReader(path)
     try:
         reader.read_manifest()
         for part in reader.package.findall(WORKSHEET_TYPE):
-            name = part.PartName.lstrip("/")
-            if cells:
-                with reader.archive.open(name) as source:
-                    spend_sheet(source, budget)
-            with reader.archive.open(name) as source:
-                shared_text.spend_sheet(source, budget.formula_text)
+            with reader.archive.open(part.PartName.lstrip("/")) as source:
+                spend_sheet(source, budget, cells=cells)
     finally:
         reader.archive.close()

@@ -9,15 +9,18 @@ from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.calc.dynamic import is_dynamic_array
-from excel_mcp.calc.engine import Engine
+from excel_mcp.calc.engine import MAX_WORK, Engine
 from excel_mcp.calc.parser import Name
 from excel_mcp.calc.values import NA, ExcelError, Grid, Scalar, UncalculableError
+from excel_mcp.config import Limits
 from excel_mcp.errors import LimitExceededError
 from excel_mcp.package import CellMark, arrays, state_of
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, CellRange, parse_range
 from excel_mcp.values import store_value
 
 STORED_ERRORS = frozenset(["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"])
+REFRESH_WORK = 20_000_000  # work over all array formulas: a few times one full read
+FORMULA_WORK = 100  # what starting the calculation of one formula takes
 
 
 def spill_formulas(sheet: Worksheet, cells: list[Cell], max_cells: int) -> list[str]:
@@ -49,58 +52,87 @@ def spill_formulas(sheet: Worksheet, cells: list[Cell], max_cells: int) -> list[
     return blocked
 
 
-def refresh_spills(workbook: Workbook, max_cells: int) -> None:
+class _Refresh:
+    """Recalculates array formulas within one limit on the work, however many there are."""
+
+    def __init__(self, workbook: Workbook, max_cells: int) -> None:
+        self.workbook = workbook
+        self.max_cells = max_cells
+        self.work_left = REFRESH_WORK
+
+    def dynamic(self, anchor: Cell) -> str:
+        formula, grid = self._calculate(anchor)
+        _store(cast(Worksheet, anchor.parent), anchor, formula, grid, self.max_cells)
+        return repr(grid.rows if grid else None)
+
+    def legacy(self, anchor: Cell, area: CellRange) -> str:
+        self.work_left -= area.size
+        _, grid = self._calculate(anchor)
+        _fill_legacy(cast(Worksheet, anchor.parent), anchor, area, grid)
+        return repr(grid.rows if grid else None)
+
+    def _calculate(self, anchor: Cell) -> tuple[str, Grid | None]:
+        formula = str(cast(ArrayFormula, anchor.value).text)
+        self.work_left -= FORMULA_WORK
+        if self.work_left <= 0:
+            return formula, None
+        engine = Engine(Workbook(), self.workbook, max_work=min(self.work_left, MAX_WORK))
+        try:
+            grid = engine.spill(cast(Worksheet, anchor.parent), anchor.row, anchor.column, formula)
+        except UncalculableError:
+            return formula, None
+        finally:
+            self.work_left -= engine.work
+        if _has_new_errors(grid) or grid.height * grid.width > self.max_cells:
+            return formula, None
+        return formula, grid
+
+
+def refresh_spills(workbook: Workbook, limits: Limits) -> None:
     """Recalculate the stored results of every array formula in the workbook.
 
     Their values are cached in the cells, so they are stale once anything they use changed.
     A dynamic array formula's result is calculated again and its spill range resized as Excel
     does, including #SPILL! where cells are in the way; a legacy (Ctrl+Shift+Enter) formula
-    fills its declared range. A result the calculator cannot reproduce is dropped: Excel
-    calculates it when it opens the file.
+    fills its declared range. A result the calculator cannot reproduce, or has no work left
+    for, is dropped: Excel calculates it when it opens the file.
     """
     dynamic = arrays.dynamic_anchors(workbook)
-    legacy = arrays.legacy_anchors(workbook)
+    legacy = [
+        (cell, parse_range(cast(ArrayFormula, cell.value).ref))
+        for cell in arrays.legacy_anchors(workbook)
+    ]
+    _check_areas(legacy, limits)
+    refresh = _Refresh(workbook, limits.max_cells)
     previous = None
     for _ in range(max(len(dynamic) + len(legacy), 1)):
         # A formula can use the results of another, so repeat until they settle.
-        results = [_recalculate(workbook, cell, max_cells) for cell in dynamic]
-        results += [_recalculate_legacy(workbook, cell, max_cells) for cell in legacy]
+        results = [refresh.dynamic(cell) for cell in dynamic]
+        results += [refresh.legacy(cell, area) for cell, area in legacy]
         if len(results) < 2 or results == previous:
             return
         previous = results
 
 
-def _calculate(workbook: Workbook, anchor: Cell, max_cells: int) -> tuple[str, Grid | None]:
-    sheet = cast(Worksheet, anchor.parent)
-    formula = str(cast(ArrayFormula, anchor.value).text)
-    try:
-        grid: Grid | None = Engine(Workbook(), workbook).spill(
-            sheet, anchor.row, anchor.column, formula
+def _check_areas(legacy: list[tuple[Cell, CellRange]], limits: Limits) -> None:
+    """Filling an array formula creates every cell it declares, whether the file has it or not."""
+    for cell, area in legacy:
+        if area.size > limits.max_cells:
+            raise LimitExceededError(
+                f"The array formula in {cell.coordinate} covers {area.size:,} cells; at most "
+                f"{limits.max_cells:,} cells can be written per call. Raise --max-cells."
+            )
+    total = sum(area.size for _, area in legacy)
+    if total > limits.max_loaded_cells:
+        raise LimitExceededError(
+            f"The array formulas of the workbook cover {total:,} cells, more than the "
+            f"{limits.max_loaded_cells:,} that can be loaded. Raise --max-loaded-cells."
         )
-    except UncalculableError:
-        grid = None
-    if grid is not None and (_has_new_errors(grid) or grid.height * grid.width > max_cells):
-        grid = None
-    return formula, grid
 
 
-def _recalculate(workbook: Workbook, anchor: Cell, max_cells: int) -> str:
-    formula, grid = _calculate(workbook, anchor, max_cells)
-    _store(cast(Worksheet, anchor.parent), anchor, formula, grid, max_cells)
-    return repr(grid.rows if grid else None)
-
-
-def _recalculate_legacy(workbook: Workbook, anchor: Cell, max_cells: int) -> str:
+def _fill_legacy(sheet: Worksheet, anchor: Cell, area: CellRange, grid: Grid | None) -> None:
     """Fill the range of a legacy array formula as Excel does: a scalar fills all of it, an
     array that is smaller leaves #N/A."""
-    sheet = cast(Worksheet, anchor.parent)
-    area = parse_range(cast(ArrayFormula, anchor.value).ref)
-    if area.size > max_cells:
-        raise LimitExceededError(
-            f"The array formula in {anchor.coordinate} covers {area.size:,} cells; at most "
-            f"{max_cells:,} cells can be written per call. Raise --max-cells."
-        )
-    _, grid = _calculate(workbook, anchor, max_cells)
     for row in range(area.min_row, area.max_row + 1):
         for col in range(area.min_col, area.max_col + 1):
             target = sheet._cells.get((row, col))
@@ -118,7 +150,6 @@ def _recalculate_legacy(workbook: Workbook, anchor: Cell, max_cells: int) -> str
             else:
                 item = NA
             store_value(target, _stored(item))
-    return repr(grid.rows if grid else None)
 
 
 def _has_new_errors(grid: Grid) -> bool:

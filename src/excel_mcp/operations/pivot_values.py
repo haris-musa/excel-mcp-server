@@ -119,10 +119,16 @@ class Aggregator:
         return errors[-1] if last else errors[0]
 
     def _calculated(self, calc: CalcField, records: list[int], total: bool) -> Number:
+        known: dict[FieldKey, Number] = {}
+
         def value_of(key: FieldKey) -> Number:
-            kind, index = key
+            if key not in known:
+                known[key] = field_value(*key)
+            return known[key]
+
+        def field_value(kind: str, index: int) -> Number:
             if kind == "calculated":
-                return self._calculated(self.calculated[index], records, total)
+                return self.evaluator.evaluate(self.calculated[index], value_of)
             column = self.source.columns[index]
             error = self._error(column, records, total, last=True)
             if error:

@@ -10,11 +10,13 @@ fetch remote data.
 """
 
 import io
+import posixpath
 import re
 import zipfile
 import zlib
 from collections.abc import Iterator
 from typing import IO, NamedTuple
+from urllib.parse import unquote
 from xml.etree import ElementTree
 
 from excel_mcp import upload_vml
@@ -46,12 +48,15 @@ _LOCAL_MACRO = re.compile(r"(?:\[0\]!)?[\w.]*")
 _CONTENT_TYPES = "[Content_Types].xml"
 # Namespaces whose formulas Excel evaluates: SpreadsheetML (and its 2009-2016 extensions: x14,
 # x15, slicers, timelines), the Excel macro namespace "xm", charts and Excel 2016 charts.
+# "Strict Open XML" workbooks have the purl.oclc.org ones.
 _EXCEL_NAMESPACES = (
     "http://schemas.openxmlformats.org/spreadsheetml/",
     "http://schemas.microsoft.com/office/spreadsheetml/",
     "http://schemas.microsoft.com/office/excel/",
     "http://schemas.openxmlformats.org/drawingml/2006/chart",
     "http://schemas.microsoft.com/office/drawing/",
+    "http://purl.oclc.org/ooxml/spreadsheetml/",
+    "http://purl.oclc.org/ooxml/drawingml/chart",
 )
 _EXCEL_TYPES = ("spreadsheetml", "drawingml.chart", "vnd.ms-office", "vnd.ms-excel")
 _MAX_ENTRIES = 10_000
@@ -92,6 +97,11 @@ def scan_package(content: bytes, limits: Limits, *, check_links: bool = True) ->
                 with archive.open(info) as source:
                     entry = _Entry(source, info, limits, remaining)
                     if info.filename.casefold().endswith(".vml"):
+                        if types.claims_excel(info.filename):
+                            raise InvalidArgumentError(
+                                f"The workbook part {info.filename} is named as a legacy "
+                                "drawing but declared as another kind of part."
+                            )
                         yield from _scan_vml(entry, info.filename, check_links)
                     else:
                         yield from _scan_xml(entry, info.filename, types)
@@ -167,10 +177,20 @@ class _Types:
         return part.casefold().endswith((".xml", ".rels")) or self._declared(part).endswith("xml")
 
     def _declared(self, part: str) -> str:
-        declared = self.overrides.get(part.casefold()) or self.defaults.get(
+        declared = self.overrides.get(_part_key(part)) or self.defaults.get(
             part.rpartition(".")[2].casefold(), ""
         )
         return declared.casefold()
+
+
+def _part_key(name: str) -> str:
+    """One spelling for a part's name, which may be escaped, relative and in any case."""
+    return posixpath.normpath(unquote(name).lstrip("/")).casefold()
+
+
+def _declare(declared: dict[str, str], part: str, kind: str) -> None:
+    if declared.setdefault(part, kind) != kind:
+        raise InvalidArgumentError(f"The workbook declares two content types for {part!r}.")
 
 
 def _reads_formulas(namespace: str, claims_excel: bool) -> bool:
@@ -178,9 +198,29 @@ def _reads_formulas(namespace: str, claims_excel: bool) -> bool:
     return claims_excel or namespace.startswith(_EXCEL_NAMESPACES)
 
 
+def _is_formula(element: ElementTree.Element, claims_excel: bool) -> bool:
+    namespace, _, name = element.tag.rpartition("}")
+    return name in _FORMULA_ELEMENTS and _reads_formulas(namespace.removeprefix("{"), claims_excel)
+
+
+def _check_nested(formula: ElementTree.Element, child: ElementTree.Element) -> None:
+    """A formula is plain text, except that some of Excel's extensions hold it in an ``xm:f``."""
+    if child.tag.rpartition("}")[2] != "f" or len(formula) > 1:
+        raise _unreadable_formula()
+
+
+def _unreadable_formula() -> InvalidArgumentError:
+    return InvalidArgumentError(
+        "The workbook has a formula with other elements inside it, which cannot be checked."
+    )
+
+
 def _formulas(name: str, element: ElementTree.Element) -> Iterator[Formula]:
-    if name in _FORMULA_ELEMENTS and element.text and element.text.strip():
-        yield Formula(element.text)
+    if name in _FORMULA_ELEMENTS:
+        if len(element) and ((element.text or "") + (element[0].tail or "")).strip():
+            raise _unreadable_formula()
+        if element.text and element.text.strip():
+            yield Formula(element.text)
     # Calculated PivotTable fields and items.
     elif name in _PIVOT_FORMULA_ELEMENTS and (value := element.get("formula")):
         yield Formula(value, pivot=True)
@@ -219,6 +259,8 @@ def _scan_xml(source: _Entry, part: str, types: _Types) -> Iterator[Formula]:
             if event == "start":
                 if not stack and name in _REMOTE_DATA_ROOTS:
                     _refuse_remote_data()
+                if stack and _is_formula(stack[-1], claims_excel):
+                    _check_nested(stack[-1], element)
                 stack.append(element)
                 if len(stack) > _MAX_XML_DEPTH:
                     raise LimitExceededError(f"XML in {part} is nested too deeply.")
@@ -229,6 +271,8 @@ def _scan_xml(source: _Entry, part: str, types: _Types) -> Iterator[Formula]:
             yield from _control_references(element)
             if _reads_formulas(namespace.removeprefix("{"), claims_excel):
                 yield from _formulas(name, element)
+            if stack and _is_formula(stack[-1], claims_excel):
+                continue  # kept until the formula ends, for the text that may follow it
             # Freeing each element keeps memory flat however large the part is.
             element.clear()
             if stack:
@@ -246,10 +290,10 @@ def _check_declaration(name: str, element: ElementTree.Element, types: _Types) -
         declared = element.get("ContentType", "")
         if name == "Override":
             part = element.get("PartName", "").removeprefix("/")
-            types.overrides[part.casefold()] = declared
+            _declare(types.overrides, _part_key(part), declared)
         else:
             part = "*." + element.get("Extension", "")
-            types.defaults[part[2:].casefold()] = declared
+            _declare(types.defaults, part[2:].casefold(), declared)
         _check_drawing_name(part, declared)
     elif name == "Relationship":
         declared = element.get("Type", "")

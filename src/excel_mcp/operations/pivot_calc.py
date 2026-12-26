@@ -7,7 +7,7 @@ from openpyxl import Workbook
 from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token, TokenizerError
 
-from excel_mcp.calc.engine import Engine
+from excel_mcp.calc.engine import MAX_WORK, Engine
 from excel_mcp.calc.values import ExcelError, UncalculableError
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.formulas import check_formula, unquote
@@ -77,15 +77,17 @@ def references(calc: CalcField) -> list[FieldKey]:
 
 
 class Evaluator:
-    """Calculates formulas with the engine that reads formula results."""
+    """Calculates formulas with the engine that reads formula results, within one limit on
+    the work for all the values of a PivotTable."""
 
     def __init__(self) -> None:
         self.workbook = Workbook()
         self.empty = Workbook()
+        self.work_left = MAX_WORK
 
     def evaluate(self, calc: CalcField, value_of: Callable[[FieldKey], Number]) -> Number:
         numbers: dict[FieldKey, float] = {}
-        for key in references(calc):
+        for key in dict.fromkeys(references(calc)):
             value = value_of(key)
             if isinstance(value, ExcelError):
                 return value
@@ -95,13 +97,16 @@ class Evaluator:
         )
         sheet = self.workbook.worksheets[0]
         sheet["A1"] = f"={text}"
+        engine = Engine(self.empty, self.workbook, max_work=max(self.work_left, 1))
         try:
-            result = Engine(self.empty, self.workbook).calculate(sheet, 1, 1)
+            result = engine.calculate(sheet, 1, 1)
         except UncalculableError as reason:
             raise InvalidArgumentError(
                 f"Cannot calculate the field {calc.name!r}: {reason}. Use plain arithmetic "
                 "and functions such as IF."
             ) from None
+        finally:
+            self.work_left -= engine.work
         if isinstance(result, ExcelError | float | int):
             return result
         raise InvalidArgumentError(f"The field {calc.name!r} must calculate a number.")

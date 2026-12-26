@@ -88,7 +88,6 @@ class _Walk:
         self.skipped = 0
 
     def value(self, node: Node, array: bool) -> Value:
-        self.engine.work = 0
         return self.engine.eval(node, array)
 
     def visit(self, node: Node, written: Node, array: bool, *, final: bool = False) -> None:
@@ -135,7 +134,6 @@ class _Walk:
                 self.skipped = mark[1]
                 continue
             try:
-                self.engine.work = 0
                 if running is None:
                     running = self.engine.operand(base, array)
                 left = running if array else self.engine.intersect(running)

@@ -2,14 +2,16 @@
 limited, as the cells are, and counted before any of it is translated."""
 
 import io
+import re
 from pathlib import Path
 
 import pytest
 from openpyxl.formula.translate import Translator
 
-from excel_mcp import lazy_edit, shared_text
-from excel_mcp.text_budget import TextBudget
+from excel_mcp import cell_budget, lazy_edit
+from excel_mcp.cell_budget import CellBudget
 from tests.test_cell_budget import MAIN, call, write_workbook
+from tests.test_cell_budget import sheet_xml as plain_sheet
 
 pytestmark = pytest.mark.anyio
 
@@ -95,18 +97,19 @@ async def test_a_workbook_within_the_limit_is_opened(
 def test_the_text_is_counted_the_same_however_the_sheet_is_read(
     monkeypatch: pytest.MonkeyPatch, chunk: int
 ) -> None:
-    monkeypatch.setattr(shared_text, "_CHUNK", chunk)
-    spent = TextBudget(1, "{limit}")
-    # A master with an escaped character, a cell that gives other text for the group, and two
-    # users: four cells use the first master's text.
+    monkeypatch.setattr(cell_budget, "_CHUNK", chunk)
+    budget = CellBudget(1)
+    # A master with an escaped character, a cell that gives a longer text for the group, and two
+    # users: at most, four cells use the longer text.
     xml = (
+        f'<worksheet xmlns="{MAIN}">'
         '<c r="A1"><f t="shared" ref="A1:A9" si="3">B1&amp;C1</f></c>'
         '<c r="A2"><f t="shared" si="3">X1+X1+X1</f></c>'
         '<c r="A3"><f t="shared" si="3"/></c><c r="A4"><f si="3" t="shared"/></c>'
-        '<c r="A5"><f>NOW()</f></c>'
+        '<c r="A5"><f>NOW()</f></c></worksheet>'
     )
-    shared_text.spend_sheet(io.BytesIO(xml.encode()), spent)
-    assert spent.limit - spent.left == 4 * 5
+    cell_budget.spend_sheet(io.BytesIO(xml.encode()), budget, cells=False)
+    assert budget.formula_text.limit - budget.formula_text.left == 4 * 8
 
 
 async def test_an_array_formula_that_claims_a_huge_range_is_refused_not_filled(
@@ -124,3 +127,43 @@ async def test_an_array_formula_that_claims_a_huge_range_is_refused_not_filled(
     )
     assert failed
     assert "covers 17,178,820,608 cells" in message
+
+
+def _prefixed(xml: str) -> str:
+    return re.sub(r"<(/?)(\w)", r"<\1x:\2", xml).replace("xmlns=", "xmlns:x=")
+
+
+def _unusual(xml: str) -> list[str]:
+    return [
+        _prefixed(xml),
+        xml.replace(MASTER, f"<![CDATA[{MASTER}]]>"),
+        xml.replace(MASTER, f"<!-- -->{MASTER}"),
+        xml.replace('t="shared"', 't="sh&#97;red"'),
+        xml.replace('<f t="shared" si="0"/>', '<f t="shared" si="&#48;"/>'),
+    ]
+
+
+@pytest.mark.parametrize("lazy", [False, True], ids=["whole", "lazy"])
+@pytest.mark.parametrize("form", range(5), ids=["prefix", "cdata", "comment", "type", "group"])
+async def test_shared_formulas_are_counted_however_the_xml_writes_them(
+    files: Path, monkeypatch: pytest.MonkeyPatch, lazy: bool, form: int
+) -> None:
+    monkeypatch.setattr(lazy_edit, "LAZY_SHEET_BYTES", 0 if lazy else 1 << 30)
+    write_workbook(files / "big.xlsx", _unusual(sheet_xml(30))[form])
+    for tool, arguments in READS:
+        failed, message = await call(files, tool, CELLS, path="big.xlsx", sheet="Data", **arguments)
+        assert failed, tool
+        assert "characters of formula text" in message, tool
+
+
+@pytest.mark.parametrize("tool", ["describe_sheet", "write_range"])
+async def test_the_cells_of_a_large_sheet_with_a_namespace_prefix_are_counted(
+    files: Path, monkeypatch: pytest.MonkeyPatch, tool: str
+) -> None:
+    monkeypatch.setattr(lazy_edit, "LAZY_SHEET_BYTES", 0)
+    write_workbook(files / "big.xlsx", _prefixed(plain_sheet(addressed=True)))
+    failed, message = await call(
+        files, tool, CELLS, path="big.xlsx", sheet="Data", **dict(READS)[tool]
+    )
+    assert failed
+    assert "more than 100 cells and rows" in message

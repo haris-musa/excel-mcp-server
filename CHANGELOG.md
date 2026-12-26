@@ -6,10 +6,93 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-26
+
+### Security
+
+- The limits on the work and memory a workbook can cost now hold for files built to get
+  around them (all reported by @beartester34):
+  - `trace_formula` with `direction="evaluate"` has one limit on calculation for the whole
+    call. It started again for every step of the formula (GHSA-pw63-qh5g-3vq2).
+  - Saving a workbook recalculates its array formulas within one limit for all of them,
+    instead of one for each formula and pass, and refuses array formulas that together cover
+    more than `--max-loaded-cells`. Results there is no work left for are dropped, and Excel
+    calculates them when it opens the file (GHSA-3q4v-fm3g-j2cc).
+  - The formula text that shared formulas expand to, and the cells of large sheets, are
+    counted however the XML writes them: with a namespace prefix, escaped, or in a CDATA
+    section (GHSA-r8qq-jfch-qp29).
+- `import_workbook` could store a workbook with an unsafe formula, such as `WEBSERVICE`:
+  - in a part that uses the "Strict Open XML" namespaces, or whose content type is declared
+    under an escaped name such as `sh%65et1.xml` (GHSA-qq64-fmq7-c577, reported by
+    @beartester34). A part declared with two types, and a worksheet named `.vml`, are refused.
+  - after another element inside the formula, which hid the text that followed it
+    (GHSA-6g88-4g7j-v8fq, reported by
+    @beartester34). Such formulas are refused; Excel never writes them.
+- A small part with many `=` signs outside its tags, or many unclosed comments, no longer
+  takes minutes to read (GHSA-4w9q-qw64-gwq9, reported by @antoinegaubil).
+
+### Added
+
+- `.xlsb` (Excel Binary Workbook) files can be read: `describe_workbook`, `read_range`,
+  `find_cells`, `export_csv` and `read_vba` open them and `list_workbooks` lists them. Other
+  tools say to save the file as `.xlsx` first (#389, by @annikovk).
+
+### Changed
+
+- Reading a bounded range opens the sheet once less, and looks for formulas in one pass, so
+  pages near the top of a large sheet come back about a third faster.
+
 ### Fixed
 
-- An `EXCEL_MCP_PORT` that is not a number no longer crashes the server with a
-  traceback. `stdio` ignores it, and `streamable-http` reports it as a usage error.
+- Two servers that edit the same workbook at the same time no longer lose one of the edits:
+  a workbook is locked across processes while it is edited (#379, by @yuga-hashimoto; fixes
+  #378, reported by @online-engineer). On Windows, a save also waits up to a second for
+  another program, such as a virus scanner, that has the file open.
+- Reading part of a sheet includes the values that a dynamic array formula outside the range
+  spills into it when Excel has not calculated the workbook (#376, by @Abhiram-745; fixes
+  #375, reported by @ifen1).
+- `IFERROR`, `IFNA`, `IFS`, `SWITCH` and `CHOOSE` work on whole ranges in array formulas,
+  instead of on one cell (#372, by @mdemrc).
+- `LET` passes whole ranges and arrays to the operators and functions that use its names
+  (#373, by @mdemrc).
+- `SUMIFS`, `COUNTIFS`, `VLOOKUP`, `RANK`, `PERCENTILE.INC` and others that get a range for
+  an argument that takes one value are stored as array formulas, so Excel shows the right
+  result (#374, by @mdemrc).
+- `INDIRECT` returns `#REF!` for text in the other reference style and for references outside
+  the sheet, as Excel does (#371, by @scar164).
+- `TEXTJOIN` calculates with several delimiters (#377, by @xfurqan0).
+- `CELL("width")` is left uncalculated for every column that shares its width with others,
+  not only the first (#391, by @zuraiz-anjum).
+- Inserting and deleting rows no longer fails on a table or filter whose sort condition has no
+  range, and a delete that would cut two tables is refused before anything changes (#383, by
+  @MicroMilo; fixes #380 and #381).
+- A PivotTable name with spaces around it is found by the tools that take it (#384, by
+  @MicroMilo; fixes #382).
+- `rename_sheet` can change only the case of a name (#385, by @zhaozhan110527-commits).
+- A blank header cell is no longer taken for a column named "None" (#386, by
+  @zhaozhan110527-commits).
+- Sheet names no longer accept "History", which Excel reserves and repairs (#390, by
+  @zhaozhan110527-commits).
+- `import_csv` reads scientific notation with zero-padded exponents, such as `1e-05`, as numbers
+  (#387, by @xqnode).
+- `fill_range` stops a series at its limit instead of failing when a later value would
+  overflow (#388, by @xqnode).
+- A workbook saved as "Strict Open XML Spreadsheet", which cannot be read, is refused with a
+  message that says to save it as an ordinary workbook, instead of an unexpected error.
+- Dates before 1900, such as `1885-05-12`, stay text in `write_range`, `replace_cells` and
+  text to columns, as in Excel and `import_csv`. They were stored as negative numbers, which
+  Excel shows as `####`. Filters treat them as text too (#394, by @agerescue).
+- A table can no longer share a defined name in another case or with the scope of one sheet,
+  and links to a host with a space or another character that is not valid there are refused:
+  Excel could not open the workbook. A malformed address such as `https://[::1` is refused
+  instead of failing the check (#395, by @zhaozhan110527-commits).
+- An `EXCEL_MCP_PORT` that is not a number no longer crashes the server. `stdio` ignores it,
+  and `streamable-http` reports it as a usage error (#393, by @hunar2006).
+- `import_csv` says which cell is in the way when an empty field lands inside a merged range,
+  instead of failing with an unexpected error (#399, by @MicroMilo; fixes #396).
+- A timeline with a period works on a PivotTable whose date column has blank cells, and
+  `add_slicer` refuses a PivotTable listed twice in `connect` (#400, by @MicroMilo; fixes
+  #397 and #398).
 
 ## [2.5.8] - 2026-12-21
 
@@ -1144,7 +1227,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.8...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.0...HEAD
+[2.6.0]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.8...v2.6.0
 [2.5.8]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.7...v2.5.8
 [2.5.7]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.6...v2.5.7
 [2.5.6]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.5...v2.5.6

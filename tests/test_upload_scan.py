@@ -1002,3 +1002,98 @@ def test_shape_and_control_cell_links_elsewhere_are_refused(part: tuple[str, byt
 def test_workbooks_saved_by_excel_are_accepted(name: str) -> None:
     content = (Path(__file__).parent / "fixtures" / name).read_bytes()
     assert _decode(content) == content
+
+
+STRICT = "http://purl.oclc.org/ooxml/spreadsheetml/main"
+SHEET_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"
+
+
+def _declared(part: str, kind: str = SHEET_TYPE) -> dict[str, bytes]:
+    types = _base()["[Content_Types].xml"]
+    override = f'<Override PartName="{part}" ContentType="{kind}"/></Types>'
+    return {"[Content_Types].xml": types.replace(b"</Types>", override.encode())}
+
+
+@pytest.mark.parametrize(
+    "namespace", [STRICT, "http://purl.oclc.org/ooxml/drawingml/chart"], ids=["sheet", "chart"]
+)
+def test_formulas_are_found_in_strict_open_xml_parts(namespace: str) -> None:
+    part = f'<root xmlns="{namespace}"><f>{ATTACK}</f></root>'.encode()
+    assert "WEBSERVICE" in _rejected(_package([("xl/other.xml", part)]))
+
+
+@pytest.mark.parametrize(
+    "declared",
+    ["/xl/w%6Frksheets/other.xml", "/xl/./worksheets/other.xml", "/XL/worksheets/OTHER.xml"],
+)
+def test_a_declared_type_applies_however_the_part_name_is_written(declared: str) -> None:
+    part = ("xl/worksheets/other.xml", f"<root><f>{ATTACK}</f></root>".encode())
+    assert "WEBSERVICE" in _rejected(_package([part], _declared(declared)))
+
+
+def test_a_part_with_two_declared_types_is_refused() -> None:
+    declared = _declared("/xl/worksheets/%73heet1.xml", "application/xml")
+    assert "two content types" in _rejected(_package(replace=declared))
+
+
+def test_a_worksheet_named_as_a_legacy_drawing_is_refused() -> None:
+    sheet = ("xl/worksheets/a.vml", f"<worksheet {MAIN}><f>{ATTACK}</f></worksheet>".encode())
+    message = _rejected(_package([sheet], _declared("/xl/worksheets/a.vml")))
+    assert "named as a legacy drawing" in message
+
+
+@pytest.mark.parametrize(
+    "element",
+    ["f", "definedName", "formula", "formula1", "calculatedColumnFormula", "totalsRowFormula"],
+)
+@pytest.mark.parametrize(
+    "formula",
+    [
+        f"<x/>{ATTACK}",
+        f"1+<x/>{ATTACK}",
+        f"<x>1</x>{ATTACK}",
+        f"<f>1</f>+{ATTACK}",
+        f"<f>1</f><f/>+{ATTACK}",
+        f"1+<f>{ATTACK}</f>",
+        "WEB<x/>SERVICE(1)",
+    ],
+)
+def test_formulas_with_elements_inside_are_refused(element: str, formula: str) -> None:
+    part = f"<root {MAIN}><{element}>{formula}</{element}></root>".encode()
+    assert "elements inside it" in _rejected(_package([("xl/other.xml", part)]))
+
+
+def test_a_comment_does_not_hide_the_rest_of_a_formula() -> None:
+    part = f"<root {MAIN}><f>1+<!-- -->{ATTACK}</f></root>".encode()
+    assert "WEBSERVICE" in _rejected(_package([("xl/other.xml", part)]))
+
+
+def test_a_formula_inside_an_extension_element_is_read() -> None:
+    body = "<root {}><formula1> <f>{}</f> </formula1></root>"
+    _decode(_package([("xl/other.xml", body.format(MAIN, "A1:A3").encode())]))
+    assert "WEBSERVICE" in _rejected(
+        _package([("xl/other.xml", body.format(MAIN, ATTACK).encode())])
+    )
+
+
+@pytest.mark.filterwarnings("ignore:File contains an invalid specification")
+async def test_a_strict_open_xml_workbook_is_refused_with_what_to_do(
+    call_error: ToolCall, files: Path
+) -> None:
+    strict = {
+        name: content.replace(MAIN[7:-1].encode(), STRICT.encode()).replace(
+            b"http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+            b"http://purl.oclc.org/ooxml/officeDocument/relationships",
+        )
+        for name, content in _base().items()
+    }
+    content = _package(replace=strict)
+    (files / "strict.xlsx").write_bytes(content)
+    encoded = base64.b64encode(content).decode()
+    messages = [
+        await call_error("describe_workbook", path="strict.xlsx"),
+        await call_error("read_range", path="strict.xlsx", sheet="Sheet"),
+        await call_error("write_range", path="strict.xlsx", sheet="Sheet", at="A1", rows=[[1]]),
+        await call_error("import_workbook", path="new.xlsx", content_base64=encoded),
+    ]
+    assert all("Strict Open XML" in message for message in messages), messages

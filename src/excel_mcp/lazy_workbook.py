@@ -21,7 +21,7 @@ from openpyxl.worksheet._reader import WorkSheetParser
 from openpyxl.worksheet.worksheet import Worksheet
 from openpyxl.xml.constants import WORKSHEET_TYPE
 
-from excel_mcp import inline_text, lazy_rows, lazy_shared, shared_text
+from excel_mcp import inline_text, lazy_rows, lazy_shared
 from excel_mcp.cell_budget import CellBudget, spend_sheet
 from excel_mcp.errors import WorkbookError
 from excel_mcp.lazy_source import SheetSource, split_sheet
@@ -61,13 +61,8 @@ class LazyCells(dict[CellKey, Any]):
         if not book._data_only:
             # All of it at once: parsing a block translates only its share, but a change to a
             # master parses every block of its range, and the work is wasted if it then stops.
-            users = shared_text.users(source.data)
-            budget.formula_text.spend(
-                sum(
-                    len(master.text) * users[group.encode()]
-                    for group, master in source.masters.items()
-                )
-            )
+            expanded = lazy_shared.expanded_length(source.data, source.masters)
+            budget.formula_text.spend(expanded)
         self.loaded: set[int] = set()
         self.columns: dict[int, list[int]] = {}
         self.last_row = self.last_column = 0
@@ -349,13 +344,20 @@ class _SheetArchive(ZipFile):
     """An archive that serves each worksheet without its rows, which are kept in ``parts``."""
 
     def __init__(
-        self, path: Path, parts: Parts, sheet_parts: set[str], split: Splitter, budget: CellBudget
+        self,
+        path: Path,
+        parts: Parts,
+        sheet_parts: set[str],
+        split: Splitter,
+        budget: CellBudget,
+        formulas: bool,
     ) -> None:
         super().__init__(path)
         self.parts = parts
         self.sheet_parts = sheet_parts
         self.split = split
         self.budget = budget
+        self.formulas = formulas
         self.worksheets: list[str] = []
 
     def open(self, name: Any, mode: Any = "r", pwd: Any = None, **options: Any) -> IO[bytes]:
@@ -370,23 +372,29 @@ class _SheetArchive(ZipFile):
             self.parts[name] = split if split else (data, None)
         self.worksheets.append(name)
         parsed = self.parts[name][0]
-        spend_sheet(BytesIO(parsed), self.budget)
+        spend_sheet(BytesIO(parsed), self.budget, formulas=self.formulas)
         return BytesIO(parsed)
 
 
 def open_lazily(
-    path: Path, parts: Parts, split: Splitter, budget: CellBudget, **options: Any
+    path: Path,
+    parts: Parts,
+    split: Splitter,
+    budget: CellBudget,
+    *,
+    data_only: bool = False,
+    **options: Any,
 ) -> ExcelReader:
     """A reader that has not read the workbook yet, whose sheets are served by ``split``.
 
     The cells and rows of the sheets that are not split are spent from ``budget`` when they
     are read, and those of the split sheets when their rows are parsed.
     """
-    reader = ExcelReader(path, **options)
+    reader = ExcelReader(path, data_only=data_only, **options)
     reader.read_manifest()
     sheet_parts = {part.PartName.lstrip("/") for part in reader.package.findall(WORKSHEET_TYPE)}
     reader.archive.close()
-    reader.archive = _SheetArchive(path, parts, sheet_parts, split, budget)
+    reader.archive = _SheetArchive(path, parts, sheet_parts, split, budget, not data_only)
     return reader
 
 

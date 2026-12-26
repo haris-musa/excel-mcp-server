@@ -19,7 +19,7 @@ from excel_mcp.errors import (
 from excel_mcp.formulas import check_formula
 from excel_mcp.upload_links import RemovedLink, neutralise_links
 from excel_mcp.upload_scan import scan_package
-from excel_mcp.workspace import close_workbook
+from excel_mcp.workspace import NO_SHEETS, close_workbook
 from excel_mcp.xlsb import is_binary_package
 
 
@@ -85,6 +85,8 @@ def _sheet_names(content: bytes) -> list[str]:
     try:
         if workbook._external_links:  # pyright: ignore[reportAttributeAccessIssue]
             raise UnsafeFormulaError("Workbooks that link to other workbooks cannot be uploaded.")
+        if not workbook.sheetnames:
+            raise InvalidArgumentError(f"The uploaded workbook {NO_SHEETS}")
         return workbook.sheetnames
     finally:
         close_workbook(workbook)

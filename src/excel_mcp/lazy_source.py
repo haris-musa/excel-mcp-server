@@ -13,15 +13,18 @@ from excel_mcp import lazy_shared
 
 _SHEET_DATA = b"<sheetData"
 _SHEET_DATA_END = b"</sheetData>"
-_ROW = re.compile(rb"<row\b[^>]*>")
+_ROW = re.compile(rb"<row\b[^<>]*>")
 _ROW_NUMBER = re.compile(rb'\br="(\d+)"')
 _HIDDEN = re.compile(rb'\bhidden="(?:1|true)"')
 _CELL = re.compile(rb"<c[ >/]")
-_CELL_COLUMN = re.compile(rb'<c\b[^>]*?\br="([A-Z]+)\d')
-_UNADDRESSED = re.compile(rb"<row\b(?![^>]*\br=)|<c\b(?![^>]*\br=)")
-_TAG = re.compile(rb"<(row|c)\b([^>]*)>")
+_CELL_COLUMN = re.compile(rb'<c\b[^<>]*?\br="([A-Z]+)\d')
+_UNADDRESSED = re.compile(rb"<row\b(?![^<>]*\br=)|<c\b(?![^<>]*\br=)")
+_TAG = re.compile(rb"<(row|c)\b([^<>]*)>")
 _CELL_LETTERS = re.compile(rb'\br="([A-Z]+)\d')
-_ROOT = re.compile(rb'<worksheet\b[^>]*?\bxmlns="([^"]+)"[^>]*>')
+# Markup that is read right only by an XML parser: elements with a namespace prefix, and
+# formulas that hold a comment, a CDATA section or an escaped attribute.
+_NEEDS_PARSER = re.compile(rb"<[^\s<>/:]++:(?:row|c|f)[\s/>]|<f\b[^<>&]*+(?:&|>[^<]*+<!)")
+_ROOT = re.compile(rb'<worksheet\b[^<>]*?\bxmlns="([^"]+)"[^<>]*>')
 
 
 @dataclass
@@ -85,6 +88,8 @@ def split_sheet(data: bytes) -> tuple[bytes, SheetSource] | None:
     start = data.find(_SHEET_DATA)
     end = data.find(_SHEET_DATA_END)
     if root is None or root[1] != SHEET_MAIN_NS.encode() or start < 0 or end < start:
+        return None
+    if _NEEDS_PARSER.search(data, start, end):
         return None
     if not _all_addressed(data, start, end) and _UNADDRESSED.search(data, start, end):
         data = data[:start] + _address(data[start:end]) + data[end:]
