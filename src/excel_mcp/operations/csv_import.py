@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
 
-from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE, MergedCell
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
@@ -129,12 +129,8 @@ def _store(
 ) -> float:
     """Store one field; returns the column width a date in it needs, else 0."""
     if not text:
-        if (existing := sheet._cells.get((row, column))) is not None:  # pyright: ignore[reportAttributeAccessIssue]
-            if isinstance(existing, MergedCell):
-                raise InvalidArgumentError(
-                    f"{existing.coordinate} is inside a merged range; write to its top-left cell."
-                )
-            existing.value = None
+        if (row, column) in sheet._cells:  # pyright: ignore[reportAttributeAccessIssue]
+            writable_cell(sheet, row, column).value = None
         return 0
     if len(text) > MAX_FIELD_CHARACTERS or ILLEGAL_CHARACTERS_RE.search(text):
         raise InvalidArgumentError(
