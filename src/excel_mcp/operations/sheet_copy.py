@@ -23,7 +23,7 @@ from excel_mcp.operations.sheet_refs import SheetCopyRefs
 from excel_mcp.operations.sheet_shapes import copy_shapes, copy_sheet_elements
 from excel_mcp.operations.sheets import validate_sheet_name
 from excel_mcp.operations.slicer_manage import copy_slicers
-from excel_mcp.operations.tables import table_names
+from excel_mcp.operations.tables import taken_names
 from excel_mcp.package import arrays, extensions, state_of
 from excel_mcp.rewrite import chart_references
 from excel_mcp.workspace import get_sheet
@@ -75,7 +75,7 @@ class _Copy(WorksheetCopy):
 
 def _copy_tables(workbook: Workbook, source: Worksheet, target: Worksheet) -> dict[str, str]:
     """Copies get new names, Excel-style: the table's name followed by the next free number."""
-    taken = table_names(workbook) | {name.casefold() for name in workbook.defined_names}
+    taken = taken_names(workbook)
     renamed: dict[str, str] = {}
     for table in source.tables.values():
         number = 2

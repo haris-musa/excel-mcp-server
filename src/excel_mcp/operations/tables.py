@@ -90,8 +90,14 @@ def table_names(workbook: Workbook) -> set[str]:
     return {name.casefold() for sheet in workbook.worksheets for name in sheet.tables}
 
 
+def taken_names(workbook: Workbook) -> set[str]:
+    """Names a new table cannot have: Excel cannot open a workbook where it shares one."""
+    scopes = [workbook.defined_names, *(sheet.defined_names for sheet in workbook.worksheets)]
+    return table_names(workbook) | {name.casefold() for scope in scopes for name in scope}
+
+
 def _next_table_name(workbook: Workbook) -> str:
-    existing = table_names(workbook)
+    existing = taken_names(workbook)
     number = 1
     while f"table{number}" in existing:
         number += 1
@@ -104,7 +110,7 @@ def _validate_table_name(workbook: Workbook, name: str) -> None:
             f"Invalid table name {name!r}. Start with a letter or underscore and use only "
             "letters, digits, underscores and periods."
         )
-    if name.casefold() in table_names(workbook) or name in workbook.defined_names:
+    if name.casefold() in taken_names(workbook):
         raise InvalidArgumentError(f"The name {name!r} is already used in this workbook.")
 
 

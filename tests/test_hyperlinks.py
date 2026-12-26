@@ -89,6 +89,12 @@ async def test_internal_links_to_cells_and_names(call: ToolCall, sample: Path) -
         "#Nowhere!A1",
         "#NoSuchName",
         "#Data!A1:",
+        "https://[::1",
+        "https://example.com:abc",
+        "https://example.com:99999",
+        "https://exa mple.com",
+        "https://exa%20mple.com",
+        "https://exa{mple.com",
     ],
 )
 async def test_unsafe_or_invalid_targets_are_rejected(
