@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- An `EXCEL_MCP_PORT` that is not a number no longer crashes the server with a
+  traceback. `stdio` ignores it, and `streamable-http` reports it as a usage error.
+
 ## [2.5.8] - 2026-12-21
 
 ### Fixed
