@@ -68,6 +68,8 @@ def test_versions_match() -> None:
     registry = json.loads((ROOT / "server.json").read_text())
     versions = {manifest["version"], registry["version"], registry["packages"][0]["version"]}
     assert versions == {_version()}
+    website = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    assert f'"softwareVersion": "{_version()}"' in website
 
 
 def test_changelog_has_an_entry_for_the_version() -> None:
