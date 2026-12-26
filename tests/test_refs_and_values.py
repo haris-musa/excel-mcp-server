@@ -70,6 +70,22 @@ def test_dates_in_other_digits_stay_text(text: str) -> None:
     assert parse_iso_date(text) is None
 
 
+# Excel's first date is 1900-01-01; an earlier one stays the text that was typed.
+@pytest.mark.parametrize("text", ["1885-05-12", "1899-12-31", "1899-12-31T10:00:00"])
+def test_dates_before_1900_stay_text(text: str) -> None:
+    assert to_cell(text, ["Sheet1"]) == text
+    assert typed_value(text, ["Sheet1"]) == (text, None)
+    assert parse_iso_date(text) is None
+
+
+def test_the_first_date_is_1900_01_01() -> None:
+    first = dt.date(1900, 1, 1)
+    assert to_cell("1900-01-01", ["Sheet1"]) == first
+    assert to_cell("1900-01-01T00:00", ["Sheet1"]) == dt.datetime(1900, 1, 1)
+    assert typed_value("1900-01-01", ["Sheet1"]) == (first, "yyyy-mm-dd")
+    assert parse_iso_date("1900-01-01") == first
+
+
 @pytest.mark.parametrize(
     ("text", "expected"),
     [

@@ -25,6 +25,7 @@ CellValue = str | int | float | bool | None
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 _ISO_DATETIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?", re.ASCII)
 
+FIRST_YEAR = 1900  # Excel stores earlier dates as text; it has no serial numbers for them.
 DATE_FORMAT = "yyyy-mm-dd"
 DATETIME_FORMAT = "yyyy-mm-dd hh:mm:ss"
 
@@ -72,12 +73,14 @@ def to_cell(value: CellValue, sheet_names: Iterable[str]) -> CellValue | dt.date
         return storable_formula(value, sheet_names)
     try:
         if _ISO_DATE.fullmatch(value):
-            return dt.date.fromisoformat(value)
-        if _ISO_DATETIME.fullmatch(value):
-            return dt.datetime.fromisoformat(value)
+            moment = dt.date.fromisoformat(value)
+        elif _ISO_DATETIME.fullmatch(value):
+            moment = dt.datetime.fromisoformat(value)
+        else:
+            return value
     except ValueError:
         raise InvalidArgumentError(f"{value!r} looks like a date but is not valid.") from None
-    return value
+    return moment if moment.year >= FIRST_YEAR else value
 
 
 def store_value(cell: Cell, value: CellValue) -> None:
@@ -97,13 +100,14 @@ def date_number_format(value: object) -> str | None:
 
 
 def parse_iso_date(text: str) -> dt.date | None:
-    """The date written as ``2026-01-31``, or None if ``text`` is not in that form."""
+    """The date written as ``2026-01-31``, or None if Excel keeps ``text`` as text."""
     if not _ISO_DATE.fullmatch(text):
         return None
     try:
-        return dt.date.fromisoformat(text)
+        date = dt.date.fromisoformat(text)
     except ValueError:
         raise InvalidArgumentError(f"{text!r} looks like a date but is not valid.") from None
+    return date if date.year >= FIRST_YEAR else None
 
 
 def typed_value(
