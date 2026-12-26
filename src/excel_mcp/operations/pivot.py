@@ -231,7 +231,10 @@ def _visible_records(
         record
         for record in range(source.record_count)
         if all(field.positions[record] in (field.visible or ()) for field in hiding)
-        and all(p.start <= values[record] <= p.end for values, p in ranges)  # pyright: ignore[reportOperatorIssue]
+        and all(
+            isinstance(value := values[record], dt.datetime) and p.start <= value <= p.end
+            for values, p in ranges
+        )
     ]
     if not records:
         raise InvalidArgumentError("The items chosen leave no data to summarize.")

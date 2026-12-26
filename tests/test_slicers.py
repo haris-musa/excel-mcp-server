@@ -324,3 +324,61 @@ async def test_a_slicer_works_on_a_pivot_table_with_grouped_dates(
     ]
     await add(call, book, target=grouped, field="Date", at="A40")
     await add(call, book, target=grouped, field="Date", at="A60", timeline={})
+
+
+async def test_a_timeline_period_skips_blank_date_cells(call: ToolCall, files: Path) -> None:
+    path = str(files / "blank_dates.xlsx")
+    await call("create_workbook", path=path, sheets=["Data", "Pivot"])
+    await call(
+        "write_range",
+        path=path,
+        sheet="Data",
+        at="A1",
+        rows=[
+            ["Region", "Date", "Amount"],
+            ["North", "2025-01-10", 10],
+            ["South", None, 20],
+            ["East", "2025-03-15", 30],
+        ],
+    )
+    await call(
+        "create_pivot_table",
+        path=path,
+        source="Data!A1:C4",
+        row_fields=["Region"],
+        value_fields=[{"field": "Amount"}],
+        sheet="Pivot",
+        at="A3",
+        name="ByRegion",
+    )
+    await add(
+        call,
+        path,
+        target={"sheet": "Pivot", "name": "ByRegion"},
+        field="Date",
+        at="E3",
+        timeline={"level": "months", "start": "2025-01-01", "end": "2025-02-28"},
+    )
+    cells = load_workbook(path)["Pivot"]
+    shown = [[cells.cell(r, c).value for c in (1, 2)] for r in range(3, 6)]
+    assert shown == [["Region", "Sum of Amount"], ["North", 10], ["Grand Total", 10]]
+
+
+async def test_duplicate_connect_targets_are_refused(
+    call: ToolCall, call_error: Callable[..., Coroutine[Any, Any, str]], book: str
+) -> None:
+    await call("copy_sheet", path=book, sheet="Pivot", new_name="Pivot2")
+    before = Path(book).read_bytes()
+    second = {"sheet": "Pivot2", "name": "PivotSales"}
+    error = await call_error(
+        "add_slicer",
+        path=book,
+        sheet="Pivot",
+        target=PIVOT,
+        field="Region",
+        at="E3",
+        selected_items=["North"],
+        connect=[second, second],
+    )
+    assert "more than once in connect" in error
+    assert Path(book).read_bytes() == before

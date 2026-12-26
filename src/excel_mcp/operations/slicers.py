@@ -232,6 +232,8 @@ def _connected(
             )
         if found is pivot:
             raise InvalidArgumentError(f"{other.name!r} is the PivotTable the slicer is for.")
+        if any(found is connected.pivot for connected in group):
+            raise InvalidArgumentError(f"{other.name!r} is listed more than once in connect.")
         group.append(pivots.Connected(sheet, found))
     return group
 
