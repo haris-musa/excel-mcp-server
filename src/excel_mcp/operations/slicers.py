@@ -223,7 +223,6 @@ def _connected(
     workbook: Workbook, owner: Worksheet, pivot: TableDefinition, request: SlicerRequest
 ) -> list[pivots.Connected]:
     group = [pivots.Connected(owner, pivot)]
-    seen = {id(pivot)}
     for other in request.connect:
         sheet, found = find_source(workbook, other.sheet, other.name)
         if not isinstance(found, TableDefinition) or found.cacheId != pivot.cacheId:
@@ -233,9 +232,8 @@ def _connected(
             )
         if found is pivot:
             raise InvalidArgumentError(f"{other.name!r} is the PivotTable the slicer is for.")
-        if id(found) in seen:
+        if any(found is connected.pivot for connected in group):
             raise InvalidArgumentError(f"{other.name!r} is listed more than once in connect.")
-        seen.add(id(found))
         group.append(pivots.Connected(sheet, found))
     return group
 
