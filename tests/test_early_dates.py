@@ -85,7 +85,8 @@ async def test_a_values_filter_finds_them(call: ToolCall, book: Path) -> None:
 async def test_later_dates_are_still_dates(call: ToolCall, book: Path) -> None:
     await call("write_range", **BOOK, at="A1", rows=[["2026-01-31", "2026-01-31T09:30:00"]])
 
-    assert [cell.is_date for cell in data(book)[1]] == [True, True]
+    sheet = data(book)
+    assert sheet["A1"].is_date and sheet["B1"].is_date
     assert (await call("read_range", **BOOK))["values"] == [["2026-01-31", "2026-01-31T09:30:00"]]
 
 
