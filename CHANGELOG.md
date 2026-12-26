@@ -6,13 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- Dates before 1900, such as `1885-05-12`, stay text in `write_range`, `replace_cells` and
-  text to columns, as in Excel and `import_csv`. They were stored as negative numbers in a
-  date format, which Excel shows as `####`, and `1899-12-31` was read back as `00:00:00`.
-  Filters treat such dates as text too.
-
 ## [2.5.8] - 2026-12-21
 
 ### Fixed
