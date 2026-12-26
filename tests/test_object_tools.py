@@ -15,13 +15,21 @@ async def test_create_table(call: ToolCall, call_error: ToolCall, sample: Path) 
     assert "already used" in await call_error(
         "set_table", path="sales.xlsx", sheet="Report", range="A1:A2", name="table1"
     )
-    # Excel names are not case sensitive, so a table must not reuse a
-    # defined name in any case either.
-    await call("set_defined_name", path="sales.xlsx", name="MyName", refers_to="Data!$A$1")
-    for variant in ("myname", "MYNAME", "MyName"):
-        assert "already used" in await call_error(
-            "set_table", path="sales.xlsx", sheet="Report", range="A1:A2", name=variant
-        )
+
+
+@pytest.mark.parametrize("scope", [{}, {"sheet": "Data"}, {"sheet": "Report"}])
+async def test_a_table_cannot_share_a_defined_name(
+    call: ToolCall, call_error: ToolCall, sample: Path, scope: dict[str, str]
+) -> None:
+    table = {"path": "sales.xlsx", "sheet": "Report", "range": "A1:A2"}
+    await call("write_range", path="sales.xlsx", sheet="Report", at="A1", rows=[["Total"], [1]])
+    for name in ("MyName", "Table1"):
+        await call("set_defined_name", path="sales.xlsx", name=name, refers_to="Data!$A$1", **scope)
+    for name in ("MyName", "myname"):
+        assert "already used" in await call_error("set_table", **table, name=name)
+
+    await call("set_table", **table)
+    assert list(load_workbook(sample)["Report"].tables) == ["Table2"]
 
 
 async def test_create_table_requires_text_headers(call_error: ToolCall, sample: Path) -> None:
