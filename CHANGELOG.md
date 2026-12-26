@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-26
+
+### Security
+
+- On Linux and macOS, another user of the same machine could stop every write by creating the
+  server's lock folder in a shared `/tmp` first. The locks are now in the cache folder of the
+  server's own user, `~/.cache/excel-mcp-server/locks`. If that user has no writable home
+  folder, set `XDG_CACHE_HOME` to a folder only they can write to
+  (GHSA-v6vp-m563-rv6p, reported by Antoine Gaubil of Konvu).
+
 ## [2.6.0] - 2026-12-26
 
 ### Security
@@ -1227,7 +1237,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.0...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.1...HEAD
+[2.6.1]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.8...v2.6.0
 [2.5.8]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.7...v2.5.8
 [2.5.7]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.6...v2.5.7
