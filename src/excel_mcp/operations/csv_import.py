@@ -129,8 +129,8 @@ def _store(
 ) -> float:
     """Store one field; returns the column width a date in it needs, else 0."""
     if not text:
-        if (existing := sheet._cells.get((row, column))) is not None:  # pyright: ignore[reportAttributeAccessIssue]
-            existing.value = None
+        if (row, column) in sheet._cells:  # pyright: ignore[reportAttributeAccessIssue]
+            writable_cell(sheet, row, column).value = None
         return 0
     if len(text) > MAX_FIELD_CHARACTERS or ILLEGAL_CHARACTERS_RE.search(text):
         raise InvalidArgumentError(
