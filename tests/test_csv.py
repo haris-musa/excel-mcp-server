@@ -716,3 +716,21 @@ async def test_export_prefixes_numbers_whose_format_shows_them_as_a_formula(
             assert fields[0] == "=1+1" and fields[6] == "=12023"
         else:
             assert fields == expected
+
+
+async def test_import_empty_field_on_covered_merged_cell_is_refused(
+    call_error: ToolCall, files: Path
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet.merge_cells("A1:B1")
+    path = files / "merged.xlsx"
+    workbook.save(path)
+    before = path.read_bytes()
+
+    _csv(files, "x,\r\n")
+    message = await call_error(
+        "import_csv", path="merged.xlsx", csv_path="in.csv", sheet="Sheet", at="A1"
+    )
+    assert "B1 is inside a merged range" in message
+    assert path.read_bytes() == before
