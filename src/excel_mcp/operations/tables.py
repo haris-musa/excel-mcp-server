@@ -104,7 +104,12 @@ def _validate_table_name(workbook: Workbook, name: str) -> None:
             f"Invalid table name {name!r}. Start with a letter or underscore and use only "
             "letters, digits, underscores and periods."
         )
-    if name.casefold() in table_names(workbook) or name in workbook.defined_names:
+    # Excel names are not case sensitive: a defined name blocks every case
+    # variant, as it does for tables (DefinedNameDict containment alone
+    # lets a lowercase variant of a mixed-case name through).
+    if name.casefold() in table_names(workbook) or name.casefold() in (
+        key.casefold() for key in workbook.defined_names
+    ):
         raise InvalidArgumentError(f"The name {name!r} is already used in this workbook.")
 
 

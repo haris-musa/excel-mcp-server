@@ -15,6 +15,13 @@ async def test_create_table(call: ToolCall, call_error: ToolCall, sample: Path) 
     assert "already used" in await call_error(
         "set_table", path="sales.xlsx", sheet="Report", range="A1:A2", name="table1"
     )
+    # Excel names are not case sensitive, so a table must not reuse a
+    # defined name in any case either.
+    await call("set_defined_name", path="sales.xlsx", name="MyName", refers_to="Data!$A$1")
+    for variant in ("myname", "MYNAME", "MyName"):
+        assert "already used" in await call_error(
+            "set_table", path="sales.xlsx", sheet="Report", range="A1:A2", name=variant
+        )
 
 
 async def test_create_table_requires_text_headers(call_error: ToolCall, sample: Path) -> None:

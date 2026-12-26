@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A table can no longer reuse a defined name in a different case (`myname`
+  after `MyName`); Excel names are not case sensitive, so the two collided.
+- A hyperlink target with a malformed authority (`https://[::1`, a
+  non-numeric or out-of-range port, a space in the host) is refused with the
+  usual invalid-link error instead of crashing the check or being stored.
+
 ## [2.5.8] - 2026-12-21
 
 ### Fixed
