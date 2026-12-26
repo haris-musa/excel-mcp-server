@@ -16,6 +16,11 @@ All notable changes to this project are documented here. The format follows
   folder, set `XDG_CACHE_HOME` to a folder only they can write to
   (GHSA-v6vp-m563-rv6p, reported by Antoine Gaubil of Konvu).
 
+### Changed
+
+- The locked dependencies, which the desktop bundle and the Docker image use, are the latest
+  releases, among them version 2.4.1 of the MCP Python SDK.
+
 ## [2.6.0] - 2026-12-26
 
 ### Security
