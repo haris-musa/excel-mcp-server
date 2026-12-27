@@ -361,3 +361,14 @@ def test_find_column_blank_header_is_not_named_none() -> None:
     assert find_column(sheet, area, "none", has_header=True) == 1
     # Column letters are read with the same trimming as header names.
     assert find_column(sheet, area, " B ", has_header=True) == 2
+
+
+@pytest.mark.parametrize("key", ["año", "年纪"])
+@pytest.mark.parametrize("has_header", [True, False])
+def test_find_column_unknown_non_ascii_name_is_refused(key: str, has_header: bool) -> None:
+    sheet = Workbook().active
+    assert sheet is not None
+    sheet.append(["姓名", "年龄"])
+    area = CellRange(1, 1, 2, 2)
+    with pytest.raises(InvalidArgumentError, match="is not in A1:B2"):
+        find_column(sheet, area, key, has_header)

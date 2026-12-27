@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format follows
   fail the filter and hid rows that pass. Hidden rows in an outline group are now rejected.
 - `set_sheet_layout` accepted column widths and autofit for columns past XFD, Excel's
   last column, writing a column definition outside the grid. They are now refused.
+- `sort_range`, `transform_range` and the auto filter of `set_sheet_layout` given an unknown
+  column of up to three letters outside A-Z, such as `año` or `年纪`, list the headers and columns
+  to use instead of reporting an unexpected error.
 - `add_data_validation` accepted `between`/`notBetween` without a maximum (and a
   maximum for single-bound operators), writing a rule Excel cannot use; a date before
   1900 was stored as serial 0 and `24:00` as midnight. All are now refused.
