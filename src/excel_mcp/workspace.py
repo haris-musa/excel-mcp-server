@@ -15,7 +15,6 @@ from typing import BinaryIO, TypeVar, cast
 from xml.etree.ElementTree import ParseError
 
 from openpyxl import Workbook, load_workbook
-from openpyxl.chart import AreaChart
 from openpyxl.workbook.properties import CalcProperties
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 from openpyxl.worksheet.worksheet import Worksheet
@@ -240,7 +239,6 @@ class Workspace:
             path = self.resolve_existing(raw_path)
             budget = CellBudget(self.limits.max_loaded_cells)
             workbook, lazy = self._load_for_edit(path, budget)
-            _restore_area_chart_axes(workbook)
             package.capture(path, workbook, self.limits.max_file_bytes)
             workbook.calculation = workbook.calculation or CalcProperties()
             workbook.calculation.fullCalcOnLoad = True
@@ -465,21 +463,6 @@ def close_workbook(workbook: Workbook) -> None:
     # openpyxl keeps macro parts in an in-memory zip that it never closes.
     if workbook.vba_archive:
         workbook.vba_archive.close()
-
-
-def _restore_area_chart_axes(workbook: Workbook) -> None:
-    """Undo an openpyxl bug that hides the axes of area charts.
-
-    openpyxl drops the axes' ``delete`` flag when it reads an area chart, and
-    Excel treats the missing flag as hidden, so without this every edit would
-    remove the axes of area charts already in the workbook.
-    """
-    for sheet in worksheets(workbook):
-        for chart in sheet._charts:  # pyright: ignore[reportAttributeAccessIssue]
-            if isinstance(chart, AreaChart):
-                for axis in (chart.x_axis, chart.y_axis):
-                    if axis.delete is None:
-                        axis.delete = False
 
 
 def _pin_hyperlinks(workbook: Workbook) -> None:

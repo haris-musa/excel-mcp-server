@@ -2,9 +2,10 @@
 
 openpyxl loads the parts of a workbook it has a model for and writes only those back.
 Everything else is gone after a load and a save: sparklines, slicers, newer chart types,
-threaded comments, extensions of conditional formats, cell metadata and more. This layer
-reads those parts from the original file when a workbook is opened for editing, and puts
-them into the file openpyxl wrote, so an edit changes what it was asked to change.
+threaded comments, extensions of conditional formats, cell metadata and more; and the charts it
+does write back lack what its chart model lacks. This layer reads those parts from the original
+file when a workbook is opened for editing, and puts them into the file openpyxl wrote, so an
+edit changes what it was asked to change.
 
 Preserved content is carried as `Part` objects (files of the package) and as XML text,
 exactly as Excel wrote it; nothing in it is parsed and written again.

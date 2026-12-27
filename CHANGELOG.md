@@ -13,6 +13,11 @@ All notable changes to this project are documented here. The format follows
 - `add_data_validation` accepted `between`/`notBetween` without a maximum (and a
   maximum for single-bound operators), writing a rule Excel cannot use; a date before
   1900 was stored as serial 0 and `24:00` as midnight. All are now refused.
+- Any edit of a workbook, even of a cell on another sheet, rebuilt every chart in it and lost what
+  openpyxl has no model for: labels taken from cells, series hidden with the chart filter, text
+  boxes and pictures drawn on a chart, the rotation of 3-D charts, automatic titles and chart
+  styles. Charts are now saved as Excel wrote them, and inserting or deleting rows and columns,
+  renaming a sheet and `copy_sheet` update the references in them.
 
 ## [2.6.1] - 2026-12-26
 
