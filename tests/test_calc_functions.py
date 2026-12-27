@@ -231,6 +231,32 @@ def test_delimiters_without_case_match_character_by_character(formula: str, expe
     assert calculate(formula) == expected
 
 
+@pytest.mark.parametrize(
+    ("character", "delimiter", "matches"),
+    [
+        (0x00C9, 0x00E9, True),  # É, é
+        (0x0416, 0x0436, True),  # Cyrillic Zhe
+        (0x03A3, 0x03C3, True),  # Sigma
+        (0x03A3, 0x03C2, False),  # Sigma, final sigma
+        (0x01C5, 0x01C6, True),  # Dž, dž in one character
+        (0x24B6, 0x24D0, True),  # Circled A
+        (0x017F, 0x0073, False),  # Long s
+        (0x1E9E, 0x00DF, False),  # Capital sharp s
+        (0x00DF, 0x1E9E, False),
+        (0x2126, 0x03C9, False),  # Ohm sign, omega
+        (0x212A, 0x006B, False),  # Kelvin sign, k
+        (0x212B, 0x00E5, False),  # Angstrom sign, a with ring
+        (0x2167, 0x2177, False),  # Roman numeral eight
+    ],
+)
+def test_delimiters_without_case_match_the_letters_excel_matches(
+    character: int, delimiter: int, matches: bool
+) -> None:
+    # The results of Excel for the web.
+    formula = f'=TEXTAFTER("x"&UNICHAR({character})&"y",UNICHAR({delimiter}),1,1)'
+    assert calculate(formula) == ("y" if matches else "#N/A")
+
+
 def test_securities_with_odd_periods_and_accruals() -> None:
     assert calculate("=ACCRINTM(DATE(2024,1,1),DATE(2024,7,1),0.06,1000,0)") == pytest.approx(30)
     assert calculate("=ACCRINT(DATE(2024,1,1),DATE(2024,7,1),DATE(2024,4,1),0.06,1000,2,0)") == (

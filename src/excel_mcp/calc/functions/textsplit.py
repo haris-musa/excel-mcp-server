@@ -21,6 +21,12 @@ from excel_mcp.calc.values import (
     to_text,
 )
 
+# The capital "ß", the ohm, kelvin and angstrom signs and the Roman numerals: these functions do not
+# match them with their small letters in Excel.
+_WITHOUT_SMALL_LETTER = frozenset(
+    "\u1e9e\u2126\u212a\u212b" + "".join(map(chr, range(0x2160, 0x2170)))
+)
+
 
 def _delimiters(value: Value) -> list[str]:
     items = as_grid(value).flat()
@@ -36,7 +42,10 @@ def _without_case(text: str) -> str:
     `casefold` would turn "ß" into "ss", which Excel does not match and which shifts every
     position after it.
     """
-    return "".join(character.lower()[0] for character in text)
+    return "".join(
+        character if character in _WITHOUT_SMALL_LETTER else character.lower()[0]
+        for character in text
+    )
 
 
 def _positions(text: str, delimiters: list[str], ignore_case: bool) -> list[tuple[int, int]]:
