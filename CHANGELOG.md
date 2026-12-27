@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `set_sheet_layout` accepted column widths and autofit for columns past XFD, Excel's
+  last column, writing a column definition outside the grid. They are now refused.
+- `add_data_validation` accepted `between`/`notBetween` without a maximum (and a
+  maximum for single-bound operators), writing a rule Excel cannot use; a date before
+  1900 was stored as serial 0 and `24:00` as midnight. All are now refused.
+
 ## [2.6.1] - 2026-12-26
 
 ### Security

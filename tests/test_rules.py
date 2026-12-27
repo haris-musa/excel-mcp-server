@@ -110,11 +110,13 @@ async def test_time_and_date_bounds_are_stored_as_serial_numbers(
 
 @pytest.mark.parametrize(
     ("kind", "minimum"),
-    [("date", "2026-02-30"), ("time", "25:00")],
+    [("date", "2026-02-30"), ("time", "25:00"), ("date", "1899-12-31"), ("time", "24:00")],
 )
 async def test_invalid_date_or_time_is_rejected(
     call_error: ToolCall, sample: Path, kind: str, minimum: str
 ) -> None:
+    # 1899-12-31 has no Excel serial (it would be stored as 0) and 24:00
+    # would silently be stored as midnight.
     message = await call_error(
         "add_data_validation",
         **BOOK,
@@ -122,6 +124,32 @@ async def test_invalid_date_or_time_is_rejected(
         rule={"type": kind, "operator": "equal", "minimum": minimum},
     )
     assert f"not a valid {kind}" in message
+
+
+@pytest.mark.parametrize("operator", ["between", "notBetween"])
+async def test_between_needs_a_maximum(call_error: ToolCall, sample: Path, operator: str) -> None:
+    message = await call_error(
+        "add_data_validation",
+        **BOOK,
+        range="E2",
+        rule={"type": "whole", "operator": operator, "minimum": "1"},
+    )
+    assert "maximum" in message
+
+
+async def test_maximum_is_only_for_between(call_error: ToolCall, sample: Path) -> None:
+    message = await call_error(
+        "add_data_validation",
+        **BOOK,
+        range="E2",
+        rule={
+            "type": "whole",
+            "operator": "greaterThan",
+            "minimum": "1",
+            "maximum": "5",
+        },
+    )
+    assert "maximum" in message
 
 
 async def test_messages_and_alert_style(call: ToolCall, sample: Path) -> None:

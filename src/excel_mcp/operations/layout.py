@@ -18,7 +18,7 @@ from excel_mcp.operations.protection import Protection, apply_protection
 from excel_mcp.operations.sheet_view import ViewOptions, apply_view, move_sheet
 from excel_mcp.operations.spans import MAX_ROW_SPAN, parse_span, to_spans
 from excel_mcp.package.lines import Axis
-from excel_mcp.refs import MAX_ROW, parse_cell
+from excel_mcp.refs import MAX_COLUMN, MAX_ROW, parse_cell
 from excel_mcp.text_budget import TextBudget
 
 MIN_AUTOFIT_WIDTH = 8
@@ -184,11 +184,17 @@ def hidden_lines(sheet: Worksheet, axis: Axis) -> list[str]:
 
 def column_letter(column: str) -> str:
     try:
-        return get_column_letter(column_index_from_string(column.strip().upper()))
+        index = column_index_from_string(column.strip().upper())
     except ValueError:
         raise InvalidArgumentError(
             f"Invalid column {column!r}. Use a letter such as 'B'."
         ) from None
+    if index > MAX_COLUMN:
+        raise InvalidArgumentError(
+            f"Column {column.strip().upper()} is past {get_column_letter(MAX_COLUMN)}, "
+            "the last column."
+        )
+    return get_column_letter(index)
 
 
 def estimate_widths(sheet: Worksheet, letters: list[str], max_cells: int) -> dict[str, float]:
