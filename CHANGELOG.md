@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `TEXTBEFORE`, `TEXTAFTER` and `TEXTSPLIT` without regard to case cut the text in the wrong place
+  after "ß": `TEXTAFTER("Weiß|1234","|",1,1)` was calculated as 234. They also matched "ß" with
+  "ss" or "s", which Excel does not (fixes #408).
+
 ## [2.6.2] - 2026-12-27
 
 ### Security

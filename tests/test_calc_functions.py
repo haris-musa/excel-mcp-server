@@ -214,6 +214,23 @@ def test_urls_are_encoded_as_utf8() -> None:
     assert calculate("=ENCODEURL(UNICHAR(233))") == "%C3%A9"
 
 
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ('=TEXTAFTER("Weiß|1234","|",1,1)', "1234"),
+        ('=TEXTBEFORE("Weiß|1234","|",1,1)', "Weiß"),
+        ('=INDEX(TEXTSPLIT("Weiß|1234","|",,FALSE,1),1,2)', "1234"),
+        ('=TEXTBEFORE("Weiß","s",1,1)', "#N/A"),
+        ('=TEXTAFTER("aßb","ss",1,1)', "#N/A"),
+        ('=TEXTAFTER("aSSb","ß",1,1)', "#N/A"),
+        ('=TEXTAFTER("aİb","i",1,1)', "b"),
+    ],
+)
+def test_delimiters_without_case_match_character_by_character(formula: str, expected: str) -> None:
+    # The results of Excel for the web.
+    assert calculate(formula) == expected
+
+
 def test_securities_with_odd_periods_and_accruals() -> None:
     assert calculate("=ACCRINTM(DATE(2024,1,1),DATE(2024,7,1),0.06,1000,0)") == pytest.approx(30)
     assert calculate("=ACCRINT(DATE(2024,1,1),DATE(2024,7,1),DATE(2024,4,1),0.06,1000,2,0)") == (
