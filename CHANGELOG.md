@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.6.2] - 2026-12-27
+
 ### Security
 
 - `import_workbook` could be led past a link to a network location, a macro of another workbook or
@@ -1271,7 +1273,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.1...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.2...HEAD
+[2.6.2]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.8...v2.6.0
 [2.5.8]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.7...v2.5.8
