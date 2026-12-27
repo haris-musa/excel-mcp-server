@@ -2,6 +2,7 @@
 
 import datetime as dt
 import unicodedata
+from collections.abc import Iterable
 from copy import copy
 from dataclasses import dataclass
 from typing import Any, Literal, cast
@@ -59,7 +60,10 @@ def sort_range(
 ) -> int:
     """Sort a range's rows, moving values, styles, notes and links together.
 
-    Returns the number of rows sorted.
+    Rows hidden by a filter or by hand stay where they are, as in Excel: moving them would show
+    rows that fail the filter. Hidden rows in an outline group are rejected: Excel moves groups
+    whole, which this does not.
+    Returns the number of hidden rows left in place.
     """
     area = parse_range(ref).within(max_cells)
     if any(
@@ -72,6 +76,25 @@ def sort_range(
     first_row = area.min_row + has_header
     if first_row >= area.max_row:
         raise InvalidArgumentError(f"{area} has fewer than two rows to sort.")
+    visible = []
+    for row in range(first_row, area.max_row + 1):
+        dimension = sheet.row_dimensions.get(row)
+        if dimension is None or not dimension.hidden:
+            visible.append(row)
+            continue
+        if dimension.outlineLevel:
+            raise InvalidArgumentError(
+                f"{area} has hidden rows in an outline group; sorting cannot keep groups together."
+            )
+        # Writing the visible rows back rejects array formulas there; one anchored in a hidden
+        # row can fill visible cells.
+        for (cell,) in sheet.iter_cols(area.min_col, area.max_col, row, row):
+            if cell.data_type == "f" and not isinstance(cell.value, str):
+                raise _array_error(cell.coordinate)
+    if len(visible) < 2:
+        raise InvalidArgumentError(
+            f"{area} has fewer than two visible rows to sort; hidden rows stay in place."
+        )
     key_offsets = [find_column(sheet, area, key.column, has_header) - area.min_col for key in keys]
 
     budget = TextBudget(
@@ -81,15 +104,16 @@ def sort_range(
     )
     rows = [
         _snapshot(cells, key_offsets, budget)
+        for row in visible
         for cells in sheet.iter_rows(
-            min_row=first_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
+            min_row=row, max_row=row, min_col=area.min_col, max_col=area.max_col
         )
     ]
     # Sorting is stable: sorting by the last key first lets earlier keys take precedence.
     for index in reversed(range(len(keys))):
         _sort_by_key(rows, index, descending=keys[index].order == "descending")
-    write_rows(sheet, area.min_col, first_row, [row.cells for row in rows])
-    return len(rows)
+    write_rows(sheet, area.min_col, visible, [row.cells for row in rows])
+    return area.max_row - first_row + 1 - len(visible)
 
 
 def _sort_by_key(rows: list[_Row], index: int, *, descending: bool) -> None:
@@ -150,19 +174,25 @@ def _text_key(text: str) -> tuple[object, ...]:
     return base, kept, len(decomposed) - len(kept)
 
 
-def write_rows(sheet: Worksheet, first_col: int, first_row: int, rows: list[list[Saved]]) -> None:
-    """Put saved rows back, relative references in formulas shifting as in a move."""
+def _array_error(origin: str) -> InvalidArgumentError:
+    return InvalidArgumentError(
+        f"{origin} holds an array or data table formula, which cannot be sorted."
+    )
+
+
+def write_rows(
+    sheet: Worksheet, first_col: int, positions: Iterable[int], rows: list[list[Saved]]
+) -> None:
+    """Put saved rows back at the row numbers in ``positions``, relative references in formulas
+    shifting as in a move."""
     names = sheet_names(sheet)
-    for row_offset, row in enumerate(rows):
+    for position, row in zip(positions, rows, strict=True):
         for col_offset, saved in enumerate(row):
             # Merged cells are rejected before sorting, so this is always a real cell.
-            cell = cast(Cell, sheet.cell(first_row + row_offset, first_col + col_offset))
+            cell = cast(Cell, sheet.cell(position, first_col + col_offset))
             if saved.data_type == "f":
                 if not isinstance(saved.value, str):
-                    raise InvalidArgumentError(
-                        f"{saved.origin} holds an array or data table formula, "
-                        "which cannot be sorted."
-                    )
+                    raise _array_error(saved.origin)
                 formula = SharedTranslator(saved.value, origin=saved.origin).translate_formula(
                     cell.coordinate
                 )

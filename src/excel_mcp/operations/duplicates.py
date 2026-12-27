@@ -52,7 +52,7 @@ def remove_duplicates(
             seen.add(key)
             kept.append(save_cells(cells))
     removed = area.max_row - first_row + 1 - len(kept)
-    write_rows(sheet, area.min_col, first_row, kept)
+    write_rows(sheet, area.min_col, range(first_row, first_row + len(kept)), kept)
     for cells in sheet.iter_rows(
         min_row=first_row + len(kept),
         max_row=area.max_row,

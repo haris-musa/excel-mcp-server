@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `sort_range` leaves rows hidden by a filter or by hand where they are, as Excel does, and says
+  how many. It moved their values into visible rows, so a filtered sheet or table showed rows that
+  fail the filter and hid rows that pass. Hidden rows in an outline group are now rejected.
 - `set_sheet_layout` accepted column widths and autofit for columns past XFD, Excel's
   last column, writing a column definition outside the grid. They are now refused.
 - `add_data_validation` accepted `between`/`notBetween` without a maximum (and a
