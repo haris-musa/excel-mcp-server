@@ -385,7 +385,7 @@ in Excel. Returns the destination.
 
 Sort a range's rows by one or more columns, like Data > Sort in Excel.
 
-Rows move whole. Key columns must hold values, not formulas; no merged cells.
+Hidden rows stay in place. Keys must be values, not formulas; no merged cells.
 
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |

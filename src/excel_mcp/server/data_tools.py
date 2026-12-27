@@ -170,13 +170,14 @@ def register(tools: ToolRegistry, workspace: Workspace) -> None:
     ) -> Changed:
         """Sort a range's rows by one or more columns, like Data > Sort in Excel.
 
-        Rows move whole. Key columns must hold values, not formulas; no merged cells.
+        Hidden rows stay in place. Keys must be values, not formulas; no merged cells.
         """
         with workspace.edit(path) as workbook:
-            sorting.sort_range(
+            hidden = sorting.sort_range(
                 get_sheet(workbook, sheet), range, sort_by, has_header, limits.max_cells
             )
-        return Changed(sheet=sheet, range=range)
+        note = f"Hidden rows left in place: {hidden}." if hidden else None
+        return Changed(sheet=sheet, range=range, note=note)
 
     @tools.destroyer("Transform range")
     def transform_range(

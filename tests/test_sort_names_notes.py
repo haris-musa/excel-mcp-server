@@ -4,6 +4,7 @@ import pytest
 from openpyxl import Workbook, load_workbook
 from openpyxl.comments import Comment
 from openpyxl.styles import Font
+from openpyxl.worksheet.formula import ArrayFormula
 
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.columns import find_column
@@ -96,6 +97,93 @@ async def test_sort_without_header_row(call: ToolCall, mixed: Path) -> None:
         has_header=False,
     )
     assert column(mixed, "Data", "B", 8) == [1, 2, 5, 5, 7, 9, "Score", None]
+
+
+@pytest.fixture
+def sales(files: Path) -> Path:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet.title = "Data"
+    rows = [("West", 500), ("East", 300), ("West", 100), ("East", 400), ("West", 200)]
+    sheet.append(["Region", "Amount", "Double"])
+    for index, (region, amount) in enumerate(rows, start=2):
+        sheet.append([region, amount, f"=B{index}*2"])
+    path = files / "sales.xlsx"
+    workbook.save(path)
+    return path
+
+
+@pytest.mark.parametrize("table", [False, True], ids=["sheet-filter", "table-filter"])
+async def test_sort_leaves_filtered_out_rows_in_place(
+    call: ToolCall, sales: Path, table: bool
+) -> None:
+    if table:
+        await call("set_table", path="sales.xlsx", sheet="Data", range="A1:C6", name="Sales")
+    west = [{"column": "Region", "type": "values", "values": ["West"]}]
+    await call(
+        "set_sheet_layout",
+        path="sales.xlsx",
+        sheet="Data",
+        layout={"auto_filter": {"range": "Sales" if table else "A1:C6", "filters": west}},
+    )
+    result = await call(
+        "sort_range",
+        path="sales.xlsx",
+        sheet="Data",
+        range="A1:C6",
+        sort_by=[{"column": "Amount"}],
+    )
+    assert column(sales, "Data", "A", 6) == ["Region", "West", "East", "West", "East", "West"]
+    assert column(sales, "Data", "B", 6) == ["Amount", 100, 300, 200, 400, 500]
+    assert column(sales, "Data", "C", 6)[1:] == [f"=B{row}*2" for row in range(2, 7)]
+    dimensions = load_workbook(sales)["Data"].row_dimensions
+    assert [row for row in range(1, 7) if dimensions[row].hidden] == [3, 5]
+    assert result["note"] == "Hidden rows left in place: 2."
+
+
+async def test_sort_needs_two_visible_rows(
+    call: ToolCall, call_error: ToolCall, sales: Path
+) -> None:
+    await call(
+        "set_sheet_layout",
+        path="sales.xlsx",
+        sheet="Data",
+        layout={"rows": [{"span": "3:6", "action": "hide"}]},
+    )
+    message = await call_error(
+        "sort_range",
+        path="sales.xlsx",
+        sheet="Data",
+        range="A1:C6",
+        sort_by=[{"column": "Amount"}],
+    )
+    assert "fewer than two visible rows" in message
+    assert column(sales, "Data", "B", 6) == ["Amount", 500, 300, 100, 400, 200]
+
+
+async def test_sort_rejects_hidden_groups_and_arrays(call_error: ToolCall, sales: Path) -> None:
+    async def rejected() -> str:
+        before = sales.read_bytes()
+        message = await call_error(
+            "sort_range",
+            path="sales.xlsx",
+            sheet="Data",
+            range="A1:C6",
+            sort_by=[{"column": "Amount"}],
+        )
+        assert sales.read_bytes() == before
+        return message
+
+    workbook = load_workbook(sales)
+    sheet = workbook["Data"]
+    sheet.row_dimensions.group(2, 3, hidden=True)
+    workbook.save(sales)
+    assert "outline group" in await rejected()
+
+    sheet.row_dimensions[2].outlineLevel = sheet.row_dimensions[3].outlineLevel = 0
+    sheet["C3"] = ArrayFormula("C3:C4", "=B3:B4*2")
+    workbook.save(sales)
+    assert "C3 holds an array" in await rejected()
 
 
 async def test_sort_rejects_bad_requests(call_error: ToolCall, mixed: Path) -> None:
