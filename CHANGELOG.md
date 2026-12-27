@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- `import_workbook` could be led past a link to a network location, a macro of another workbook or
+  a cell of another workbook in a legacy (VML) drawing, by a quote opened in a comment or in
+  another attribute before it. Such a drawing is now refused
+  (GHSA-rffh-2qh9-g6m6, reported by @mrAndreyIsachenko).
+
 ### Fixed
 
 - `sort_range` leaves rows hidden by a filter or by hand where they are, as Excel does, and says

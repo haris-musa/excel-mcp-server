@@ -14,9 +14,9 @@ import pytest
 from openpyxl import Workbook, load_workbook
 from openpyxl.comments import Comment
 
-from excel_mcp import upload_links
+from excel_mcp import upload_links, upload_vml
 from excel_mcp.config import Limits
-from excel_mcp.errors import ExcelMCPError
+from excel_mcp.errors import ExcelMCPError, UnsafeFormulaError
 from excel_mcp.operations.files import decode_workbook
 from excel_mcp.upload_scan import scan_package
 from tests.conftest import ToolCall
@@ -848,6 +848,54 @@ def test_a_vml_link_with_an_unclosed_quote_is_removed() -> None:
     archive, removed = _upload([(_VML, vml.encode())])
     assert [link.target for link in removed] == [f'"{_SHARE}']
     assert "host" not in archive.read(_VML).decode()
+
+
+_HIDDEN_LINK = f"<v:shape href='{_SHARE}'/>"
+_HIDDEN_MACRO = "<v:shape macro='PERSONAL.XLSB!Run' linkedCell='[1]Sheet1!$A$1'/>"
+
+
+@pytest.mark.parametrize(
+    "shapes",
+    [
+        f'<!-- href="https://example.com/ -->{_HIDDEN_LINK}<!-- " -->',
+        f'<!-- src="https://example.com/ -->{_HIDDEN_LINK}<!-- " -->',
+        f"<v:shape alt='href=\"https://example.com/' src='{_SHARE}' title='\"'/>",
+        f'<v:shape alt=x"href="https://example.com/ src={_SHARE} "/>',
+        f'<v:shape alt="a href="https://example.com/src={_SHARE} "/>',
+        f"<v:shape alt='href=\"https://example.com/'src={_SHARE} title='\"'/>",
+        f'<v:shape alt="href=https://example.com/"src ={_SHARE}/>',
+        f'<!-- textlink="&quot; -->{_HIDDEN_MACRO}<!-- &quot;" -->',
+        f'<!-- linkedCell="&quot; -->{_HIDDEN_MACRO}<!-- &quot;" -->',
+        "<v:shape alt='textlink=\"&quot;' macro='PERSONAL.XLSB!Run' title='&quot;\"'/>",
+    ],
+)
+def test_vml_attributes_inside_the_value_of_another_are_refused(shapes: str) -> None:
+    vml = f"<xml>{shapes}</xml>".encode()
+    assert "inside the value of another attribute" in _rejected(_package([(_VML, vml)]))
+
+
+def test_a_vml_link_with_a_source_in_its_query_is_accepted() -> None:
+    vml = b'<xml><v:shape href="https://example.com/?href=a&amp;src=mail"/></xml>'
+    archive, removed = _upload([(_VML, vml)])
+    assert removed == []
+    assert archive.read(_VML) == vml
+
+
+def test_vml_with_many_links_run_together_is_checked_in_linear_time() -> None:
+    vml = "<xml><v:shape " + 'src=a"' * 300_000 + "/></xml>"
+    with pytest.raises(UnsafeFormulaError, match="inside the value of another attribute"):
+        list(upload_vml.links(vml))
+
+
+def test_content_types_are_read_first_however_their_name_is_cased() -> None:
+    sheet = ("xl/worksheets/a.vml", f"<worksheet {MAIN}/>".encode())
+    parts = {**_base(), **_declared("/xl/worksheets/a.vml")}
+    types = parts.pop("[Content_Types].xml")
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, content in [sheet, *parts.items(), ("[content_types].XML", types)]:
+            archive.writestr(name, content)
+    assert "declared as another kind of part" in _rejected(buffer.getvalue())
 
 
 def test_text_in_a_vml_drawing_is_accepted_unless_it_reads_as_an_attribute() -> None:

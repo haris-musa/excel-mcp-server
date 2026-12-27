@@ -3,7 +3,8 @@
 Excel reads VML as lenient HTML: attribute values need no quotes, any attribute named like
 `href` or `src` can link or load a file, and form controls keep their cell links and macros
 in elements. So the whole text is searched instead of parsed, and nothing is looked for only
-inside what looks like a tag: quoting and broken tags cannot hide an attribute that way.
+inside what looks like a tag: broken tags cannot hide an attribute that way. An attribute inside
+the quotes of another is refused, because the quotes may open in a comment or in other text.
 """
 
 import html
@@ -15,13 +16,17 @@ from excel_mcp.errors import InvalidArgumentError, UnsafeFormulaError
 # An unquoted value runs to whitespace or ">" as in HTML, quote marks included, so a stray or
 # unclosed quote cannot cut a value short.
 _VALUE = r"""\s*=\s*(?:"([^"]*)"|'([^']*)'|([^ \t\n\r\f>]+))"""
-LINK = re.compile(rf"(?<![\w.:-])(?:[\w.-]+:)?[\w.-]*(?:href|src){_VALUE}", re.IGNORECASE)
+_LINK_NAME = r"(?:[\w.-]+:)?[\w.-]*(?:href|src)"
+LINK = re.compile(rf"(?<![\w.:-]){_LINK_NAME}{_VALUE}", re.IGNORECASE)
 # Shapes and form controls in DrawingML name their macro and linked cells in these
 # attributes; Excel never writes them in VML, but a lenient reader might still take them.
-_CONTROL_ATTRIBUTE = re.compile(
-    rf"(?<![\w.:-])(?:[\w.-]+:)?(macro|fmlaMacro|textlink|linkedCell|listFillRange){_VALUE}",
-    re.IGNORECASE,
-)
+_CONTROL_NAME = r"(?:[\w.-]+:)?(macro|fmlaMacro|textlink|linkedCell|listFillRange)"
+_CONTROL_ATTRIBUTE = re.compile(rf"(?<![\w.:-]){_CONTROL_NAME}{_VALUE}", re.IGNORECASE)
+# Where an attribute can start in a tag. The "&src=" of a web address is not such a place.
+_START = r"(?<=[\s\"'`/])"
+_HAS_VALUE = r"\s*=\s*[^\s>]"
+_LINK_START = re.compile(_START + _LINK_NAME + _HAS_VALUE, re.IGNORECASE)
+_CONTROL_START = re.compile(_START + _CONTROL_NAME + _HAS_VALUE, re.IGNORECASE)
 # A form-control formula element, its text, and the closing tag that must follow the text.
 # Excel writes these elements without attributes; any other form is left over and refused.
 _FORMULA = re.compile(
@@ -39,6 +44,12 @@ def decode(data: bytes, part: str) -> str:
     return data.decode("utf-8", "ignore")
 
 
+def links(text: str) -> Iterator[str]:
+    """The target of each link."""
+    for found in _attributes(text, LINK, _LINK_START):
+        yield target(found)
+
+
 def target(link: re.Match[str]) -> str:
     return html.unescape(_value(link))
 
@@ -49,8 +60,25 @@ def _value(found: re.Match[str]) -> str:
 
 def control_attributes(text: str) -> Iterator[tuple[str, str]]:
     """Each macro or cell-link attribute, by name and value."""
-    for found in _CONTROL_ATTRIBUTE.finditer(text):
+    for found in _attributes(text, _CONTROL_ATTRIBUTE, _CONTROL_START):
         yield found[1], html.unescape(_value(found)).strip()
+
+
+def _attributes(
+    text: str, attribute: re.Pattern[str], start: re.Pattern[str]
+) -> Iterator[re.Match[str]]:
+    """Each match of `attribute`; raises when the value of one covers the start of another."""
+    starts = (match.start() for match in start.finditer(text))
+    following = next(starts, None)
+    for found in attribute.finditer(text):
+        while following is not None and following < found.end():
+            if following != found.start():
+                raise UnsafeFormulaError(
+                    "The workbook has a legacy drawing with a link or macro inside the value of "
+                    "another attribute, so it cannot be checked and cannot be uploaded."
+                )
+            following = next(starts, None)
+        yield found
 
 
 def formulas(text: str) -> Iterator[tuple[str, str]]:

@@ -45,7 +45,7 @@ _MACRO_ATTRIBUTES = ("macro", "fmlaMacro")
 _CELL_ATTRIBUTES = ("textlink", "linkedCell", "listFillRange")
 # Excel saves a macro of the workbook itself as its name, or as [0]!name.
 _LOCAL_MACRO = re.compile(r"(?:\[0\]!)?[\w.]*")
-_CONTENT_TYPES = "[Content_Types].xml"
+_CONTENT_TYPES = "[content_types].xml"
 # Namespaces whose formulas Excel evaluates: SpreadsheetML (and its 2009-2016 extensions: x14,
 # x15, slicers, timelines), the Excel macro namespace "xm", charts and Excel 2016 charts.
 # "Strict Open XML" workbooks have the purl.oclc.org ones.
@@ -91,7 +91,7 @@ def scan_package(content: bytes, limits: Limits, *, check_links: bool = True) ->
             remaining = limits.max_unpacked_bytes
             types = _Types(check_links)
             # The content types come first: they say which parts Excel reads as its own.
-            for info in sorted(infos, key=lambda i: i.filename != _CONTENT_TYPES):
+            for info in sorted(infos, key=lambda i: _part_key(i.filename) != _CONTENT_TYPES):
                 if info.is_dir():
                     continue
                 with archive.open(info) as source:
@@ -326,8 +326,8 @@ def _check_drawing_name(part: str, declared: str) -> None:
 def _scan_vml(entry: _Entry, part: str, check_links: bool) -> Iterator[Formula]:
     """Check the links, cell references and macros of a legacy drawing."""
     text = upload_vml.decode(b"".join(iter(entry.read, b"")), part)
-    for link in upload_vml.LINK.finditer(text) if check_links else ():
-        _check_link(upload_vml.target(link))
+    for target in upload_vml.links(text) if check_links else ():
+        _check_link(target)
     for name, value in [*upload_vml.formulas(text), *upload_vml.control_attributes(text)]:
         if name.casefold() in ("fmlamacro", "macro"):
             _check_macro(value)
