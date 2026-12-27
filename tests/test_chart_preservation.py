@@ -2,6 +2,7 @@
 
 import re
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -154,3 +155,80 @@ async def test_charts_of_a_copied_sheet_have_their_own_parts(call: ToolCall, boo
     related = [t for c in originals + copies for _, t in relationships(parts, c).values()]
     assert len(related) == len(set(related)) == 14
     assert_package_is_consistent(parts)
+
+
+def _change_part(book: Path, name: str, change: Callable[[bytes], bytes]) -> None:
+    parts = read_parts(book)
+    changed = change(parts[name])
+    assert changed != parts[name]
+    with zipfile.ZipFile(book, "w", zipfile.ZIP_DEFLATED) as archive:
+        for part, data in {**parts, name: changed}.items():
+            archive.writestr(part, data)
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda xml: xml.replace(b"</c:f>", b"</c:f >"),
+        lambda xml: re.sub(rb"<c:f>([^<]*)<", rb"<c:f><![CDATA[\1]]><", xml),
+        lambda xml: xml.decode().replace("UTF-8", "UTF-16").encode("utf-16"),
+    ],
+    ids=["space", "cdata", "utf-16"],
+)
+async def test_references_are_found_however_the_xml_is_written(
+    call: ToolCall, book: Path, change: Callable[[bytes], bytes]
+) -> None:
+    _change_part(book, _chart_parts(read_parts(book), "Data")[0], change)
+
+    await call("rename_sheet", **BOOK, sheet="Data", new_name="New")
+
+    parts = read_parts(book)
+    xml = text(parts, _chart_parts(parts, "New")[0])
+    assert "New!$B$2:$B$5" in xml
+    assert "Data!" not in xml
+
+
+async def test_text_that_looks_like_a_reference_stays(call: ToolCall, book: Path) -> None:
+    parts = read_parts(book)
+    chart = _chart_parts(parts, "Data")[1]
+    related = relationships(parts, chart).values()
+    shapes = next(target for kind, target in related if kind == "chartUserShapes")
+    typed = b'<a:t>textlink="Data!A1"</a:t>'
+    end = b"</c:chartSpace>"
+    comment = b"<!-- <c:f>Data!A1</c:f>" + b"<c:f " * 50_000 + b"-->"
+    _change_part(book, shapes, lambda xml: re.sub(rb"<a:t>[^<]*</a:t>", typed, xml))
+    _change_part(book, chart, lambda xml: xml.replace(end, comment + end))
+
+    await call("rename_sheet", **BOOK, sheet="Data", new_name="New")
+
+    parts = read_parts(book)
+    assert typed in b"".join(parts.values())
+    assert comment in parts[_chart_parts(parts, "New")[1]]
+    assert _text_box_cell(parts, "New") == "New!$E$1"
+
+
+async def test_charts_that_share_parts_get_their_own(call: ToolCall, book: Path) -> None:
+    parts = read_parts(book)
+    first, second, _ = _chart_parts(parts, "Data")
+    rels = "xl/charts/_rels/{}.rels"
+    shared = parts[rels.format(second.rpartition("/")[2])]
+    _change_part(book, rels.format(first.rpartition("/")[2]), lambda _: shared)
+
+    await call("insert_rows_or_columns", **BOOK, sheet="Data", axis="columns", start=2)
+
+    parts = read_parts(book)
+    assert _text_box_cell(parts, "Data") == "Data!$F$1"
+    used = [t for c in _chart_parts(parts, "Data") for _, t in relationships(parts, c).values()]
+    assert len(used) == len(set(used))
+
+
+async def test_a_copied_chart_cannot_gain_a_reference_the_server_refuses(
+    call: ToolCall, call_error: ToolCall, book: Path
+) -> None:
+    chart = _chart_parts(read_parts(book), "Data")[0]
+    outside = b"Data!$D$2+[1]Other!$D$5<"
+    _change_part(book, chart, lambda xml: xml.replace(b"Data!$D$2:$D$5<", outside))
+
+    assert "other workbooks" in await call_error(
+        "copy_sheet", **BOOK, sheet="Data", new_name="Copy"
+    )
