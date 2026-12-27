@@ -122,6 +122,23 @@ async def test_invalid_column_span(call_error: ToolCall, sample: Path) -> None:
     assert "Invalid columns span" in message
 
 
+@pytest.mark.parametrize(
+    "layout",
+    [{"column_widths_chars": {"XFE": 20}}, {"autofit_columns": ["ZZZ"]}],
+)
+async def test_column_past_the_last_one_is_rejected(
+    call_error: ToolCall, sample: Path, layout: dict[str, object]
+) -> None:
+    # XFD is Excel's last column; a width for XFE would be written past the grid.
+    message = await call_error("set_sheet_layout", **layout_args(**layout))
+    assert "XFD" in message
+
+
+async def test_last_column_width_is_accepted(call: ToolCall, sample: Path) -> None:
+    await call("set_sheet_layout", **layout_args(column_widths_chars={"XFD": 20}))
+    assert open_sheet(sample, "Data").column_dimensions["XFD"].width == 20
+
+
 # Sheet visibility
 
 

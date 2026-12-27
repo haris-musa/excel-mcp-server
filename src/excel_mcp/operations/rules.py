@@ -92,6 +92,12 @@ def _build_validation(rule: DataValidationRule, names: list[str]) -> DataValidat
         case _:
             if rule.operator is None or rule.minimum is None:
                 raise InvalidArgumentError(f"{rule.type} validation needs an operator and minimum.")
+            if rule.operator in ("between", "notBetween") and rule.maximum is None:
+                raise InvalidArgumentError(
+                    f"{rule.operator} validation needs a maximum as well as a minimum."
+                )
+            if rule.operator not in ("between", "notBetween") and rule.maximum is not None:
+                raise InvalidArgumentError("maximum is only for between and notBetween validation.")
             return DataValidation(
                 type="textLength" if rule.type == "text_length" else rule.type,
                 operator=rule.operator,
@@ -123,8 +129,13 @@ def _operand(value: str, kind: str, names: list[str]) -> str:
     """Operands are stored as formulas without the '='; dates and times as serial numbers."""
     try:
         if kind == "date" and _ISO_DATE.fullmatch(value):
-            return str(int(to_excel(dt.date.fromisoformat(value))))
+            day = dt.date.fromisoformat(value)
+            if day < dt.date(1900, 1, 1):
+                raise InvalidArgumentError(f"{value!r} is not a valid {kind}.")
+            return str(int(to_excel(day)))
         if kind == "time" and _CLOCK_TIME.fullmatch(value):
+            if int(value.split(":")[0]) > 23:
+                raise InvalidArgumentError(f"{value!r} is not a valid {kind}.")
             padded = value if value.count(":") == 2 else value + ":00"
             return repr(to_excel(dt.time.fromisoformat(padded.zfill(8))))
     except ValueError:
