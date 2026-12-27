@@ -7,7 +7,7 @@ from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.errors import WorkbookError
-from excel_mcp.package import properties
+from excel_mcp.package import charts, properties
 from excel_mcp.package.capture_sheet import capture_sheet, entries, part_extension
 from excel_mcp.package.model import PackageState, WorkbookPackage, set_state
 from excel_mcp.package.opc import REL_BASE
@@ -86,6 +86,7 @@ def _capture(reader: Reader, workbook: Workbook) -> None:
     for sheet in workbook.worksheets:
         if isinstance(sheet, Worksheet):
             state.table_ids.update({table: table.id for table in sheet.tables.values()})
+    charts.capture(reader, workbook)
     set_state(workbook, state)
 
 

@@ -10,6 +10,7 @@ from excel_mcp import lazy_lines
 from excel_mcp.formulas import storable_formula, storable_operand
 from excel_mcp.lazy_workbook import LazyCells
 from excel_mcp.operations.cells import parsed_cells
+from excel_mcp.package import charts
 from excel_mcp.rewrite import ReferenceRewriter, chart_references
 from excel_mcp.workspace import worksheets
 
@@ -58,6 +59,9 @@ def rewrite_charts(workbook: Workbook, rewriter: ReferenceRewriter, names: list[
                 moved = rewriter.operand(text, sheet.title)
                 if moved != text:
                     reference.f = storable_operand(moved, names)
+            charts.rewrite_references(
+                chart, lambda text, host=sheet.title: rewritten_operand(text, host, rewriter, names)
+            )
 
 
 def rewrite_rules(workbook: Workbook, rewriter: ReferenceRewriter, names: list[str]) -> None:

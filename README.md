@@ -378,7 +378,7 @@ Please report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
   of the line above or to the left (nothing at the first row or column), and calculated table
   columns are filled into rows inserted in a table.
 - Editing a workbook keeps what the tools cannot change: sparklines, extended conditional
-  formats and validation, slicers and timelines, newer charts (waterfall, histogram,
+  formats and validation, slicers and timelines, charts (also waterfall, histogram,
   treemap and others), threaded comments, shapes, form controls, linked data types and
   custom XML stay as Excel saved them and move with inserted or deleted rows and columns and
   renamed sheets. `copy_sheet` copies sparklines, slicers and timelines (as Excel does), the Excel

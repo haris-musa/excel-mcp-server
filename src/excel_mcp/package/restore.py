@@ -5,7 +5,7 @@ import re
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.package import consistency, metadata, properties, query_tables
+from excel_mcp.package import charts, consistency, metadata, properties, query_tables
 from excel_mcp.package.extensions import in_excel_order
 from excel_mcp.package.model import (
     Link,
@@ -37,7 +37,7 @@ def sheet_parts(package: Package) -> dict[str, str]:
 def apply(workbook: Workbook, written: bytes) -> bytes:
     """``written``, the file openpyxl saved for ``workbook``, with what it dropped put back."""
     state = state_of(workbook)
-    if state.is_empty() and not workbook.chartsheets:
+    if state.is_empty() and not workbook.chartsheets and not charts.kept(workbook):
         return written
     return Restorer(workbook, state, written).run()
 
@@ -66,9 +66,16 @@ class Restorer:
         for sheet, package in self.state.sheets.items():
             if sheet in parts and isinstance(sheet, Worksheet):
                 restore_sheet(self, sheet, package, parts[sheet])
+        self._charts()
         self._workbook(links)
         self._company(self.state.workbook.company)
         return self.package.to_bytes()
+
+    def _charts(self) -> None:
+        """Put the charts that came with the file back in place of what openpyxl made of them."""
+        for name, part in charts.kept(self.workbook):
+            self.package.write(name, part.data)
+            self.package.rels(name).extend(self._rels(part.links))
 
     def sheet_index(self, sheet: Sheet) -> int:
         """The position of ``sheet``, by which sheet-level names refer to it."""
