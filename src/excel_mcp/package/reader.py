@@ -1,5 +1,7 @@
 """The original file of a workbook, read as parts with the relationships between them."""
 
+import codecs
+import re
 import zipfile
 from collections.abc import Callable
 
@@ -31,7 +33,7 @@ class Reader:
 
     def xml(self, name: str) -> bytes:
         """An XML part, its attributes written as Excel writes them (`double_quoted`)."""
-        return double_quoted(self.archive.read(name))
+        return double_quoted(_utf8(self.archive.read(name)))
 
     def rels(self, source: str) -> list[Rel]:
         name = rels_name(source)
@@ -60,6 +62,13 @@ class Reader:
             elif (part := self.part(rel.target)) is not None:
                 links.append(Link(rel.id, rel.type, part))
         return links
+
+
+def _utf8(data: bytes) -> bytes:
+    """An XML part in UTF-8, as Excel writes it; without a declaration, XML is in UTF-8."""
+    if not data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return data
+    return re.sub(r"^<\?xml[^>]*\?>", "", data.decode("utf-16")).encode("utf-8")
 
 
 def _is_xml(name: str) -> bool:

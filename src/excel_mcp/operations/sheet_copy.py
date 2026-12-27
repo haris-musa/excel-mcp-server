@@ -192,12 +192,17 @@ def _copy_drawings(
         clone.width, clone.height = image.width, image.height
         clone.anchor = deepcopy(image.anchor)
         target.add_image(clone)
+
+    def copied(text: str) -> str:
+        moved = refs.operand(text, target.title)
+        return text if moved == text else storable_operand(moved, workbook.sheetnames)
+
     for chart in source._charts:
         clone = deepcopy(chart)
         for plot in clone._charts:
             for reference in chart_references(plot):
-                reference.f = refs.operand(str(reference.f), target.title)
-        charts.rewrite_references(clone, lambda text: refs.operand(text, target.title))
+                reference.f = copied(str(reference.f))
+        charts.rewrite_references(clone, copied)
         target.add_chart(clone)
     chartex.copy(source, target, refs)
     copy_shapes(workbook, source, target, refs)

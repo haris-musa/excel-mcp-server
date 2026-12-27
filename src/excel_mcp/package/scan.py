@@ -104,11 +104,17 @@ def _scan(data: bytes, document: bytes, shift: int) -> Scan:
     return Scan(data, uri, local, namespaces, state["root_tag"], state["close"], children)
 
 
-def _child(document: bytes, name: str, start: int, end_index: int, shift: int) -> Child:
-    uri, _, local = name.rpartition(" ")
-    tag = _START_TAG.match(document, start)
+def start_tag(data: bytes, index: int) -> re.Match[bytes]:
+    """The start tag at ``index``, where a parser found an element."""
+    tag = _START_TAG.match(data, index)
     if tag is None:
         raise WorkbookError("A part of the workbook is not well-formed XML.")
+    return tag
+
+
+def _child(document: bytes, name: str, start: int, end_index: int, shift: int) -> Child:
+    uri, _, local = name.rpartition(" ")
+    tag = start_tag(document, start)
     # For <a/> expat reports the end of the tag; otherwise the start of </a>.
     end = tag.end() if tag.group(0).endswith(b"/>") else document.index(b">", end_index) + 1
     qname = _NAME.match(document[start : start + 200].decode("utf-8", "ignore"))
