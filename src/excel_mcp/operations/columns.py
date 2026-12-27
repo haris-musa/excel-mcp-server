@@ -24,7 +24,8 @@ def find_column(sheet: Worksheet, area: CellRange, key: str, has_header: bool) -
         if matches:
             return matches[0]
     letter = key.strip()
-    if letter.isalpha() and len(letter) <= 3:
+    # isalpha() alone also accepts letters such as 'ñ' or '年', which name no column.
+    if letter.isascii() and letter.isalpha() and len(letter) <= 3:
         column = column_index_from_string(letter.upper())
         if area.min_col <= column <= area.max_col:
             return column
