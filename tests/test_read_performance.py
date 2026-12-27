@@ -8,6 +8,7 @@ from zipfile import ZipFile
 import pytest
 from openpyxl import Workbook
 
+from excel_mcp.cell_budget import CellBudget
 from excel_mcp.workspace import Workspace
 from tests.conftest import ToolCall
 
@@ -44,11 +45,17 @@ def full_loads(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     original = Workspace._load  # pyright: ignore[reportPrivateUsage]
 
     def record(
-        self: Workspace, path: Path, handle: BinaryIO, *, data_only: bool, stream: bool = False
+        self: Workspace,
+        path: Path,
+        handle: BinaryIO,
+        budget: CellBudget,
+        *,
+        data_only: bool,
+        stream: bool = False,
     ):
         if not stream:
             loaded.append(path.name)
-        return original(self, path, handle, data_only=data_only, stream=stream)
+        return original(self, path, handle, budget, data_only=data_only, stream=stream)
 
     monkeypatch.setattr(Workspace, "_load", record)
     return loaded

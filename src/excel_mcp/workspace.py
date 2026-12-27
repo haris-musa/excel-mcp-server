@@ -22,6 +22,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from excel_mcp import (
     cell_budget,
     chart_roundtrip,
+    drawing_budget,
     inline_text,
     lazy_edit,
     macros,
@@ -31,6 +32,7 @@ from excel_mcp import (
 )
 from excel_mcp.cell_budget import CellBudget
 from excel_mcp.config import Limits
+from excel_mcp.drawing_budget import counting_drawings
 from excel_mcp.errors import (
     ExcelMCPError,
     InvalidArgumentError,
@@ -69,6 +71,7 @@ class Workspace:
 
     def __init__(self, paths: PathPolicy, limits: Limits, allow_macro_workbooks: bool) -> None:
         chart_roundtrip.install()
+        drawing_budget.install()
         inline_text.install()
         shared_translator.install()
         lazy_records.install()
@@ -175,8 +178,9 @@ class Workspace:
         parts: Parts = {}
         budget = self._budget()
         try:
-            stored = load_lazy(path, parts, budget, data_only=True)
-            formulas = load_lazy(path, parts, budget, data_only=False)
+            with counting_drawings(budget):
+                stored = load_lazy(path, parts, budget, data_only=True)
+                formulas = load_lazy(path, parts, budget, data_only=False)
         except Exception as error:
             raise self._unreadable(path, error) from None
         try:
@@ -198,16 +202,15 @@ class Workspace:
         if path.suffix.lower() in BINARY_SUFFIXES:
             yield from self._stream_binary(path, data_only=data_only)
             return
+        budget = CellBudget(self.limits.max_loaded_cells)
         if not data_only:  # stored results are read as they are, without translating formulas
             self._check_zip(path)
             try:
-                cell_budget.check_workbook(
-                    path, CellBudget(self.limits.max_loaded_cells), cells=False
-                )
+                cell_budget.check_workbook(path, budget, cells=False)
             except Exception as error:
                 raise self._unreadable(path, error) from None
         with path.open("rb") as handle:  # openpyxl does not close a file it opened itself on error
-            workbook = self._load(path, handle, data_only=data_only, stream=True)
+            workbook = self._load(path, handle, budget, data_only=data_only, stream=True)
             try:
                 with self._damage_as_error(path):
                     yield workbook
@@ -315,17 +318,24 @@ class Workspace:
             )
 
     def _load(
-        self, path: Path, handle: BinaryIO, *, data_only: bool, stream: bool = False
+        self,
+        path: Path,
+        handle: BinaryIO,
+        budget: CellBudget,
+        *,
+        data_only: bool,
+        stream: bool = False,
     ) -> Workbook:
         self._check_zip(path)
         try:
-            workbook = load_workbook(
-                handle,
-                data_only=data_only,
-                read_only=stream,
-                rich_text=not stream,
-                keep_vba=not stream and path.suffix.lower() in MACRO_SUFFIXES,
-            )
+            with counting_drawings(budget):
+                workbook = load_workbook(
+                    handle,
+                    data_only=data_only,
+                    read_only=stream,
+                    rich_text=not stream,
+                    keep_vba=not stream and path.suffix.lower() in MACRO_SUFFIXES,
+                )
         except Exception as error:
             raise self._unreadable(path, error) from None
         if not workbook.sheetnames:
@@ -346,9 +356,10 @@ class Workspace:
             except Exception as error:
                 raise self._unreadable(path, error) from None
             with path.open("rb") as handle:
-                return self._load(path, handle, data_only=False), None
+                return self._load(path, handle, budget, data_only=False), None
         try:
-            return lazy_edit.load(path, budget)
+            with counting_drawings(budget):
+                return lazy_edit.load(path, budget)
         except Exception as error:
             raise self._unreadable(path, error) from None
 

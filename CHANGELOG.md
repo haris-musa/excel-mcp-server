@@ -12,6 +12,9 @@ All notable changes to this project are documented here. The format follows
   a cell of another workbook in a legacy (VML) drawing, by a quote opened in a comment or in
   another attribute before it. Such a drawing is now refused
   (GHSA-rffh-2qh9-g6m6, reported by @mrAndreyIsachenko).
+- A small workbook whose drawing repeats one chart or picture many times could fill the server's
+  memory when it was opened. Charts and pictures now count towards `--max-loaded-cells`, each time
+  they are repeated (GHSA-r5fj-g5jm-h644, reported by @Mort1d).
 
 ### Fixed
 

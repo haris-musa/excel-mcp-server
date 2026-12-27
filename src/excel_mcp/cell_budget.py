@@ -52,9 +52,9 @@ class CellBudget:
         self.used += count
         if self.used > self.limit:
             raise LimitExceededError(
-                f"The workbook has more than {self.limit:,} cells and rows to load, which "
-                "would use too much memory. Read it with read_range, split it into smaller "
-                "workbooks, or raise --max-loaded-cells."
+                f"The workbook has more than {self.limit:,} cells and rows to load, with its "
+                "charts and pictures counted as cells, which would use too much memory. Read it "
+                "with read_range, split it into smaller workbooks, or raise --max-loaded-cells."
             )
 
 

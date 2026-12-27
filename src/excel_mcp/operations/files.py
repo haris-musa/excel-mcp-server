@@ -9,7 +9,9 @@ from typing import NamedTuple
 
 from openpyxl import load_workbook
 
+from excel_mcp.cell_budget import CellBudget
 from excel_mcp.config import Limits
+from excel_mcp.drawing_budget import counting_drawings
 from excel_mcp.errors import (
     InvalidArgumentError,
     InvalidFormulaError,
@@ -67,7 +69,7 @@ def decode_workbook(content_base64: str, limits: Limits) -> Upload:
 # rather than what openpyxl loads: openpyxl drops reserved names such as print
 # areas and whole features (x14 rules, sparklines) that would then go unchecked.
 def _check_formulas(content: bytes, limits: Limits) -> None:
-    sheet_names = _sheet_names(content)
+    sheet_names = _sheet_names(content, limits)
     for formula in scan_package(content, limits):
         try:
             check_formula(f"={formula.text}", sheet_names)
@@ -76,9 +78,10 @@ def _check_formulas(content: bytes, limits: Limits) -> None:
                 raise
 
 
-def _sheet_names(content: bytes) -> list[str]:
+def _sheet_names(content: bytes, limits: Limits) -> list[str]:
     try:
-        workbook = load_workbook(io.BytesIO(content), read_only=True)
+        with counting_drawings(CellBudget(limits.max_loaded_cells)):
+            workbook = load_workbook(io.BytesIO(content), read_only=True)
     except Exception as error:
         # openpyxl raises many different exception types for damaged files.
         raise InvalidArgumentError(f"The uploaded workbook could not be read ({error}).") from None
