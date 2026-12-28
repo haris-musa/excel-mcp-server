@@ -1,5 +1,7 @@
 """Dates and times in text. The expected values were recorded from Excel."""
 
+import time
+
 import pytest
 
 from excel_mcp.calc.values import UncalculableError, parse_number
@@ -85,7 +87,14 @@ def test_not_equal_to_a_number_leaves_out_the_number_only(criterion: str, total:
 @pytest.mark.parametrize(
     "text",
     [
-        *("5-Jan-2024 6 PM", "6 PM 5-Jan-2024", "5-Jan 6:30 p", "6 PM. 5-May-32", "0 PM31-Dec"),
+        *(
+            "5-Jan-2024 6 PM",
+            "6 PM 5-Jan-2024",
+            "5-Jan 6:30 p",
+            "6 PM. 5-May-32",
+            "0 PM31-Dec",
+            "1 PM-10-DEC",
+        ),
         "1:30. 2024-12-15",  # Excel reads 2024 as a part of the second and 12-15 as a month
     ],
 )
@@ -111,3 +120,11 @@ def test_half_a_second_is_rounded_as_excel_does(moment: str | float, shown: str)
 @pytest.mark.parametrize("function", ["HOUR", "DAY"])
 def test_the_last_half_second_excel_can_show_is_out_of_range(function: str) -> None:
     assert calculate(f"={function}(A1)", {"A1": 2958465.9999942128}) == "#NUM!"
+
+
+def test_text_like_a_time_is_read_in_linear_time() -> None:
+    texts = ["1:" + " " * 252 + "x", "1" + " :" * 126 + "x", "6 PM" + " " * 240 + "10-DECx"]
+    started = time.perf_counter()
+    for text in texts * 300:
+        assert parse_number(text) is None
+    assert time.perf_counter() - started < 2
