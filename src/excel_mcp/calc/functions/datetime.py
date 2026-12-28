@@ -176,10 +176,9 @@ def days(end: Scalar, start: Scalar) -> float:
 
 
 def days360(start: dt.date, end: dt.date, european: bool) -> int:
+    """30/360 as DAYS360 counts it: the end of February becomes the 30th in the start date only."""
     first, last = start.day, end.day
     if not european:
-        if _last_of_february(end) and _last_of_february(start):
-            last = 30
         if _last_of_february(start):
             first = 30
         if last == 31 and first >= 30:
@@ -188,6 +187,21 @@ def days360(start: dt.date, end: dt.date, european: bool) -> int:
         last = 30
     if first == 31:
         first = 30
+    return (end.year - start.year) * 360 + (end.month - start.month) * 30 + last - first
+
+
+def bond_days360(start: dt.date, end: dt.date) -> int:
+    """30/360 as YEARFRAC and the coupon functions count it: a month-end 31st is tested before
+    February, which becomes the 30th in the end date too if both dates are its last day."""
+    first, last = start.day, end.day
+    if last == 31 and first >= 30:
+        last = 30
+    if first == 31:
+        first = 30
+    if _last_of_february(start):
+        first = 30
+        if _last_of_february(end):
+            last = 30
     return (end.year - start.year) * 360 + (end.month - start.month) * 30 + last - first
 
 
@@ -216,7 +230,7 @@ def year_fraction(start: dt.date, end: dt.date, basis: int) -> float:
     span = (end - start).days
     match basis:
         case 0:
-            return days360(start, end, european=False) / 360
+            return bond_days360(start, end) / 360
         case 1:
             return span / actual_year_length(start, end)
         case 2:

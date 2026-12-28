@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from typing import Any
 
+import pytest
 from openpyxl import Workbook
 from openpyxl.worksheet.filters import FilterColumn, Filters
 from openpyxl.worksheet.worksheet import Worksheet
@@ -93,6 +94,27 @@ def test_datedif_month_and_year_cycles() -> None:
     assert calculate('=DATEDIF(DATE(2023,12,25),DATE(2024,1,5),"MD")') == 11
     assert calculate('=DATEDIF(DATE(2020,3,1),DATE(2024,2,29),"YD")') == 365
     assert calculate('=DATEDIF(DATE(2024,1,1),DATE(2024,3,1),"X")') == "#NUM!"
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "days", "year_days"),
+    [
+        # Each is Excel's own result. DAYS360 leaves an end date in February as it is.
+        ("2024-02-29", "2025-02-28", 358, 360),
+        ("2023-02-28", "2024-02-29", 359, 360),
+        ("2023-02-28", "2023-02-28", -2, 0),
+        # YEARFRAC leaves a 31st as it is after the end of February.
+        ("2024-02-29", "2024-03-31", 30, 31),
+        ("2023-02-28", "2023-12-31", 300, 301),
+        # Not the last day of February, and a 31st after a 30th: the two agree.
+        ("2024-02-28", "2024-03-31", 33, 33),
+        ("2024-01-30", "2024-03-31", 60, 60),
+        ("2024-01-31", "2024-02-29", 29, 29),
+    ],
+)
+def test_30_360_from_the_end_of_february(start: str, end: str, days: int, year_days: int) -> None:
+    assert calculate(f'=DAYS360("{start}","{end}")') == days
+    assert calculate(f'=YEARFRAC("{start}","{end}")') == pytest.approx(year_days / 360, rel=1e-12)
 
 
 def test_the_1900_calendar() -> None:
