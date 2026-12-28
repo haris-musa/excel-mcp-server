@@ -9,6 +9,7 @@ from mcp import Client
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles.numbers import BUILTIN_FORMATS
 
+from excel_mcp.calc.textformat import format_number
 from excel_mcp.config import Limits, Settings
 from excel_mcp.server import create_server
 from tests.conftest import ToolCall, error_text
@@ -762,3 +763,31 @@ async def test_export_csv_formatted_accepts_bare_currency_symbols(
     written = (files / "currencies.csv").read_bytes().decode()
     fields = [line.strip('"') for line in written.split("\r\n")[:-1]]
     assert fields == [expected for *_, expected in cases]
+
+
+async def test_export_formatted_shows_builtin_accounting_and_time_formats(
+    call: ToolCall, files: Path
+) -> None:
+    """Formats 44 and 47, which a file names by number only. As Excel's Save As CSV writes them."""
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    for row, value in enumerate((-1234.5, 1234.5, 0, "txt"), start=1):
+        sheet.cell(row, 1, value).number_format = BUILTIN_FORMATS[44]
+    sheet.cell(5, 1, 0.0432).number_format = BUILTIN_FORMATS[47]
+    workbook.save(files / "builtin.xlsx")
+    target = {"path": "builtin.xlsx", "sheet": "Sheet"}
+    await call("export_csv", **target, csv_path="builtin.csv", formatted=True)
+    written = (files / "builtin.csv").read_bytes().decode()
+    assert written.split("\r\n")[:-1] == [
+        '" $(1,234.50)"',
+        '" $1,234.50 "',
+        " $-   ",
+        " txt ",
+        "02:12.5",
+    ]
+
+
+@pytest.mark.parametrize("symbol", ["▲", "\u2013", "•", "°", "±", "№", "™", "|", "`", "]"])
+def test_symbols_in_a_number_format_are_shown_as_they_are(symbol: str) -> None:
+    assert format_number(1234.5, f"{symbol}#,##0.00") == f"{symbol}1,234.50"
+    assert format_number(1234.5, f"#,##0.00{symbol}") == f"1,234.50{symbol}"

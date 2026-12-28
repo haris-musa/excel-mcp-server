@@ -11,8 +11,19 @@ from excel_mcp.formulas import storable_formula, storable_operand
 from excel_mcp.lazy_workbook import LazyCells
 from excel_mcp.operations.cells import parsed_cells
 from excel_mcp.package import charts
+from excel_mcp.package.references import rewrite_formulas as rewrite_preserved
 from excel_mcp.rewrite import ReferenceRewriter, chart_references
 from excel_mcp.workspace import worksheets
+
+
+def rewrite_references(workbook: Workbook, rewriter: ReferenceRewriter) -> None:
+    """Rewrite every reference in the workbook, as when a sheet or a table column is renamed."""
+    names = workbook.sheetnames
+    rewrite_formulas(workbook, rewriter, names)
+    rewrite_names(workbook, rewriter, names)
+    rewrite_rules(workbook, rewriter, names)
+    rewrite_charts(workbook, rewriter, names)
+    rewrite_preserved(workbook, lambda text, host: gated_operand(text, host, rewriter, names))
 
 
 def rewrite_formulas(workbook: Workbook, rewriter: ReferenceRewriter, names: list[str]) -> None:

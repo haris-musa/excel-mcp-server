@@ -36,7 +36,9 @@ class StructuredRef:
             parts.append(first if self.last is None else f"{first}:[{_escape(self.last)}]")
         if not parts:
             return f"{table}[#Data]"
-        return table + (parts[0] if len(parts) == 1 else f"[{','.join(parts)}]")
+        spaced = self.first is not None and self.first != self.first.strip()
+        bare = len(parts) == 1 and self.last is None and not spaced
+        return table + (parts[0] if bare else f"[{','.join(parts)}]")
 
 
 def parse_structured(text: str) -> StructuredRef | None:

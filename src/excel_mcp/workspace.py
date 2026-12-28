@@ -20,6 +20,7 @@ from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp import (
+    builtin_formats,
     cell_budget,
     chart_roundtrip,
     drawing_budget,
@@ -70,6 +71,7 @@ class Workspace:
     """
 
     def __init__(self, paths: PathPolicy, limits: Limits, allow_macro_workbooks: bool) -> None:
+        builtin_formats.install()
         chart_roundtrip.install()
         drawing_budget.install()
         inline_text.install()
@@ -252,7 +254,9 @@ class Workspace:
                 # Imported here because the calculator imports this module.
                 from excel_mcp.operations.results import store_results
                 from excel_mcp.operations.spill import refresh_spills
+                from excel_mcp.operations.table_headers import rename_changed_columns
 
+                rename_changed_columns(workbook)
                 refresh_spills(workbook, self.limits)
                 if lazy is None:  # the rows of a large sheet that were not parsed are unknown
                     store_results(workbook)

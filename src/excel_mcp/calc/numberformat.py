@@ -22,7 +22,7 @@ _DATE_WORD = re.compile(
 )
 _HAS_DATE = re.compile(r"(?i:[ydhsm]|AM/PM|A/P)|e|§")
 _TIME_RANK = {"h": 3, "m": 2, "s": 1}
-_LITERALS = set("$-+/():!^&'~{}<>= ")
+_LITERALS = set("$-+/():!^&'~{}<>=]`| ")
 _SYSTEM_FORMATS = {"F800": "d mmmm, yyyy", "F400": "h:mm:ss AM/PM"}
 _MONTHS = [
     "January", "February", "March", "April", "May", "June", "July", "August",
@@ -144,7 +144,7 @@ def _items(text: str) -> list[Item]:
             character in _LITERALS
             or character.isspace()
             or _plain_letter(character)
-            or unicodedata.category(character) == "Sc"
+            or _plain_symbol(character)
         ):
             items.append(("lit", character))
             index += 1
@@ -158,6 +158,12 @@ def _items(text: str) -> list[Item]:
 def _plain_letter(character: str) -> bool:
     """Letters that Excel shows as they are: all but the date and exponent codes and N."""
     return character.isalpha() and character.lower() not in "bgne"
+
+
+def _plain_symbol(character: str) -> bool:
+    """Currency signs, dashes, arrows and the like, which Excel shows as they are. It refuses or
+    changes a few rare ones, such as circled letters that stand for a date code."""
+    return not character.isascii() and unicodedata.category(character)[0] in "PS"
 
 
 def format_value(value: float | str, fmt: str) -> str:
