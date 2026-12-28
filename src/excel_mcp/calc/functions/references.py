@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.formula import ArrayFormula
 
-from excel_mcp.calc.parser import Call, Literal, Node, Ref
+from excel_mcp.calc.parser import Call, Node, Ref
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
     NA,
@@ -15,6 +15,7 @@ from excel_mcp.calc.values import (
     FormulaError,
     Grid,
     RefGrid,
+    Scalar,
     UncalculableError,
     Value,
     to_bool,
@@ -121,29 +122,23 @@ def _quote_sheet(name: str) -> str:
     return "'" + name.replace("'", "''") + "'"
 
 
-@function("ADDRESS", kind="lazy")
+@function("ADDRESS", kind="scalar", omitted={2: 1, 3: True, 4: ...})
 def address(
-    engine: "Engine",
-    row: Node,
-    column: Node,
-    absolute: Node | None = None,
-    a1: Node | None = None,
-    sheet: Node | None = None,
+    row: Scalar,
+    column: Scalar,
+    absolute: Scalar = 1,
+    a1: Scalar = True,
+    sheet: Scalar = ...,  # pyright: ignore[reportArgumentType]
 ) -> str:
-    def omitted(node: Node | None) -> bool:
-        return node is None or (isinstance(node, Literal) and node.value is None)
-
-    r, c = to_int(engine.scalar(row)), to_int(engine.scalar(column))
-    style = 1 if omitted(absolute) else to_int(engine.scalar(absolute))  # pyright: ignore[reportArgumentType]
+    r, c = to_int(row), to_int(column)
+    style = to_int(absolute)
     if not (1 <= r <= MAX_ROW and 1 <= c <= MAX_COLUMN and 1 <= style <= 4):
         raise FormulaError(VALUE)
     row_fixed, column_fixed = style in (1, 2), style in (1, 3)
-    if omitted(a1) or to_bool(engine.scalar(a1)):  # pyright: ignore[reportArgumentType]
+    if to_bool(a1):
         text = ("$" if column_fixed else "") + get_column_letter(c)
         text += ("$" if row_fixed else "") + str(r)
     else:
         text = f"R{r}" if row_fixed else f"R[{r}]"
         text += f"C{c}" if column_fixed else f"C[{c}]"
-    if omitted(sheet):
-        return text
-    return f"{_quote_sheet(to_text(engine.scalar(sheet)))}!{text}"  # pyright: ignore[reportArgumentType]
+    return text if sheet is ... else f"{_quote_sheet(to_text(sheet))}!{text}"

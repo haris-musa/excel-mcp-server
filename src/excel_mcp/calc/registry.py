@@ -15,11 +15,14 @@ does for SUMPRODUCT.
 ``cost`` gives, from the evaluated arguments, the work units of a function whose work grows
 faster than the cells it takes and returns (those the engine counts itself), such as MMULT.
 It is charged before the function runs. Lazy functions charge the engine themselves.
+
+``omitted`` gives, by position, what an argument left out between commas stands for. Without it
+such an argument is a blank value, as a reference to a blank cell is.
 """
 
 import inspect
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 Kind = Literal["scalar", "check", "eager", "raw", "lazy"]
@@ -34,6 +37,7 @@ class Function:
     max_args: float
     array: bool | tuple[int, ...]
     cost: Callable[..., int] | None = None
+    omitted: Mapping[int, Any] = field(default_factory=dict)
 
     def array_at(self, index: int) -> bool:
         return self.array if isinstance(self.array, bool) else index in self.array
@@ -47,6 +51,7 @@ def function(
     kind: Kind = "eager",
     array: bool | tuple[int, ...] = False,
     cost: Callable[..., int] | None = None,
+    omitted: Mapping[int, Any] | None = None,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     def register(call: Callable[..., Any]) -> Callable[..., Any]:
         parameters = list(inspect.signature(call).parameters.values())
@@ -58,7 +63,9 @@ def function(
         variadic = any(p.kind is p.VAR_POSITIONAL for p in parameters)
         maximum = float("inf") if variadic else len(parameters)
         for name in names:
-            FUNCTIONS[name] = Function(name, call, kind, required, maximum, array, cost)
+            FUNCTIONS[name] = Function(
+                name, call, kind, required, maximum, array, cost, omitted or {}
+            )
         return call
 
     return register

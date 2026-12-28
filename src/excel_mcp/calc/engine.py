@@ -529,7 +529,12 @@ class Engine:
                 return spec.call(self, *args)
             finally:
                 self.array_mode = outer
-        values = [self.eval(arg, array or spec.array_at(index)) for index, arg in enumerate(args)]
+        values = [
+            spec.omitted[index]
+            if index in spec.omitted and arg == Literal(None)
+            else self.eval(arg, array or spec.array_at(index))
+            for index, arg in enumerate(args)
+        ]
         if spec.kind in ("scalar", "check"):
             return self.call_scalar(spec, values, array)
         if spec.cost is not None:
