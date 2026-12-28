@@ -7,9 +7,15 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
+from openpyxl.worksheet.table import Table
 
-from tests.conftest import ToolCall
+from excel_mcp.config import Limits
+from excel_mcp.errors import LimitExceededError
+from excel_mcp.lazy_workbook import LazyCells
+from excel_mcp.paths import PathPolicy
+from excel_mcp.workspace import Workspace
+from tests.conftest import ToolCall, lazily
 
 pytestmark = pytest.mark.anyio
 
@@ -21,6 +27,10 @@ async def _table(call: ToolCall, files: Path, headers: list[object] | None = Non
     await call("write_range", path=str(path), sheet="S", at="A1", rows=rows)
     await call("set_table", path=str(path), sheet="S", range="A1:B3", name="Sales")
     return path
+
+
+def _workspace(files: Path, limits: Limits) -> Workspace:
+    return Workspace(PathPolicy([files]), limits, allow_macro_workbooks=False)
 
 
 def _columns(path: Path) -> list[str]:
@@ -153,3 +163,122 @@ async def test_many_equal_headers_are_numbered_in_time(call: ToolCall, files: Pa
     await call("set_table", path=str(path), sheet="S", range="A1:EWV2", name="Sales")
     await call("write_range", path=str(path), sheet="S", at="A1", rows=[["x"] * 4000])
     assert _columns(path)[-1] == "x4000"
+
+
+async def _formula_after(
+    call: ToolCall, path: Path, formula: str, header: str, at: str = "A1"
+) -> object:
+    """What a formula on another sheet is after a header of the table was written."""
+    await call("write_range", path=str(path), sheet="Other", at="A1", rows=[[formula]])
+    await call("write_range", path=str(path), sheet="S", at=at, rows=[[header]])
+    return load_workbook(path)["Other"]["A1"].value
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected", "result"),
+    [
+        ("=SUM(Sales[@Price])", "=SUM(Sales['@Price])", 5),
+        ("=SUM(Sales['@Price])", "=SUM(Sales['@Price])", 5),
+        ("=SUM(Sales[Price])", "=SUM(Sales[Cost])", 30),
+        ("=SUM(Sales[[Price]:['@Price]])", "=SUM(Sales[[Cost]:['@Price]])", 35),
+    ],
+)
+async def test_a_column_that_starts_with_an_at_sign_is_not_taken_for_this_row(
+    call: ToolCall, files: Path, formula: str, expected: str, result: int
+) -> None:
+    path = await _table(call, files, ["Price", "@Price"])
+    assert await _formula_after(call, path, formula, "Cost") == expected
+    read = await call("read_range", path=str(path), sheet="Other", range="A1")
+    assert read["values"] == [[result]]
+
+
+async def test_a_header_with_an_unmatched_bracket_does_not_stop_other_renames(
+    call: ToolCall, files: Path
+) -> None:
+    path = await _table(call, files, ["x[", "Qty"])
+    workbook = load_workbook(path)
+    workbook["Other"]["A1"] = "=SUM(Sales[x'[])"  # as Excel stores it
+    workbook["Other"]["A2"] = "=SUM(Sales[Qty])"
+    workbook.save(path)
+    await call("write_range", path=str(path), sheet="S", at="B1", rows=[["Count"]])
+    other = load_workbook(path)["Other"]
+    assert [other["A1"].value, other["A2"].value] == ["=SUM(Sales[x'[])", "=SUM(Sales[Count])"]
+
+
+async def test_a_rename_that_makes_a_formula_too_long_is_refused(
+    call: ToolCall, call_error: ToolCall, files: Path
+) -> None:
+    path = await _table(call, files)
+    formula = "=" + "+".join(["SUM(Sales[Price])"] * 400)
+    await call("write_range", path=str(path), sheet="Other", at="A1", rows=[[formula]])
+    before = path.read_bytes()
+    message = await call_error(
+        "write_range", path=str(path), sheet="S", at="A1", rows=[["p" * 200]]
+    )
+    assert "longer than 8,192 characters" in message
+    assert path.read_bytes() == before
+
+
+async def test_a_numbered_header_stays_within_the_longest_header(
+    call: ToolCall, files: Path
+) -> None:
+    path = await _table(call, files)
+    await call("write_range", path=str(path), sheet="S", at="A1", rows=[["x" * 255] * 2])
+    assert _columns(path) == ["x" * 255, "x" * 254 + "2"]
+
+
+@pytest.mark.parametrize(
+    ("formula", "stored"),
+    [
+        ("=[@Price]*2", "=Sales[[#This Row],[Price]]*2"),
+        ("=Sales[@Price]*2", "=Sales[[#This Row],[Price]]*2"),
+        ("=SUM([@[Price]:[Qty]])", "=SUM(Sales[[#This Row],[Price]:[Qty]])"),
+        ('="[@Price]"', '="[@Price]"'),
+    ],
+)
+async def test_a_reference_to_this_row_is_stored_as_excel_stores_it(
+    call: ToolCall, files: Path, formula: str, stored: str
+) -> None:
+    path = await _table(call, files)
+    await call("write_range", path=str(path), sheet="S", at="B2", rows=[[formula]])
+    assert load_workbook(path)["S"]["B2"].value == stored
+
+
+async def test_an_edit_does_not_read_the_header_rows_it_leaves_alone(
+    files: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = files / "tables.xlsx"
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    for row in range(1, 41):
+        sheet.append([f"Head {row}" if row % 8 == 1 else row])
+    for number, row in enumerate(range(1, 41, 8)):
+        sheet.add_table(Table(displayName=f"T_{number}", ref=f"A{row}:A{row + 5}"))
+    workbook.save(path)
+    with lazily(monkeypatch), _workspace(files, Limits()).edit(str(path)) as opened:
+        cells = opened.worksheets[0]._cells
+        opened.worksheets[0]["C40"] = 1
+    assert isinstance(cells, LazyCells)
+    assert not cells.is_loaded(1)
+
+
+async def test_a_rename_that_makes_the_file_too_large_to_open_is_refused(
+    files: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = files / "large.xlsx"
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet.append(["a"])
+    for _ in range(300):
+        sheet.append([1, None, "=SUM(Sales[a])"])
+    sheet.add_table(Table(displayName="Sales", ref="A1:A301"))
+    workbook.save(path)
+    before = path.read_bytes()
+    limits = Limits(max_file_bytes=70_000, max_unpack_factor=1)
+    with (
+        lazily(monkeypatch),
+        pytest.raises(LimitExceededError, match="expands to more than 70,000 bytes"),
+        _workspace(files, limits).edit(str(path)) as opened,
+    ):
+        opened.worksheets[0]["A1"] = "b" * 255
+    assert path.read_bytes() == before

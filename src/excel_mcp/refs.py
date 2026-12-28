@@ -54,6 +54,9 @@ class CellRange:
             or other.max_col < self.min_col
         )
 
+    def contains(self, row: int, col: int) -> bool:
+        return self.min_row <= row <= self.max_row and self.min_col <= col <= self.max_col
+
     def minus(self, hole: "CellRange") -> list["CellRange"]:
         """The parts of this range outside ``hole``, as the bands above, below, left and right."""
         if not self.overlaps(hole):

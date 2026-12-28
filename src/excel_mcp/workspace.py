@@ -255,14 +255,16 @@ class Workspace:
                 from excel_mcp.operations.results import store_results
                 from excel_mcp.operations.spill import refresh_spills
                 from excel_mcp.operations.table_headers import rename_changed_columns
+                from excel_mcp.operations.this_row import store_this_row_references
 
+                store_this_row_references(workbook)
                 rename_changed_columns(workbook)
                 refresh_spills(workbook, self.limits)
                 if lazy is None:  # the rows of a large sheet that were not parsed are unknown
                     store_results(workbook)
                 _pin_hyperlinks(workbook)
                 _check_text_size(workbook, self.limits)
-                save_atomically(workbook, path, self.limits.max_file_bytes, lazy)
+                save_atomically(workbook, path, self.limits, lazy)
             finally:
                 _edit_budget.reset(token)
                 close_workbook(workbook)
@@ -282,7 +284,7 @@ class Workspace:
         with self._writing(path):
             try:
                 self._check_overwrite(path, overwrite)
-                save_atomically(workbook, path, self.limits.max_file_bytes)
+                save_atomically(workbook, path, self.limits)
             finally:
                 close_workbook(workbook)
         return path
@@ -398,7 +400,7 @@ class Workspace:
 
 
 def save_atomically(
-    workbook: Workbook, path: Path, max_bytes: int, lazy: LazyEdit | None = None
+    workbook: Workbook, path: Path, limits: Limits, lazy: LazyEdit | None = None
 ) -> None:
     """Serialize the workbook in memory, then write it atomically.
 
@@ -416,11 +418,13 @@ def save_atomically(
     content = package.apply(workbook, buffer.getvalue())
     if lazy:
         content = lazy.merge(workbook, content)
-    if len(content) > max_bytes:
+    if len(content) > limits.max_file_bytes:
         raise LimitExceededError(
             f"The saved workbook would be {len(content):,} bytes; the limit is "
-            f"{max_bytes:,}. The file was not changed."
+            f"{limits.max_file_bytes:,}. The file was not changed."
         )
+    with zipfile.ZipFile(io.BytesIO(content)) as saved:
+        check_expansion(saved.infolist(), limits)
     write_atomically(path, content)
 
 
