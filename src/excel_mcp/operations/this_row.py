@@ -7,9 +7,10 @@ from openpyxl.formula.tokenizer import Token
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.formula import ArrayFormula
 
+from excel_mcp.formulas import storable_formula
 from excel_mcp.lazy_workbook import held_cells
 from excel_mcp.refs import parse_range
-from excel_mcp.rewrite import StoredTokenizer
+from excel_mcp.rewrite import StoredTokenizer, within_limit
 from excel_mcp.structured import parse_structured
 from excel_mcp.workspace import worksheets
 
@@ -23,6 +24,7 @@ def store_this_row_references(workbook: Workbook) -> None:
     }
     if not columns:
         return
+    names = workbook.sheetnames
     for sheet in worksheets(workbook):
         tables = [(parse_range(table.ref), table.displayName) for table in sheet.tables.values()]
         for cell in held_cells(sheet).values():
@@ -32,6 +34,9 @@ def store_this_row_references(workbook: Workbook) -> None:
                 continue
             around = (name for area, name in tables if area.contains(cell.row, cell.column))
             stored = _written_out(str(formula), next(around, None), columns)
+            if stored == formula:
+                continue
+            stored = storable_formula(within_limit(stored, str(formula)), names)
             if isinstance(value, ArrayFormula):
                 value.text = stored
             else:

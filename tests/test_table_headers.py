@@ -192,6 +192,39 @@ async def test_a_column_that_starts_with_an_at_sign_is_not_taken_for_this_row(
     assert read["values"] == [[result]]
 
 
+async def test_a_column_named_only_at_survives_an_unrelated_edit(
+    call: ToolCall, files: Path
+) -> None:
+    path = await _table(call, files, ["Price", "@"])
+    workbook = load_workbook(path)
+    workbook["S"]["D1"] = "=SUM(Sales[@])"  # Excel stores the literal column name this way.
+    workbook.save(path)
+    workbook.close()
+    await call("write_range", path=str(path), sheet="S", at="E5", rows=[[5]])
+    read = await call("read_range", path=str(path), sheet="S", range="D1")
+    assert read["values"] == [[5]]
+
+
+async def test_expanding_this_row_cannot_truncate_a_formula(
+    call_error: ToolCall, files: Path
+) -> None:
+    path = files / "long.xlsx"
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet.append(["Price", "Qty"])
+    sheet.append([1, 2])
+    sheet.add_table(Table(displayName="T" * 200, ref="A1:B2"))
+    workbook.save(path)
+    workbook.close()
+    before = path.read_bytes()
+    formula = "=SUM(" + ",".join(["[@Price]"] * 200) + ")"
+    message = await call_error(
+        "write_range", path=str(path), sheet="Sheet", at="B2", rows=[[formula]]
+    )
+    assert "8,192" in message
+    assert path.read_bytes() == before
+
+
 async def test_a_header_with_an_unmatched_bracket_does_not_stop_other_renames(
     call: ToolCall, files: Path
 ) -> None:

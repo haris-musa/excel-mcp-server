@@ -35,8 +35,10 @@ class StructuredRef:
         Excel shows ``Sales[@Price]`` for the price of this row but never stores it; in a file
         it is the column "@Price", if there is one.
         """
-        if self.table and self.shorthand and self.first and f"@{self.first}".casefold() in columns:
-            return replace(self, items=(), first=f"@{self.first}", shorthand=False)
+        if self.table and self.shorthand:
+            name = "@" + (self.first or "")
+            if name.casefold() in columns:
+                return replace(self, items=(), first=name, shorthand=False)
         return self
 
     def long_form(self, table: str) -> str:
