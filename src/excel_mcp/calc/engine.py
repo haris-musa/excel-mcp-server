@@ -133,7 +133,8 @@ class Engine:
     def tree(self, cell: Any) -> Node:
         key = (cell.parent.title, cell.row, cell.column)
         if key not in self.trees:
-            tree = parse(str(cell.value))
+            value = cell.value
+            tree = parse(str(value.text if isinstance(value, ArrayFormula) else value))
             self.trees[key] = bind(tree, self.workbook, cell.parent, cell.row, cell.column)
         return self.trees[key]
 

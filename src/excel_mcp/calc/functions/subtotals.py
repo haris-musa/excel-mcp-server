@@ -2,10 +2,12 @@
 
 from typing import TYPE_CHECKING
 
+from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.worksheet.filters import FilterColumn
+from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.calc.parser import Node, Ref
+from excel_mcp.calc.parser import Call, Node, Ref, children
 from excel_mcp.calc.registry import FUNCTIONS, function
 from excel_mcp.calc.values import (
     VALUE,
@@ -29,7 +31,26 @@ _SUBTOTAL = {
 _AGGREGATE = {**_SUBTOTAL, 12: "MEDIAN", 13: "MODE.SNGL"}
 _WITH_K = {14: "LARGE", 15: "SMALL", 16: "PERCENTILE.INC", 17: "QUARTILE.INC"}
 _WITH_K |= {18: "PERCENTILE.EXC", 19: "QUARTILE.EXC"}
-_NESTED = ("SUBTOTAL(", "AGGREGATE(")
+_NESTED_NAMES = frozenset({"SUBTOTAL", "AGGREGATE"})
+
+
+def _calls_nested(engine: "Engine", cell: Cell | MergedCell) -> bool:
+    """Whether the formula of a cell calls SUBTOTAL or AGGREGATE, rather than only naming one
+    in a text."""
+    value = cell.value
+    formula = str(value.text if isinstance(value, ArrayFormula) else value).upper()
+    if not any(name in formula for name in _NESTED_NAMES):
+        return False
+    try:
+        stack = [engine.tree(cell)]
+    except UncalculableError:
+        return False
+    while stack:
+        current = stack.pop()
+        if isinstance(current, Call) and current.name in _NESTED_NAMES:
+            return True
+        stack.extend(children(current))
+    return False
 
 
 def _cells(
@@ -64,7 +85,7 @@ def _cells(
                     skip_nested
                     and cell is not None
                     and cell.data_type == "f"
-                    and any(name in str(cell.value).upper() for name in _NESTED)
+                    and _calls_nested(engine, cell)
                 ):
                     continue
                 value = engine.cell_value(sheet, row, col)
