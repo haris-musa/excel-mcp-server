@@ -440,3 +440,10 @@ def test_sequence_keeps_the_array_size_limit() -> None:
         calculate("=SEQUENCE(100001)")
     with pytest.raises(UncalculableError):
         calculate("=SEQUENCE(100000,100000)")
+
+
+def test_address_distinguishes_blank_cell_from_omitted_arguments() -> None:
+    assert calculate("=ADDRESS(1,1)") == "$A$1"
+    assert calculate("=ADDRESS(5,28,,FALSE)") == "R5C28"
+    assert calculate("=ADDRESS(1,1,Z99)") == "#VALUE!"
+    assert calculate("=ADDRESS(1,1,1,Z99)") == "R1C1"
