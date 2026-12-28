@@ -21,6 +21,12 @@ from excel_mcp.calc.values import (
     to_text,
 )
 
+# The capital "ß", the ohm, kelvin and angstrom signs and the Roman numerals: these functions do not
+# match them with their small letters in Excel.
+_WITHOUT_SMALL_LETTER = frozenset(
+    "\u1e9e\u2126\u212a\u212b" + "".join(map(chr, range(0x2160, 0x2170)))
+)
+
 
 def _delimiters(value: Value) -> list[str]:
     items = as_grid(value).flat()
@@ -30,11 +36,23 @@ def _delimiters(value: Value) -> list[str]:
     return [to_text(item) for item in items]  # pyright: ignore[reportArgumentType]
 
 
+def _without_case(text: str) -> str:
+    """The text as Excel compares it with a delimiter: one character for each of its characters.
+
+    `casefold` would turn "ß" into "ss", which Excel does not match and which shifts every
+    position after it.
+    """
+    return "".join(
+        character if character in _WITHOUT_SMALL_LETTER else character.lower()[0]
+        for character in text
+    )
+
+
 def _positions(text: str, delimiters: list[str], ignore_case: bool) -> list[tuple[int, int]]:
     """Where delimiters start and end in the text, left to right, never overlapping."""
-    haystack = text.casefold() if ignore_case else text
+    haystack = _without_case(text) if ignore_case else text
     needles = sorted(
-        {d.casefold() if ignore_case else d for d in delimiters if d}, key=len, reverse=True
+        {_without_case(d) if ignore_case else d for d in delimiters if d}, key=len, reverse=True
     )
     found, index = [], 0
     while index <= len(haystack):
