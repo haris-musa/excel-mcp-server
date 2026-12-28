@@ -54,7 +54,7 @@ def read_number(text: str, decimal: str = ".") -> NumberText | None:
     if match is None or not _consistent(match):
         return None
     exponent = match["exponent"]
-    if exponent and len(exponent.lstrip("eE+-").lstrip("0")) > 6:
+    if exponent and len(exponent.lstrip("eE+-").lstrip("0")) > 4:
         # Decimal itself overflows on an exponent this far out; Excel
         # keeps such a magnitude as text either way (see _in_range).
         return None
