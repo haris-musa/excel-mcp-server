@@ -443,6 +443,23 @@ def test_sequence_keeps_the_array_size_limit() -> None:
         calculate("=SEQUENCE(100000,100000)")
 
 
+def test_address_distinguishes_blank_cell_from_omitted_arguments() -> None:
+    assert calculate("=ADDRESS(1,1)") == "$A$1"
+    assert calculate("=ADDRESS(5,28,,FALSE)") == "R5C28"
+    assert calculate("=ADDRESS(1,1,Z99)") == "#VALUE!"
+    assert calculate("=ADDRESS(1,1,1,Z99)") == "R1C1"
+    assert calculate("=ADDRESS(1,1,,)") == "$A$1"
+    assert calculate("=ADDRESS(1,1,1,1,)") == "$A$1"
+    assert calculate("=ADDRESS(1,1,1,1,Z99)") == "!$A$1"
+
+
+def test_address_takes_arrays_and_returns_the_first_error() -> None:
+    cells = {"B1": 1, "B2": 2, "B3": 3}
+    assert calculate("=SUMPRODUCT(LEN(ADDRESS(B1:B3,1)))", cells) == 12
+    assert calculate("=SUMPRODUCT(LEN(ADDRESS({1,2},1,{1,4})))") == len("$A$1") + len("A2")
+    assert calculate("=ADDRESS(0,1,1,1,NA())") == "#N/A"
+
+
 def test_subtotal_and_aggregate_do_not_skip_string_literals_mentioning_subtotal() -> None:
     cells = {
         "A1": 5,

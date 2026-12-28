@@ -122,7 +122,7 @@ def _quote_sheet(name: str) -> str:
     return "'" + name.replace("'", "''") + "'"
 
 
-@function("ADDRESS", kind="scalar")
+@function("ADDRESS", kind="scalar", omitted={2: 1, 3: True, 4: ...})
 def address(
     row: Scalar,
     column: Scalar,
@@ -131,11 +131,11 @@ def address(
     sheet: Scalar = ...,  # pyright: ignore[reportArgumentType]
 ) -> str:
     r, c = to_int(row), to_int(column)
-    style = 1 if absolute is None else to_int(absolute)
+    style = to_int(absolute)
     if not (1 <= r <= MAX_ROW and 1 <= c <= MAX_COLUMN and 1 <= style <= 4):
         raise FormulaError(VALUE)
     row_fixed, column_fixed = style in (1, 2), style in (1, 3)
-    if a1 is None or to_bool(a1):
+    if to_bool(a1):
         text = ("$" if column_fixed else "") + get_column_letter(c)
         text += ("$" if row_fixed else "") + str(r)
     else:
