@@ -427,3 +427,7 @@ async def test_a_timeline_end_day_includes_timestamped_records(call: ToolCall, f
         ["C", 25],
         ["Grand Total", 175],
     ]
+    # Making the PivotTable again reads the period back from the file.
+    await add(call, path, target={"sheet": "Pivot", "name": "ByItem"}, field="Item", at="E12")
+    cells = load_workbook(path)["Pivot"]
+    assert [[cells.cell(r, c).value for c in (1, 2)] for r in range(3, 8)] == shown

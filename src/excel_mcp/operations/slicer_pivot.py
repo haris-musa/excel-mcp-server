@@ -190,7 +190,7 @@ def limit_dates(
     workbook: Workbook,
     group: list[Connected],
     position: int,
-    period: tuple[dt.datetime, dt.datetime] | None,
+    period: tuple[dt.date, dt.date] | None,
     limits: Limits,
     results: Results,
 ) -> bool:
@@ -212,7 +212,7 @@ def limit_dates(
 
 
 def _set_period(
-    group: list[Connected], position: int, name: str, period: tuple[dt.datetime, dt.datetime] | None
+    group: list[Connected], position: int, name: str, period: tuple[dt.date, dt.date] | None
 ) -> None:
     """Put the date filter on PivotTables that cannot be made again, as Excel stores it."""
     for connected in group:

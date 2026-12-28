@@ -313,8 +313,8 @@ def _period(names: _Names, pivot_filter: PivotFilter) -> DatePeriod:
     )
 
 
-def _date(serial: str) -> dt.datetime:
+def _date(serial: str) -> dt.date:
     moment = from_excel(int(serial))
     if not isinstance(moment, dt.datetime):
         raise InvalidArgumentError(f"{serial!r} is not a date.")
-    return moment
+    return moment.date()
