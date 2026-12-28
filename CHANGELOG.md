@@ -6,13 +6,36 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.6.3] - 2026-12-28
+
 ### Fixed
 
 - Editing a large Strict Open XML workbook now explains how to save it as a standard Excel
   workbook instead of reporting an internal error.
 - `find_cells` matches booleans as `TRUE` and `FALSE` and whole numbers without `.0`, as Excel
   shows them. A case-sensitive search for `TRUE` found no boolean, and an exact search for `5`
-  missed a number that a file stores as `5.0`, which `replace_cells` did find.
+  missed a number that a file stores as `5.0`, which `replace_cells` did find
+  (#412 by @SanderYaz).
+- Changing a header cell of a table with any tool renames the table's column too, as in Excel,
+  and formulas, names, rules and slicers follow. The file did not open in Excel without a repair
+  before (#414, #423).
+- `[@Price]` and `Sales[@Price]` in written formulas are stored the way Excel stores them. Excel
+  showed `#REF!` for them (#423).
+- An edit whose result would be too large for the server to open again is refused, also in a
+  large sheet, and the file is left as it was (#423).
+- `export_csv` with `formatted=true` shows the built-in Accounting format as Excel does, and
+  currency and other symbols in number formats as they are (#419, #420; #422 by @MicroMilo).
+- `DAYS360` and `YEARFRAC` count 30/360 days from the end of February as Excel does (#410 by
+  @eeshsaxena).
+- `TEXTBEFORE`, `TEXTAFTER` and `TEXTSPLIT` cut at the right place when they ignore case and the
+  text has a letter such as `ß` before the delimiter (#408; #409 by @Elifanny).
+- `SUBTOTAL` and `AGGREGATE` skip only cells that call one of them, not every formula with the
+  name in a text (#415; #417 by @MicroMilo).
+- `ADDRESS` reads a reference to a blank cell as 0 or FALSE, as Excel does, and not as an omitted
+  argument (#418; #421 by @MicroMilo).
+- A timeline includes records with a time on its last day (#413; #416 by @MicroMilo).
+- Numbers with a very large exponent, fraction or row number are kept as text or refused with a
+  clear message instead of an internal error (#411 by @zhaozhan110527-commits).
 
 ## [2.6.2] - 2026-12-27
 
@@ -1281,7 +1304,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.2...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.3...HEAD
+[2.6.3]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.2...v2.6.3
 [2.6.2]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.0...v2.6.1
 [2.6.0]: https://github.com/haris-musa/excel-mcp-server/compare/v2.5.8...v2.6.0
