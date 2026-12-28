@@ -196,11 +196,7 @@ def _timeline(
             # Excel cannot open a file whose timeline period starts before its first date.
             raise InvalidArgumentError("timeline.start is before 1900-01-01, Excel's first date.")
         selection = (timeline.start, timeline.end)
-        period = (
-            dt.datetime.combine(timeline.start, dt.time.min),
-            dt.datetime.combine(timeline.end, dt.time.max),
-        )
-        recalculated = pivots.limit_dates(workbook, group, position, period, limits, results)
+        recalculated = pivots.limit_dates(workbook, group, position, selection, limits, results)
     name, cache_name = _names(workbook, request, "NativeTimeline_")
     text = xml.timeline_cache(
         cache_name,

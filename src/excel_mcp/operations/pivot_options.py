@@ -87,8 +87,8 @@ class CalculatedField(InputModel):
 
 @dataclass(frozen=True)
 class DatePeriod:
-    """Records whose date in ``field`` lies from ``start`` to ``end``, both included."""
+    """Records whose date in ``field`` lies from ``start`` to ``end``, both days included."""
 
     field: str
-    start: dt.datetime
-    end: dt.datetime
+    start: dt.date
+    end: dt.date

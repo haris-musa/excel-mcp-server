@@ -232,7 +232,7 @@ def _visible_records(
         for record in range(source.record_count)
         if all(field.positions[record] in (field.visible or ()) for field in hiding)
         and all(
-            isinstance(value := values[record], dt.datetime) and p.start <= value <= p.end
+            isinstance(value := values[record], dt.datetime) and p.start <= value.date() <= p.end
             for values, p in ranges
         )
     ]
