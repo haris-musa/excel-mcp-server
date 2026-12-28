@@ -32,6 +32,10 @@ def criterion(raw: Scalar) -> Test:
         # Excel compares nothing against a bare "<", ">", "<=" or ">=".
         return lambda value: False
     if operator in ("=", "<>"):
+        number = parse_number(operand)
+        if operator == "<>" and number is not None:
+            # "=5" also finds the text "5", but "<>5" leaves out the number only.
+            return lambda value: not (is_number(value) and value == number)
         equal = _equals_text(operand)
         return equal if operator == "=" else (lambda value: not equal(value))
     number = parse_number(operand)
