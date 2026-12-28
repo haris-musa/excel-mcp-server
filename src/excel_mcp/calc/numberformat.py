@@ -4,6 +4,7 @@ Formats for another language raise `UncalculableError` rather than guess.
 """
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
@@ -139,7 +140,12 @@ def _items(text: str) -> list[Item]:
             kind = "lit" if dated and character in ",/%" else "num"
             items.append((kind, character))
             index += 1
-        elif character in _LITERALS or character.isspace() or _plain_letter(character):
+        elif (
+            character in _LITERALS
+            or character.isspace()
+            or _plain_letter(character)
+            or unicodedata.category(character) == "Sc"
+        ):
             items.append(("lit", character))
             index += 1
         elif character in "bBgG":
