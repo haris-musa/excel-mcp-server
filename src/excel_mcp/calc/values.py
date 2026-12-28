@@ -208,15 +208,16 @@ _MONTHS = ("january", "february", "march", "april", "may", "june", "july", "augu
 _MONTHS += ("september", "october", "november", "december")
 _MONTH = f"(?:{'|'.join(_leading_letters(name) for name in _MONTHS)})"
 _DAY_OR_YEAR = r"(?:\d{1,2}|(?:19|[2-9]\d)\d\d)"  # Excel's years are 1900 to 9999
-_HALF_DAY = r" +[AP]M?\.?"
-_CLOCK = rf"\d+(?: *:(?: *\d+)?(?: *[:.](?: *\d+)?)*(?:{_HALF_DAY})?|{_HALF_DAY})"  # 6:30 or 6 PM
 # 10-Dec-2026, 10/Dec or Dec-2026. It has to be the whole text, so that words and codes such as
 # 3-marketing and 10-DEC-A stay text.
 _JOINED_DATE = re.compile(
-    rf"(?:{_CLOCK}\s*(?:[/-]\s*)?)?"
     rf"(?:{_DAY_OR_YEAR}\s*[/-]\s*{_MONTH}(?:\s*[/-]\s*{_DAY_OR_YEAR})?"
-    rf"|{_MONTH}\s*[/-]\s*{_DAY_OR_YEAR})"
-    rf"(?:\s+{_CLOCK})?",
+    rf"|{_MONTH}\s*[/-]\s*{_DAY_OR_YEAR})",
+    re.ASCII | re.IGNORECASE,
+)
+# A month name and a time, with nothing else but numbers and separators: 1 PM, 10-Dec-2026.
+_NAMED_DATE_AND_TIME = re.compile(
+    rf"(?=.*{_MONTH})(?=.*\d *(?::| [AP]))(?:[\d\s,/:.-]|{_MONTH}|(?<= )[AP]M?)+",
     re.ASCII | re.IGNORECASE,
 )
 
@@ -253,7 +254,11 @@ def _parse_moment(text: str) -> float | None:
     if (moment := read_date_time(body)) is not None:
         date, time = moment
         return date_to_serial(date) + time
-    if _DATE_TEXT.search(text) or _JOINED_DATE.fullmatch(text.strip()):
+    if (
+        _DATE_TEXT.search(text)
+        or _JOINED_DATE.fullmatch(text.strip())
+        or _NAMED_DATE_AND_TIME.fullmatch(text)
+    ):
         raise UncalculableError("text that Excel may read as a date")
     return None
 

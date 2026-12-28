@@ -94,6 +94,8 @@ def test_not_equal_to_a_number_leaves_out_the_number_only(criterion: str, total:
             "6 PM. 5-May-32",
             "0 PM31-Dec",
             "1 PM-10-DEC",
+            "1:30 PM, 10-Dec-2024",
+            "7:30.5:Dec",
         ),
         "1:30. 2024-12-15",  # Excel reads 2024 as a part of the second and 12-15 as a month
     ],
