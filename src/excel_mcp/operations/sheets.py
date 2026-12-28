@@ -8,16 +8,9 @@ from openpyxl.worksheet.worksheet import Worksheet
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.pivot_index import workbook_pivots
 from excel_mcp.operations.sheet_refs import SheetRenameRefs
-from excel_mcp.operations.workbook_rewrite import (
-    gated_operand,
-    rewrite_charts,
-    rewrite_formulas,
-    rewrite_names,
-    rewrite_rules,
-)
+from excel_mcp.operations.workbook_rewrite import rewrite_references
 from excel_mcp.package.guards import check_sheet_removal
 from excel_mcp.package.lines import Axis
-from excel_mcp.package.references import rewrite_formulas as rewrite_preserved
 from excel_mcp.workspace import get_sheet
 
 _INVALID_NAME_CHARACTERS = set("[]:*?/\\")
@@ -63,13 +56,7 @@ def rename_sheet(workbook: Workbook, name: str, new_name: str) -> None:
         )
         sheet.title = spare
     sheet.title = new_name
-    refs = SheetRenameRefs(old_name, new_name)
-    names = workbook.sheetnames
-    rewrite_formulas(workbook, refs, names)
-    rewrite_names(workbook, refs, names)
-    rewrite_rules(workbook, refs, names)
-    rewrite_charts(workbook, refs, names)
-    rewrite_preserved(workbook, lambda text, host: gated_operand(text, host, refs, names))
+    rewrite_references(workbook, SheetRenameRefs(old_name, new_name))
     for pivot in workbook_pivots(workbook):
         source = pivot.cache.cacheSource.worksheetSource
         if source is not None and (source.sheet or "").casefold() == old_name.casefold():
