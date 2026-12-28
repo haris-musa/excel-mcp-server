@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 from openpyxl.worksheet.filters import FilterColumn
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.calc.parser import Node, Ref
+from excel_mcp.calc.parser import Call, Node, Ref, children, parse
 from excel_mcp.calc.registry import FUNCTIONS, function
 from excel_mcp.calc.values import (
     VALUE,
@@ -29,7 +29,26 @@ _SUBTOTAL = {
 _AGGREGATE = {**_SUBTOTAL, 12: "MEDIAN", 13: "MODE.SNGL"}
 _WITH_K = {14: "LARGE", 15: "SMALL", 16: "PERCENTILE.INC", 17: "QUARTILE.INC"}
 _WITH_K |= {18: "PERCENTILE.EXC", 19: "QUARTILE.EXC"}
-_NESTED = ("SUBTOTAL(", "AGGREGATE(")
+_NESTED_NAMES = frozenset({"SUBTOTAL", "AGGREGATE"})
+
+
+def _calls_nested(formula: object) -> bool:
+    """Whether ``formula`` actually calls SUBTOTAL or AGGREGATE (ignoring string literals)."""
+    if not isinstance(formula, str):
+        return False
+    upper = formula.upper()
+    if "SUBTOTAL" not in upper and "AGGREGATE" not in upper:
+        return False
+    try:
+        stack: list[Node] = [parse(formula)]
+    except UncalculableError:
+        return False
+    while stack:
+        current = stack.pop()
+        if isinstance(current, Call) and current.name.upper() in _NESTED_NAMES:
+            return True
+        stack.extend(children(current))
+    return False
 
 
 def _cells(
@@ -64,7 +83,7 @@ def _cells(
                     skip_nested
                     and cell is not None
                     and cell.data_type == "f"
-                    and any(name in str(cell.value).upper() for name in _NESTED)
+                    and _calls_nested(cell.value)
                 ):
                     continue
                 value = engine.cell_value(sheet, row, col)

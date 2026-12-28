@@ -440,3 +440,17 @@ def test_sequence_keeps_the_array_size_limit() -> None:
         calculate("=SEQUENCE(100001)")
     with pytest.raises(UncalculableError):
         calculate("=SEQUENCE(100000,100000)")
+
+
+def test_subtotal_and_aggregate_do_not_skip_string_literals_mentioning_subtotal() -> None:
+    cells = {
+        "A1": 5,
+        "A2": '=LEN("SUBTOTAL(")',
+        "A3": 3,
+        "A4": "=SUBTOTAL(9,A1:A1)",
+        "A5": '=IF(A1=5,LEN("AGGREGATE("),0)',
+    }
+    # A2=9 and A5=10 are ordinary formulas (not nested calls); A4 is a real nested SUBTOTAL.
+    assert calculate("=SUBTOTAL(9,A1:A5)", cells) == 27
+    assert calculate("=AGGREGATE(9,0,A1:A5)", cells) == 27
+    assert calculate("=SUBTOTAL(3,A1:A5)", cells) == 4
