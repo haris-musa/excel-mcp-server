@@ -10,7 +10,7 @@ from excel_mcp.calc.values import MAX_TEXT
 from excel_mcp.config import Limits
 from excel_mcp.errors import LimitExceededError
 from excel_mcp.lazy_workbook import LazyCells
-from excel_mcp.operations.cells import parsed_cells, store_typed
+from excel_mcp.operations.cells import parsed_cells, searchable, store_typed
 from excel_mcp.text_budget import TextBudget
 from excel_mcp.workspace import sheet_names
 from excel_mcp.xlfn import display_formula
@@ -102,5 +102,5 @@ def _searchable_text(value: object, data_type: str, in_formulas: bool) -> str | 
     if data_type == "s":
         return str(value)
     if data_type == "n":
-        return str(int(value)) if isinstance(value, float) and value == int(value) else str(value)
+        return searchable(value)  # pyright: ignore[reportArgumentType]
     return None
