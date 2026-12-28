@@ -1,7 +1,8 @@
 """Structured table references: ``Sales[Price]``, ``[@Price]``, ``Sales[[#Totals],[Price]]``."""
 
 import re
-from dataclasses import dataclass
+from collections.abc import Container
+from dataclasses import dataclass, replace
 
 from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token
@@ -27,6 +28,16 @@ class StructuredRef:
     first: str | None
     last: str | None
     shorthand: bool = False  # written with '@'
+
+    def among(self, columns: Container[str]) -> "StructuredRef":
+        """The reference as a file means it, given the table's columns in lower case.
+
+        Excel shows ``Sales[@Price]`` for the price of this row but never stores it; in a file
+        it is the column "@Price", if there is one.
+        """
+        if self.table and self.shorthand and self.first and f"@{self.first}".casefold() in columns:
+            return replace(self, items=(), first=f"@{self.first}", shorthand=False)
+        return self
 
     def long_form(self, table: str) -> str:
         """The reference as Excel stores it in a file, for a table of this name."""
@@ -114,4 +125,5 @@ def _unescape(name: str) -> str:
 
 
 def _escape(name: str) -> str:
-    return _SPECIAL.sub(r"'\1", name)
+    escaped = _SPECIAL.sub(r"'\1", name)
+    return f"'{escaped}" if escaped.startswith("@") else escaped

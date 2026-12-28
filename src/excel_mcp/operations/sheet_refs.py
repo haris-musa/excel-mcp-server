@@ -6,7 +6,7 @@ from openpyxl.utils import quote_sheetname
 
 from excel_mcp.formulas import split_top_level, unquote
 from excel_mcp.operations.tables import is_valid_name
-from excel_mcp.rewrite import ReferenceRewriter
+from excel_mcp.rewrite import ReferenceRewriter, within_limit
 
 
 @dataclass
@@ -43,7 +43,7 @@ class SheetRenameRefs(ReferenceRewriter):
     def formula(self, formula: str, host: str) -> str:
         if "!" not in formula:  # Nothing in it names a sheet.
             return formula
-        return super().formula(formula, host)
+        return within_limit(super().formula(formula, host), formula)
 
     def reference(self, text: str, host: str) -> str:
         pieces = split_top_level(text, "!")

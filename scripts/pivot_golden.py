@@ -66,7 +66,7 @@ def main() -> None:
         path = Path(directory) / "pivots.xlsx"
         workbook = build_workbook(chosen)
         ours = stored_grids(workbook)
-        save_atomically(workbook, path, LIMITS.max_file_bytes)
+        save_atomically(workbook, path, LIMITS)
         excel = win32com.client.DispatchEx("Excel.Application")
         excel.Visible = False
         excel.DisplayAlerts = False

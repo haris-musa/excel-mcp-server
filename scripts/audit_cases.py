@@ -152,4 +152,4 @@ def build_workbook(path: Path) -> None:
         workbook.defined_names[name] = DefinedName(name, attr_text=target)
     for sheet, case in zip(sheets, GOALS, strict=True):
         write_range(sheet, "A1", case["rows"], [], MAX_CELLS)  # pyright: ignore[reportArgumentType]
-    save_atomically(workbook, path, Limits().max_file_bytes)
+    save_atomically(workbook, path, Limits())

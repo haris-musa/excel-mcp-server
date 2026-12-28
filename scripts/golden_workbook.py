@@ -56,7 +56,7 @@ def build_workbook(
             workbook[title].row_dimensions[row].hidden = True
     for name, target in names.items():
         workbook.defined_names[name] = DefinedName(name, attr_text=target)
-    save_atomically(workbook, path, Limits().max_file_bytes)
+    save_atomically(workbook, path, Limits())
 
 
 def calculate_cases(path: Path, count: int, *, lazy: bool = False) -> list[object]:

@@ -56,6 +56,8 @@ def _cells(
     if located is None:
         return ErrorLiteral(REF.code)
     host, table = located
+    names = [column.name.casefold() for column in table.tableColumns]
+    found = found.among(names)
     area = parse_range(table.ref)
     header = area.min_row if table.headerRowCount != 0 else None
     totals = area.max_row if table.totalsRowCount else None
@@ -78,7 +80,6 @@ def _cells(
                 spans.append((row, row))
             case _:
                 return ErrorLiteral(REF.code)
-    names = [column.name.casefold() for column in table.tableColumns]
     left, right = 0, len(names) - 1
     if found.first is not None:
         try:
@@ -101,6 +102,6 @@ def _find(
                 return host, table
             if name is None and host is sheet:
                 area = parse_range(table.ref)
-                if area.min_row <= row <= area.max_row and area.min_col <= col <= area.max_col:
+                if area.contains(row, col):
                     return host, table
     return None

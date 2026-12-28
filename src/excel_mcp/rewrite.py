@@ -4,6 +4,7 @@ Formulas are tokenized with openpyxl's Excel tokenizer and only the reference
 tokens are rewritten, so text, names and functions are never touched.
 """
 
+import re
 from abc import ABC, abstractmethod
 from collections.abc import Iterator
 from typing import Any
@@ -11,7 +12,35 @@ from typing import Any
 from openpyxl.chart.data_source import MultiLevelStrRef, NumRef, StrRef
 from openpyxl.descriptors.serialisable import Serialisable
 from openpyxl.formula import Tokenizer
-from openpyxl.formula.tokenizer import Token
+from openpyxl.formula.tokenizer import Token, TokenizerError
+
+from excel_mcp.calc.parser import MAX_FORMULA_LENGTH
+from excel_mcp.errors import LimitExceededError
+
+_BRACKET = re.compile(r"'.|[\[\]]", re.S)
+
+
+class StoredTokenizer(Tokenizer):
+    """Reads formulas from files, where ``'`` escapes a bracket in a column name: ``T[a'[b]``."""
+
+    def _parse_brackets(self) -> int:
+        depth = 0
+        for match in _BRACKET.finditer(self.formula, self.offset):
+            depth += {"[": 1, "]": -1}.get(match[0], 0)
+            if depth == 0:
+                self.token.append(self.formula[self.offset : match.end()])
+                return match.end() - self.offset
+        raise TokenizerError(f"Encountered unmatched '[' in {self.formula}")
+
+
+def within_limit(rewritten: str, formula: str) -> str:
+    """The rewritten formula, refused if longer names made it longer than Excel allows."""
+    if len(rewritten) > max(MAX_FORMULA_LENGTH, len(formula)):
+        raise LimitExceededError(
+            f"With the new name, a formula would be longer than {MAX_FORMULA_LENGTH:,} "
+            "characters, the limit in Excel. Use a shorter name."
+        )
+    return rewritten
 
 
 class ReferenceRewriter(ABC):
@@ -23,7 +52,7 @@ class ReferenceRewriter(ABC):
 
     def formula(self, formula: str, host: str) -> str:
         """Rewrite a formula that starts with "=" ."""
-        tokenizer = Tokenizer(formula)
+        tokenizer = StoredTokenizer(formula)
         for token in tokenizer.items:
             if token.subtype == Token.RANGE:
                 token.value = self.reference(token.value, host)

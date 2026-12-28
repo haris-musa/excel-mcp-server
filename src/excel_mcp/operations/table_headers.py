@@ -19,12 +19,13 @@ from openpyxl.worksheet.worksheet import Worksheet
 from excel_mcp.calc.textformat import format_number
 from excel_mcp.calc.values import FormulaError, UncalculableError
 from excel_mcp.errors import InvalidArgumentError
+from excel_mcp.lazy_workbook import LazyCells
 from excel_mcp.operations.cells import store_value
 from excel_mcp.operations.slicer_index import caches
 from excel_mcp.operations.workbook_rewrite import rewrite_references
 from excel_mcp.package import Part, state_of
 from excel_mcp.refs import cell_name, parse_range
-from excel_mcp.rewrite import ReferenceRewriter
+from excel_mcp.rewrite import ReferenceRewriter, within_limit
 from excel_mcp.structured import parse_structured
 from excel_mcp.values import plain_value
 from excel_mcp.workspace import worksheets
@@ -39,23 +40,28 @@ class _ColumnRenames(ReferenceRewriter):
     """Structured references to renamed columns name them as they are now."""
 
     columns: dict[str, dict[str, str]]
-    """By lower-case table name, the new name of each column by its old one in lower case."""
+    """By lower-case table name, the name each column has now by its old one in lower case."""
 
     def formula(self, formula: str, host: str) -> str:
-        if "[" not in formula:  # Nothing in it names a table column.
+        folded = formula.casefold()
+        if not any(f"{table}[" in folded for table in self.columns):
             return formula
-        return super().formula(formula, host)
+        return within_limit(super().formula(formula, host), formula)
 
     def reference(self, text: str, host: str) -> str:
         found = parse_structured(text)
         if found is None or found.table is None or found.first is None:
             return text
-        renamed = self.columns.get(found.table.casefold(), {})
+        renamed = self.columns.get(found.table.casefold())
+        if renamed is None:
+            return text
+        found = found.among(renamed)
+        assert found.first is not None
         first = renamed.get(found.first.casefold(), found.first)
         last = found.last and renamed.get(found.last.casefold(), found.last)
         if (first, last) == (found.first, found.last):
             return text
-        return replace(found, first=first, last=last).long_form(found.table)
+        return replace(found, first=first, last=last).long_form(text.partition("[")[0])
 
 
 def rename_changed_columns(workbook: Workbook) -> None:
@@ -63,15 +69,24 @@ def rename_changed_columns(workbook: Workbook) -> None:
     renames: dict[str, dict[str, str]] = {}
     for sheet in worksheets(workbook):
         for table in sheet.tables.values():
-            if table.headerRowCount != 0 and (renamed := _rename_columns(sheet, table)):
+            if _header_is_known(sheet, table) and (renamed := _rename_columns(sheet, table)):
                 renames[table.displayName.casefold()] = renamed
     if renames:
         rewrite_references(workbook, _ColumnRenames(renames))
         _rename_slicer_sources(workbook)
 
 
+def _header_is_known(sheet: Worksheet, table: Table) -> bool:
+    """Whether the table has a header row, in rows that this edit read: it changed no others."""
+    if table.headerRowCount == 0:
+        return False
+    row = parse_range(table.ref).min_row
+    return not isinstance(sheet._cells, LazyCells) or sheet._cells.is_loaded(row)
+
+
 def _rename_columns(sheet: Worksheet, table: Table) -> dict[str, str]:
-    """Make each column's name and header text the same; the new names by the old ones."""
+    """Make each column's name and header text the same: what each is called now by its old name,
+    or nothing if they were the same."""
     area = parse_range(table.ref)
     columns = [
         (column, column.name, cast(Cell, sheet.cell(area.min_row, position)))
@@ -84,9 +99,8 @@ def _rename_columns(sheet: Worksheet, table: Table) -> dict[str, str]:
     for number, (column, old, cell) in enumerate(columns, start=1):
         text = old if _shows(cell, old) else _header_text(sheet, table, cell)
         name = names.take(text or f"Column{number}")
-        if name != old:
-            column.name = name
-            renamed[old.casefold()] = name
+        column.name = name
+        renamed[old.casefold()] = name
         if not _shows(cell, name):
             store_value(cell, name)
     return renamed
@@ -135,7 +149,7 @@ class _FreeNames:
         while free.casefold() in self._taken:
             number = self._next.get(name.casefold(), 2)
             self._next[name.casefold()] = number + 1
-            free = f"{name}{number}"
+            free = f"{name[: _MAX_HEADER - len(str(number))]}{number}"
         self._taken.add(free.casefold())
         return free
 
