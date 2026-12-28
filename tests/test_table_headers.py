@@ -123,8 +123,10 @@ async def test_a_line_break_in_a_header_is_stored_as_excel_stores_it(
     call: ToolCall, files: Path
 ) -> None:
     path = await _table(call, files)
+    await call("write_range", path=str(path), sheet="S", at="D1", rows=[["=SUM(Sales[Price])"]])
     await call("write_range", path=str(path), sheet="S", at="A1", rows=[["Unit\nprice"]])
     assert _columns(path) == ["Unit\nprice", "Qty"]
+    assert load_workbook(path)["S"]["D1"].value == "=SUM(Sales[Unit\nprice])"
     with zipfile.ZipFile(path) as package:
         assert b'name="Unit_x000a_price"' in package.read("xl/tables/table1.xml")
 
