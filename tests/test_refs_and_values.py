@@ -199,6 +199,8 @@ def test_formulas_are_checked() -> None:
         "1e999999999",
         "1 " + "9" * 5000 + "/2",
         "1 " + "9" * 400 + "/1",
+        "1 1/" + "9" * 5000,
+        "9" * 400 + " 1/2",
     ],
 )
 def test_typing_keeps_absurd_magnitudes_as_text(text: str) -> None:
@@ -207,8 +209,21 @@ def test_typing_keeps_absurd_magnitudes_as_text(text: str) -> None:
     assert typed_value(text, ["Sheet1"]) == (text, None)
 
 
-def test_typing_a_fraction_with_an_absurd_denominator_does_not_crash() -> None:
-    assert typed_value("1 1/" + "9" * 5000, ["Sheet1"]) == (1.0, "# ??/??")
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("1 1/32767", (1 + 1 / 32767, "# ??/??")),
+        ("1 1/32768", ("1 1/32768", None)),
+        ("1 32767/7", (4682.0, "# ?/?")),
+        ("1 32768/7", ("1 32768/7", None)),
+        ("1 1/00002", (1.5, "# ?/?")),
+        ("1 1/000002", ("1 1/000002", None)),
+    ],
+)
+def test_typing_a_fraction_reads_parts_up_to_the_largest_excel_reads(
+    text: str, expected: tuple[float | str, str | None]
+) -> None:
+    assert typed_value(text, ["Sheet1"]) == expected
 
 
 def test_row_span_with_absurd_row_is_an_argument_error() -> None:
