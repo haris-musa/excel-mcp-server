@@ -20,6 +20,7 @@ _CURRENCY = '"$"#,##0{0}_);[Red]("$"#,##0{0})'  # built-in formats 6 and 8
 _EURO_AFTER = '#,##0{0} "€"'
 _EURO_BEFORE = '"€" #,##0{0}'
 _SPACE = r"[\s\u00a0]*"
+_LARGEST_FRACTION_PART = 32767  # Excel keeps a fraction as text past this, or past five digits
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ def _pattern(decimal: str) -> re.Pattern[str]:
         rf"""(?P<open>\(\s*)?(?P<sign>[+-]\s*)?(?P<currency>\$\s*)?{euro_before}(?P<inner>\(\s*)?
         (?P<pre>%\s*)?(?P<lead>[+-]\s*)?
         (?:(?P<whole>\d{{1,3}}(?:{group}\d{{3}})+|\d+)
-           (?:\ (?P<over>\d+)/(?P<under>\d+)|(?P<point>{point}\d*))?
+           (?:\ (?P<over>\d{{1,5}})/(?P<under>\d{{1,5}})|(?P<point>{point}\d*))?
          |(?P<fraction>{point}\d+))
         (?P<exponent>[eE][+-]?\d+)?
         (?P<post>\s*%)?{euro_after}(?P<inner_close>\s*\))?(?P<close>\s*\))?""",
@@ -77,12 +78,7 @@ def _magnitude(match: re.Match[str], decimal: str) -> Decimal:
     whole = (match["whole"] or "").replace(group, "")
     if match["under"]:
         # Excel adds the fraction in floating point: 1 10/3 is 4.333333333333334.
-        try:
-            return Decimal(float(whole) + int(match["over"]) / int(match["under"]))
-        except (OverflowError, ValueError):
-            # Absurd digit counts overflow float and Python's int limit;
-            # Decimal still reads them, and _in_range decides from there.
-            return Decimal(whole or "0") + Decimal(match["over"]) / Decimal(match["under"])
+        return Decimal(float(whole) + int(match["over"]) / int(match["under"]))
     digits = whole + (match["point"] or match["fraction"] or "").replace(decimal, ".")
     return Decimal(digits + (match["exponent"] or ""))
 
@@ -108,7 +104,10 @@ def _consistent(match: re.Match[str]) -> bool:
         return False
     if match["lead"] and not (match["currency"] or match["inner"] or match["pre"]):
         return False
-    return not (match["under"] and (match["exponent"] or not match["under"].strip("0")))
+    if match["under"]:
+        over, under = int(match["over"]), int(match["under"])
+        return not match["exponent"] and under > 0 and max(over, under) <= _LARGEST_FRACTION_PART
+    return True
 
 
 def _format(match: re.Match[str], has_point: bool) -> str | None:
@@ -118,7 +117,7 @@ def _format(match: re.Match[str], has_point: bool) -> str | None:
     if match["pre"] or match["post"]:
         return f"0{places}%"
     if match["under"]:
-        return "# ?/?" if len(match["under"].lstrip("0")) <= 1 else "# ??/??"
+        return "# ?/?" if int(match["under"]) < 10 else "# ??/??"
     if match["currency"]:
         return _CURRENCY.format(places)
     if match.groupdict().get("euro_after"):
