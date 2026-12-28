@@ -234,6 +234,19 @@ def parse_number(text: str) -> float | None:
         return None
     if (reading := read_number(body)) is not None:
         return plain_number(str(reading.number))
+    return _parse_moment(text, body)
+
+
+def parse_moment(text: str) -> float | None:
+    """The serial of text that shows a date or time, or None. A number shows neither."""
+    text = ascii_digits(text)
+    body = text.strip()
+    if not body or read_number(body) is not None:
+        return None
+    return _parse_moment(text, body)
+
+
+def _parse_moment(text: str, body: str) -> float | None:
     if body[:1] not in "+-$(%" and (moment := _parse_date_time(body)) is not None:
         return moment
     if len(text) <= MAX_DATE_TEXT and (_DATE_TEXT.search(text) or _JOINED_DATE.fullmatch(body)):
