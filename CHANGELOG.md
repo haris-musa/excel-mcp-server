@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `DAYS360` and `YEARFRAC` on the US 30/360 basis counted up to two days wrong from the last day of
+  February: `=DAYS360("2024-02-29","2025-02-28")` gave 360 where Excel gives 358, and
+  `=YEARFRAC("2024-02-29","2024-03-31")` gave 30 days of the year where Excel counts 31.
+
 ## [2.6.2] - 2026-12-27
 
 ### Security
