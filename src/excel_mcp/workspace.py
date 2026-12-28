@@ -344,9 +344,13 @@ class Workspace:
                 )
         except Exception as error:
             raise self._unreadable(path, error) from None
-        if not workbook.sheetnames:
-            raise WorkbookError(f"{self.display(path)} {NO_SHEETS}")
+        self._require_sheets(path, workbook)
         return workbook
+
+    def _require_sheets(self, path: Path, workbook: Workbook) -> None:
+        if not workbook.sheetnames:
+            close_workbook(workbook)
+            raise WorkbookError(f"{self.display(path)} {NO_SHEETS}")
 
     def _budget(self) -> CellBudget:
         """The budget of the edit that this call is part of, or else a new one."""
@@ -365,9 +369,11 @@ class Workspace:
                 return self._load(path, handle, budget, data_only=False), None
         try:
             with counting_drawings(budget):
-                return lazy_edit.load(path, budget)
+                workbook, lazy = lazy_edit.load(path, budget)
         except Exception as error:
             raise self._unreadable(path, error) from None
+        self._require_sheets(path, workbook)
+        return workbook, lazy
 
     def _check_zip(self, path: Path) -> None:
         if not zipfile.is_zipfile(path):
