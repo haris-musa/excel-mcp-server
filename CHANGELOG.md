@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Editing a large Strict Open XML workbook now explains how to save it as a standard Excel
+  workbook instead of reporting an internal error.
 - `find_cells` matches booleans as `TRUE` and `FALSE` and whole numbers without `.0`, as Excel
   shows them. A case-sensitive search for `TRUE` found no boolean, and an exact search for `5`
   missed a number that a file stores as `5.0`, which `replace_cells` did find.

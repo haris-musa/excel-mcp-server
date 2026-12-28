@@ -14,7 +14,7 @@ import pytest
 from openpyxl import Workbook, load_workbook
 from openpyxl.comments import Comment
 
-from excel_mcp import upload_links, upload_vml
+from excel_mcp import lazy_edit, upload_links, upload_vml
 from excel_mcp.config import Limits
 from excel_mcp.errors import ExcelMCPError, UnsafeFormulaError
 from excel_mcp.operations.files import decode_workbook
@@ -1125,9 +1125,12 @@ def test_a_formula_inside_an_extension_element_is_read() -> None:
 
 
 @pytest.mark.filterwarnings("ignore:File contains an invalid specification")
+@pytest.mark.parametrize("large", [False, True])
 async def test_a_strict_open_xml_workbook_is_refused_with_what_to_do(
-    call_error: ToolCall, files: Path
+    call_error: ToolCall, files: Path, monkeypatch: pytest.MonkeyPatch, large: bool
 ) -> None:
+    if large:
+        monkeypatch.setattr(lazy_edit, "LAZY_SHEET_BYTES", 0)
     strict = {
         name: content.replace(MAIN[7:-1].encode(), STRICT.encode()).replace(
             b"http://schemas.openxmlformats.org/officeDocument/2006/relationships",
@@ -1145,3 +1148,4 @@ async def test_a_strict_open_xml_workbook_is_refused_with_what_to_do(
         await call_error("import_workbook", path="new.xlsx", content_base64=encoded),
     ]
     assert all("Strict Open XML" in message for message in messages), messages
+    assert (files / "strict.xlsx").read_bytes() == content
