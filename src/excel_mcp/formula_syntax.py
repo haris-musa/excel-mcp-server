@@ -26,7 +26,7 @@ _QUALIFIED_PART = rf"{_QUALIFIER}{_PART}"
 _REFERENCE = re.compile(
     rf"@*(?:{_QUALIFIER}(?:{_CELL}|{_NAME}|#REF!)|{_QUALIFIED_PART}(?::{_QUALIFIED_PART})+)"
 )
-_TABLE_REFERENCE = re.compile(rf"@*(?:(?:{_SHEET}!)?{_NAME})?(\[.*\])")
+_TABLE_REFERENCE = re.compile(rf"@*(?:(?:{_SHEET}!)?{_NAME})?(\[.*\])", re.S)
 _ARGUMENTS: dict[str, tuple[int, int, int]] = {
     name: (limits[0], limits[1], limits[2])
     for name, limits in json.loads(
