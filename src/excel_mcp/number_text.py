@@ -52,6 +52,11 @@ def read_number(text: str, decimal: str = ".") -> NumberText | None:
     match = _pattern(decimal).fullmatch(text)
     if match is None or not _consistent(match):
         return None
+    exponent = match["exponent"]
+    if exponent and len(exponent.lstrip("eE+-").lstrip("0")) > 6:
+        # Decimal itself overflows on an exponent this far out; Excel
+        # keeps such a magnitude as text either way (see _in_range).
+        return None
     has_point = match["point"] is not None or match["fraction"] is not None
     percent = bool(match["pre"] or match["post"])
     number = _magnitude(match, decimal)
@@ -72,7 +77,12 @@ def _magnitude(match: re.Match[str], decimal: str) -> Decimal:
     whole = (match["whole"] or "").replace(group, "")
     if match["under"]:
         # Excel adds the fraction in floating point: 1 10/3 is 4.333333333333334.
-        return Decimal(float(whole) + int(match["over"]) / int(match["under"]))
+        try:
+            return Decimal(float(whole) + int(match["over"]) / int(match["under"]))
+        except (OverflowError, ValueError):
+            # Absurd digit counts overflow float and Python's int limit;
+            # Decimal still reads them, and _in_range decides from there.
+            return Decimal(whole or "0") + Decimal(match["over"]) / Decimal(match["under"])
     digits = whole + (match["point"] or match["fraction"] or "").replace(decimal, ".")
     return Decimal(digits + (match["exponent"] or ""))
 
@@ -98,7 +108,7 @@ def _consistent(match: re.Match[str]) -> bool:
         return False
     if match["lead"] and not (match["currency"] or match["inner"] or match["pre"]):
         return False
-    return not (match["under"] and (match["exponent"] or int(match["under"]) == 0))
+    return not (match["under"] and (match["exponent"] or not match["under"].strip("0")))
 
 
 def _format(match: re.Match[str], has_point: bool) -> str | None:
@@ -108,7 +118,7 @@ def _format(match: re.Match[str], has_point: bool) -> str | None:
     if match["pre"] or match["post"]:
         return f"0{places}%"
     if match["under"]:
-        return "# ?/?" if int(match["under"]) < 10 else "# ??/??"
+        return "# ?/?" if len(match["under"].lstrip("0")) <= 1 else "# ??/??"
     if match["currency"]:
         return _CURRENCY.format(places)
     if match.groupdict().get("euro_after"):

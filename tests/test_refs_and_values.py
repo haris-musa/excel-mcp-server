@@ -5,7 +5,7 @@ from openpyxl.styles.numbers import BUILTIN_FORMATS
 
 from excel_mcp.errors import InvalidArgumentError, UnsafeFormulaError
 from excel_mcp.operations.csv_values import typed_field
-from excel_mcp.refs import CellRange, parse_cell, parse_range
+from excel_mcp.refs import CellRange, parse_cell, parse_clamped_range, parse_range
 from excel_mcp.values import parse_iso_date, to_cell, to_json, typed_value
 
 
@@ -191,3 +191,26 @@ def test_formulas_are_checked() -> None:
     assert to_cell("=SUM(A1:A2)", ["Sheet1"]) == "=SUM(A1:A2)"
     with pytest.raises(UnsafeFormulaError):
         to_cell('=WEBSERVICE("https://x")', ["Sheet1"])
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "1e999999999",
+        "1 " + "9" * 5000 + "/2",
+        "1 " + "9" * 400 + "/1",
+    ],
+)
+def test_typing_keeps_absurd_magnitudes_as_text(text: str) -> None:
+    # Far past Excel's range these stay text; they must not crash the
+    # number reader with Decimal/int conversion errors.
+    assert typed_value(text, ["Sheet1"]) == (text, None)
+
+
+def test_typing_a_fraction_with_an_absurd_denominator_does_not_crash() -> None:
+    assert typed_value("1 1/" + "9" * 5000, ["Sheet1"]) == (1.0, "# ??/??")
+
+
+def test_row_span_with_absurd_row_is_an_argument_error() -> None:
+    with pytest.raises(InvalidArgumentError):
+        parse_clamped_range("9" * 5000 + ":10", lambda: CellRange(1, 1, 5, 5))
