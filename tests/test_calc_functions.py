@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
+from openpyxl.worksheet.formula import ArrayFormula
 
 from excel_mcp.calc.registry import FUNCTIONS
 from excel_mcp.calc.values import UncalculableError
@@ -454,3 +455,8 @@ def test_subtotal_and_aggregate_do_not_skip_string_literals_mentioning_subtotal(
     assert calculate("=SUBTOTAL(9,A1:A5)", cells) == 27
     assert calculate("=AGGREGATE(9,0,A1:A5)", cells) == 27
     assert calculate("=SUBTOTAL(3,A1:A5)", cells) == 4
+
+
+def test_subtotal_skips_an_array_formula_that_calls_subtotal() -> None:
+    cells = {"A1": 5, "A2": ArrayFormula("A2", "=SUM(SUBTOTAL(9,A1:A1)*{1,1})")}
+    assert calculate("=SUBTOTAL(9,A1:A2)", cells) == 5
