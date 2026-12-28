@@ -2,10 +2,12 @@
 
 from typing import TYPE_CHECKING
 
+from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.worksheet.filters import FilterColumn
+from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.calc.parser import Call, Node, Ref, children, parse
+from excel_mcp.calc.parser import Call, Node, Ref, children
 from excel_mcp.calc.registry import FUNCTIONS, function
 from excel_mcp.calc.values import (
     VALUE,
@@ -32,20 +34,20 @@ _WITH_K |= {18: "PERCENTILE.EXC", 19: "QUARTILE.EXC"}
 _NESTED_NAMES = frozenset({"SUBTOTAL", "AGGREGATE"})
 
 
-def _calls_nested(formula: object) -> bool:
-    """Whether ``formula`` actually calls SUBTOTAL or AGGREGATE (ignoring string literals)."""
-    if not isinstance(formula, str):
-        return False
-    upper = formula.upper()
-    if "SUBTOTAL" not in upper and "AGGREGATE" not in upper:
+def _calls_nested(engine: "Engine", cell: Cell | MergedCell) -> bool:
+    """Whether the formula of a cell calls SUBTOTAL or AGGREGATE, rather than only naming one
+    in a text."""
+    value = cell.value
+    formula = str(value.text if isinstance(value, ArrayFormula) else value).upper()
+    if not any(name in formula for name in _NESTED_NAMES):
         return False
     try:
-        stack: list[Node] = [parse(formula)]
+        stack = [engine.tree(cell)]
     except UncalculableError:
         return False
     while stack:
         current = stack.pop()
-        if isinstance(current, Call) and current.name.upper() in _NESTED_NAMES:
+        if isinstance(current, Call) and current.name in _NESTED_NAMES:
             return True
         stack.extend(children(current))
     return False
@@ -83,7 +85,7 @@ def _cells(
                     skip_nested
                     and cell is not None
                     and cell.data_type == "f"
-                    and _calls_nested(cell.value)
+                    and _calls_nested(engine, cell)
                 ):
                     continue
                 value = engine.cell_value(sheet, row, col)
