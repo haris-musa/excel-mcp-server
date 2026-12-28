@@ -11,6 +11,9 @@ All notable changes to this project are documented here. The format follows
 - `find_cells` matches booleans as `TRUE` and `FALSE` and whole numbers without `.0`, as Excel
   shows them. A case-sensitive search for `TRUE` found no boolean, and an exact search for `5`
   missed a number that a file stores as `5.0`, which `replace_cells` did find.
+- `DATEVALUE` and `TIMEVALUE` of a number, such as a cell that holds a real date, are `#VALUE!`
+  when a formula is calculated, as in Excel. They returned the number itself, or its time, so a
+  formula that Excel shows as an error got a result.
 
 ## [2.6.2] - 2026-12-27
 
