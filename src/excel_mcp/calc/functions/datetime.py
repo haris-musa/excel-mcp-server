@@ -18,7 +18,7 @@ from excel_mcp.calc.values import (
     Value,
     date_to_serial,
     is_number,
-    parse_number,
+    parse_moment,
     serial_to_date,
     to_int,
     to_number,
@@ -153,18 +153,20 @@ def eomonth(start: Scalar, months: Scalar) -> float:
 
 @function("DATEVALUE", kind="scalar")
 def datevalue(text: Scalar) -> float:
-    number = parse_number(to_text(text))
-    if number is None:
-        raise FormulaError(VALUE)
-    return float(int(number))
+    return float(int(_moment(text)))
 
 
 @function("TIMEVALUE", kind="scalar")
 def timevalue(text: Scalar) -> float:
-    number = parse_number(to_text(text))
-    if number is None:
+    return _moment(text) % 1
+
+
+def _moment(text: Scalar) -> float:
+    """The serial of a date or time in text. Excel refuses a number, so also a real date."""
+    moment = parse_moment(text) if isinstance(text, str) else None
+    if moment is None:
         raise FormulaError(VALUE)
-    return number % 1
+    return moment
 
 
 @function("DAYS", kind="scalar")
