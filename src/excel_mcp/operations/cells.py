@@ -166,6 +166,15 @@ def _displayed(value: CellValue) -> CellValue:
     return display_formula(value) if isinstance(value, str) and value.startswith("=") else value
 
 
+def searchable(value: CellValue) -> str:
+    """The text a search looks at: booleans and whole numbers as Excel shows them."""
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value)
+
+
 def store_typed(cell: Cell, text: str, names: list[str]) -> None:
     """Store ``text`` as if it were typed into the cell: a number, date, formula or text.
 
@@ -324,7 +333,7 @@ def find_cells(
     for sheet in sheets:
         for row, col, value in streamed_cells(sheet):
             shown = _displayed(to_json(value))
-            text = str(shown)
+            text = searchable(shown)
             scanned.spend(len(text))
             text = normalize(text)
             if not (text == needle if exact else needle in text):
