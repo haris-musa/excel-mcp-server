@@ -109,6 +109,34 @@ async def test_find_cells(call: ToolCall, sample: Path) -> None:
     assert limited["truncated"] is True
 
 
+async def test_find_cells_matches_booleans_and_whole_numbers_as_excel_shows_them(
+    call: ToolCall, sample: Path
+) -> None:
+    await call("write_range", path="sales.xlsx", sheet="Report", at="A1", rows=[[True, 7]])
+    # Some writers, such as Apache POI, store a whole number with a decimal point.
+    with zipfile.ZipFile(sample) as source:
+        parts = {name: source.read(name) for name in source.namelist()}
+    sheet = "xl/worksheets/sheet2.xml"
+    assert b"<v>7</v>" in parts[sheet]
+    parts[sheet] = parts[sheet].replace(b"<v>7</v>", b"<v>7.0</v>")
+    with zipfile.ZipFile(sample, "w") as target:
+        for name, content in parts.items():
+            target.writestr(name, content)
+
+    async def find(query: str) -> object:
+        return await call(
+            "find_cells",
+            path="sales.xlsx",
+            sheet="Report",
+            query=query,
+            exact=True,
+            case_sensitive=True,
+        )
+
+    assert await find("TRUE") == {"matches": {"Report": {"A1": True}}}
+    assert await find("7") == {"matches": {"Report": {"B1": 7.0}}}
+
+
 @pytest.mark.parametrize(
     ("tool", "arguments"),
     [
