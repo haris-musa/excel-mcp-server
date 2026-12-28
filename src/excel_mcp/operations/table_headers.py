@@ -50,13 +50,14 @@ class _ColumnRenames(ReferenceRewriter):
 
     def reference(self, text: str, host: str) -> str:
         found = parse_structured(text)
-        if found is None or found.table is None or found.first is None:
+        if found is None or found.table is None:
             return text
         renamed = self.columns.get(found.table.casefold())
         if renamed is None:
             return text
         found = found.among(renamed)
-        assert found.first is not None
+        if found.first is None:
+            return text
         first = renamed.get(found.first.casefold(), found.first)
         last = found.last and renamed.get(found.last.casefold(), found.last)
         if (first, last) == (found.first, found.last):

@@ -34,11 +34,11 @@ class StoredTokenizer(Tokenizer):
 
 
 def within_limit(rewritten: str, formula: str) -> str:
-    """The rewritten formula, refused if longer names made it longer than Excel allows."""
+    """The rewritten formula, refused if that made it longer than Excel allows."""
     if len(rewritten) > max(MAX_FORMULA_LENGTH, len(formula)):
         raise LimitExceededError(
-            f"With the new name, a formula would be longer than {MAX_FORMULA_LENGTH:,} "
-            "characters, the limit in Excel. Use a shorter name."
+            f"A formula would be longer than {MAX_FORMULA_LENGTH:,} characters, the limit in "
+            "Excel, with its references written out. Use shorter names, or split the formula."
         )
     return rewritten
 

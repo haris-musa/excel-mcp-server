@@ -203,6 +203,8 @@ async def test_a_column_named_only_at_survives_an_unrelated_edit(
     await call("write_range", path=str(path), sheet="S", at="E5", rows=[[5]])
     read = await call("read_range", path=str(path), sheet="S", range="D1")
     assert read["values"] == [[5]]
+    await call("write_range", path=str(path), sheet="S", at="B1", rows=[["Qty"]])
+    assert load_workbook(path)["S"]["D1"].value == "=SUM(Sales[Qty])"
 
 
 async def test_expanding_this_row_cannot_truncate_a_formula(
