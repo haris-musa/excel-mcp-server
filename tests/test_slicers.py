@@ -382,3 +382,48 @@ async def test_duplicate_connect_targets_are_refused(
     )
     assert "more than once in connect" in error
     assert Path(book).read_bytes() == before
+
+
+async def test_a_timeline_end_day_includes_timestamped_records(call: ToolCall, files: Path) -> None:
+    path = str(files / "timed_dates.xlsx")
+    await call("create_workbook", path=path, sheets=["Data", "Pivot"])
+    await call(
+        "write_range",
+        path=path,
+        sheet="Data",
+        at="A1",
+        rows=[
+            ["Item", "When", "Sales"],
+            ["A", "2025-01-15T09:30:00", 100],
+            ["B", "2025-01-17T12:00:00", 50],
+            ["C", "2025-01-20T08:00:00", 25],
+            ["D", "2025-01-21T00:00:01", 999],
+        ],
+    )
+    await call(
+        "create_pivot_table",
+        path=path,
+        source="Data!A1:C5",
+        row_fields=["Item"],
+        value_fields=[{"field": "Sales"}],
+        sheet="Pivot",
+        at="A3",
+        name="ByItem",
+    )
+    await add(
+        call,
+        path,
+        target={"sheet": "Pivot", "name": "ByItem"},
+        field="When",
+        at="E3",
+        timeline={"level": "days", "start": "2025-01-15", "end": "2025-01-20"},
+    )
+    cells = load_workbook(path)["Pivot"]
+    shown = [[cells.cell(r, c).value for c in (1, 2)] for r in range(3, 8)]
+    assert shown == [
+        ["Item", "Sum of Sales"],
+        ["A", 100],
+        ["B", 50],
+        ["C", 25],
+        ["Grand Total", 175],
+    ]
