@@ -8,6 +8,7 @@ from decimal import ROUND_DOWN, Context, Decimal
 from typing import Any
 
 from excel_mcp.calc.dateparts import LAST_SERIAL, serial_day
+from excel_mcp.calc.moment_text import read_date_time, read_time
 from excel_mcp.digits import ascii_digits
 from excel_mcp.number_text import read_number
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW
@@ -191,12 +192,8 @@ def date_to_serial(date: dt.date) -> int:
 
 
 # Each pattern reads a run of digits one way only, so a failed match takes linear time.
-_ISO_DATE = re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})", re.ASCII)
-_TIME = re.compile(r"(\d{1,2}):(\d{2})(?::(\d{2}))?", re.ASCII)
-
-
 _DATE_TEXT = re.compile(
-    r"\d\s*[/-]\s*\d|\d\s*[AaPp][Mm]?\b|(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d|\d\s*(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)",
+    r"\d\s*[/-]\s*\d|(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d|\d\s*(?i:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)",
     re.ASCII,
 )
 
@@ -211,14 +208,16 @@ _MONTHS = ("january", "february", "march", "april", "may", "june", "july", "augu
 _MONTHS += ("september", "october", "november", "december")
 _MONTH = f"(?:{'|'.join(_leading_letters(name) for name in _MONTHS)})"
 _DAY_OR_YEAR = r"(?:\d{1,2}|(?:19|[2-9]\d)\d\d)"  # Excel's years are 1900 to 9999
-_CLOCK = r"\d+:[\d:.]*"
 # 10-Dec-2026, 10/Dec or Dec-2026. It has to be the whole text, so that words and codes such as
 # 3-marketing and 10-DEC-A stay text.
 _JOINED_DATE = re.compile(
-    rf"(?:{_CLOCK}\s+)?"
     rf"(?:{_DAY_OR_YEAR}\s*[/-]\s*{_MONTH}(?:\s*[/-]\s*{_DAY_OR_YEAR})?"
-    rf"|{_MONTH}\s*[/-]\s*{_DAY_OR_YEAR})"
-    rf"(?:\s+{_CLOCK})?",
+    rf"|{_MONTH}\s*[/-]\s*{_DAY_OR_YEAR})",
+    re.ASCII | re.IGNORECASE,
+)
+# A month name and a time, with nothing else but numbers and separators: 1 PM, 10-Dec-2026.
+_NAMED_DATE_AND_TIME = re.compile(
+    rf"(?=.*{_MONTH})(?=.*\d *(?::| [AP]))(?:[\d\s,/:.-]|{_MONTH}|(?<= )[AP]M?)+",
     re.ASCII | re.IGNORECASE,
 )
 
@@ -234,7 +233,7 @@ def parse_number(text: str) -> float | None:
         return None
     if (reading := read_number(body)) is not None:
         return plain_number(str(reading.number))
-    return _parse_moment(text, body)
+    return _parse_moment(text)
 
 
 def parse_moment(text: str) -> float | None:
@@ -243,38 +242,25 @@ def parse_moment(text: str) -> float | None:
     body = text.strip()
     if not body or read_number(body) is not None:
         return None
-    return _parse_moment(text, body)
+    return _parse_moment(text)
 
 
-def _parse_moment(text: str, body: str) -> float | None:
-    if body[:1] not in "+-$(%" and (moment := _parse_date_time(body)) is not None:
-        return moment
-    if len(text) <= MAX_DATE_TEXT and (_DATE_TEXT.search(text) or _JOINED_DATE.fullmatch(body)):
+def _parse_moment(text: str) -> float | None:
+    if len(text) > MAX_DATE_TEXT:
+        return None
+    body = text.strip(" ")
+    if (time := read_time(body)) is not None:
+        return time
+    if (moment := read_date_time(body)) is not None:
+        date, time = moment
+        return date_to_serial(date) + time
+    if (
+        _DATE_TEXT.search(text)
+        or _JOINED_DATE.fullmatch(text.strip())
+        or _NAMED_DATE_AND_TIME.fullmatch(text)
+    ):
         raise UncalculableError("text that Excel may read as a date")
     return None
-
-
-def _parse_date_time(text: str) -> float | None:
-    day_part, _, time_part = text.partition(" ")
-    serial = 0.0
-    if time_part or ":" in text:
-        match = _TIME.fullmatch(time_part or day_part)
-        if not match:
-            return None
-        hours, minutes, seconds = int(match[1]), int(match[2]), int(match[3] or 0)
-        if hours > 23 or minutes > 59 or seconds > 59:
-            return None
-        serial = (hours * 3600 + minutes * 60 + seconds) / 86400
-        if not time_part:
-            return serial
-    match = _ISO_DATE.fullmatch(day_part)
-    if not match:
-        return None
-    try:
-        date = dt.date(int(match[1]), int(match[2]), int(match[3]))
-    except ValueError:
-        return None
-    return date_to_serial(date) + serial
 
 
 def to_number(value: Value) -> float:

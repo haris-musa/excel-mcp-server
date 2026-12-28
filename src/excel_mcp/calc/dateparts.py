@@ -1,13 +1,25 @@
 """Excel's 1900 calendar, with its day 0 and its non-existent 29 February 1900."""
 
 import datetime as dt
+import math
 
 LAST_SERIAL = 2_958_465  # 31 December 9999
+_HALF_SECOND = 0.5 / 86_400
 
 
 def serial_day(serial: float) -> int:
     """The day a serial number falls on once Excel has rounded it to the second."""
-    return round(serial * 86400) // 86400
+    return math.floor(serial + _HALF_SECOND)
+
+
+def serial_clock(serial: float) -> tuple[int, int, int]:
+    """(hour, minute, second) of a serial number. Excel works them out one after the other, and
+    only the same steps round a half second to the same side."""
+    hours = (serial + _HALF_SECOND) % 1 * 24
+    hour = int(hours)
+    minutes = (hours - hour) * 60
+    minute = int(minutes)
+    return hour, minute, int((minutes - minute) * 60)
 
 
 def month_day_year(serial: int) -> tuple[int, int, int]:

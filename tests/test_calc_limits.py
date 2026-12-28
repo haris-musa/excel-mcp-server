@@ -208,13 +208,13 @@ async def test_the_longest_formula_chains_excel_accepts_calculate(
     assert "nested more than 64 levels" in message
 
 
-@pytest.mark.parametrize("text", ["5 PM", "5 a", "5:30 p", "Jan 5", "5 jan", "1/2"])
+@pytest.mark.parametrize("text", ["Jan 5", "5 jan", "1/2", "24-1-1", "2024-02-30"])
 def test_text_excel_may_read_as_a_date_is_uncalculable(text: str) -> None:
     with pytest.raises(UncalculableError, match="date"):
         parse_number(text)
 
 
-@pytest.mark.parametrize("text", ["5pmx", "5 ax", "5 apples", "abc"])
+@pytest.mark.parametrize("text", ["5pmx", "5PM", "5 ax", "5 apples", "abc"])
 def test_other_text_is_not_a_number(text: str) -> None:
     assert parse_number(text) is None
 
@@ -237,7 +237,7 @@ def test_month_names_joined_by_a_dash_or_slash_may_be_a_date(text: str) -> None:
     [
         *("3-marketing", "12-decimal", "5-marble", "1/mayor", "2-Septic", "May", "Jan-Erik"),
         *("10-DEC-A", "22-MAR-001", "A10-DEC-26", "5-May Smith", "10-Dec-2026일", "10-Dec-1850"),
-        *("10-Ja", "10-Jul.", "10-Mayy"),
+        *("10-Ja", "10-Jul.", "10-Mayy", "DEC-123A", "MAR-1234P", "3P10-DEC"),
     ],
 )
 def test_words_and_codes_with_a_month_in_them_are_not_dates(text: str) -> None:

@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Calculated formulas read times in text as Excel does: `24:00` and `25:30`, `1:2:3`, `12:60`,
+  `18:00:30.5`, `6:30 PM`, `2024/3/5 6 PM` and a time before its date. They were `#VALUE!` or were
+  left without a result.
+- `<>5` in `COUNTIF`, `SUMIF` and their relatives leaves out the number 5 only, not also a cell
+  with the text `5`, as in Excel.
+- `HOUR`, `MINUTE`, `SECOND`, `DAY` and `TEXT` round a time that ends in half a second to the same
+  second as Excel.
+
 ## [2.6.3] - 2026-12-28
 
 ### Fixed
