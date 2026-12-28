@@ -5,7 +5,7 @@ import datetime as dt
 import math
 
 from excel_mcp.calc.costs import per_count, per_day
-from excel_mcp.calc.dateparts import LAST_SERIAL, month_day_year, serial_day
+from excel_mcp.calc.dateparts import LAST_SERIAL, month_day_year, serial_clock, serial_day
 from excel_mcp.calc.functions.helpers import flat
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
@@ -95,26 +95,26 @@ def day(serial: Scalar) -> float:
     return float(_ymd(serial)[2])
 
 
-def _seconds(serial: Scalar) -> int:
+def _clock(serial: Scalar) -> tuple[int, int, int]:
     number = to_number(serial)
-    if number < 0 or number >= LAST_SERIAL + 1:
+    if number < 0 or serial_day(number) > LAST_SERIAL:
         raise FormulaError(NUM)
-    return round((number % 1) * 86400) % 86400
+    return serial_clock(number)
 
 
 @function("HOUR", kind="scalar")
 def hour(serial: Scalar) -> float:
-    return float(_seconds(serial) // 3600)
+    return float(_clock(serial)[0])
 
 
 @function("MINUTE", kind="scalar")
 def minute(serial: Scalar) -> float:
-    return float(_seconds(serial) // 60 % 60)
+    return float(_clock(serial)[1])
 
 
 @function("SECOND", kind="scalar")
 def second(serial: Scalar) -> float:
-    return float(_seconds(serial) % 60)
+    return float(_clock(serial)[2])
 
 
 @function("TIME", kind="scalar")

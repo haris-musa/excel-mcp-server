@@ -10,12 +10,12 @@ import re
 _PART = r"(\d\d?|[1-9]\d{2,3})"  # up to 9999, with a leading zero only in two digits
 _TIME = re.compile(
     rf"{_PART}(?: *: *{_PART})?(?: *: *{_PART})?"
-    r"(?: *\. *(?P<fraction>\d+))?(?: +(?P<half>[AP])M?| *(?P<end>[:.]))?",
+    r"(?: *\. *(?P<fraction>\d+))?(?: +(?P<half>[AP])M?\.?| *(?P<end>:|(?(fraction)(?!)|\.)))?",
     re.ASCII | re.IGNORECASE,
 )
 _DATE = r"(\d{4}) *[-/] *(\d\d?) *[-/] *(\d\d?)"
 _DATE_FIRST = re.compile(rf"{_DATE}(?: +(?P<time>.+))?", re.ASCII)
-_DATE_LAST = re.compile(rf"(?P<time>.*[^ :]) +{_DATE}", re.ASCII)
+_DATE_LAST = re.compile(rf"(?P<time>.*[^ :.]) +{_DATE}", re.ASCII)
 
 
 def read_time(text: str) -> float | None:

@@ -2,7 +2,7 @@
 
 import pytest
 
-from excel_mcp.calc.values import parse_number
+from excel_mcp.calc.values import UncalculableError, parse_number
 from tests.test_calc_parity import calculate
 
 
@@ -28,7 +28,14 @@ def test_the_text_of_a_date_or_time_is_read() -> None:
         *(("12:60", 46800), ("0:9999", 599940), ("1:30:75", 5475), ("9999:59", 35999940)),
         *(("30:15.5", 1815.5), ("18:00:30.5", 64830.5), ("1:30:15.", 5415), ("1:15.", 4500)),
         *(("0:0:0.0005", 0.001), ("0:0:0.0004999", 0), ("0:0:59.9999", 60)),
-        *(("6 PM", 64800), ("6:30 p", 66600), ("12 AM", 0), ("12:30  pm", 45000), ("0 PM", 43200)),
+        *(
+            ("6 PM", 64800),
+            ("6:30 p", 66600),
+            ("12 AM", 0),
+            ("12:30  pm", 45000),
+            ("0 PM", 43200),
+            ("6 PM.", 64800),
+        ),
         *(("13:30.5 PM", 44010.5), ("1 : 30", 5400), (" 1:30 ", 5400)),
     ],
 )
@@ -41,6 +48,7 @@ def test_a_time_in_text_is_the_part_of_a_day_excel_reads(text: str, seconds: flo
     [
         *("24:60", "0:60:60", "007:00", "1:059", "10000:00", "1::30", ":30", "1:30:15:2", "-1:30"),
         *("13 PM", "13:00 AM", "6:60 PM", "6:30PM", "6: PM", "6:30. PM", "6.5 PM", "6 A.M."),
+        *("1:30.5.", "1:30:20.5.", "1:30.."),
         *("6:30\u00a0PM", "\t6:30", "6:30\n", "6:30 x", "6:30" + " " * 252),
     ],
 )
@@ -72,3 +80,34 @@ def test_not_equal_to_a_number_leaves_out_the_number_only(criterion: str, total:
     database = {"A9": "v", "B9": "n", "D9": "v", "D10": criterion if criterion != "5" else "=5"}
     moved = {f"{cell[0]}{int(cell[1:]) + 9}": value for cell, value in cells.items()}
     assert calculate('=DSUM(A9:B15,"n",D9:D10)', moved | database) == total
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        *("5-Jan-2024 6 PM", "6 PM 5-Jan-2024", "5-Jan 6:30 p", "6 PM. 5-May-32", "0 PM31-Dec"),
+        "1:30. 2024-12-15",  # Excel reads 2024 as a part of the second and 12-15 as a month
+    ],
+)
+def test_a_time_next_to_a_date_excel_reads_by_region_is_not_guessed(text: str) -> None:
+    with pytest.raises(UncalculableError, match="date"):
+        parse_number(text)
+
+
+@pytest.mark.parametrize(
+    ("moment", "shown"),
+    [
+        *(("18:00:30.5", "0 18:0:31"), ("6:59:59.5", "0 6:59:59"), ("0:00:11.5", "0 0:0:11")),
+        *((1.1427835648148148, "1 3:25:37"), (45657.999994212965, "1 0:0:0")),
+        *((1.9999942129629629, "2 0:0:0"), (60.99999421180556, "29 23:59:59")),
+    ],
+)
+def test_half_a_second_is_rounded_as_excel_does(moment: str | float, shown: str) -> None:
+    parts = 'DAY(A1)&" "&HOUR(A1)&":"&MINUTE(A1)&":"&SECOND(A1)'
+    assert calculate(f"={parts}", {"A1": moment}) == shown
+    assert calculate('=TEXT(A1,"d h:m:s")', {"A1": moment}) == shown
+
+
+@pytest.mark.parametrize("function", ["HOUR", "DAY"])
+def test_the_last_half_second_excel_can_show_is_out_of_range(function: str) -> None:
+    assert calculate(f"={function}(A1)", {"A1": 2958465.9999942128}) == "#NUM!"

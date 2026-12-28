@@ -208,14 +208,14 @@ _MONTHS = ("january", "february", "march", "april", "may", "june", "july", "augu
 _MONTHS += ("september", "october", "november", "december")
 _MONTH = f"(?:{'|'.join(_leading_letters(name) for name in _MONTHS)})"
 _DAY_OR_YEAR = r"(?:\d{1,2}|(?:19|[2-9]\d)\d\d)"  # Excel's years are 1900 to 9999
-_CLOCK = r"\d+:[\d:.]*"
+_CLOCK = r"\d+ *(?::[\d:. ]*(?:[AP]M?)?|[AP]M?)\.?"  # 18:30, 6:30 PM or 6 p.
 # 10-Dec-2026, 10/Dec or Dec-2026. It has to be the whole text, so that words and codes such as
 # 3-marketing and 10-DEC-A stay text.
 _JOINED_DATE = re.compile(
-    rf"(?:{_CLOCK}\s+)?"
+    rf"(?:{_CLOCK}\s*)?"
     rf"(?:{_DAY_OR_YEAR}\s*[/-]\s*{_MONTH}(?:\s*[/-]\s*{_DAY_OR_YEAR})?"
     rf"|{_MONTH}\s*[/-]\s*{_DAY_OR_YEAR})"
-    rf"(?:\s+{_CLOCK})?",
+    rf"(?:\s*{_CLOCK})?",
     re.ASCII | re.IGNORECASE,
 )
 

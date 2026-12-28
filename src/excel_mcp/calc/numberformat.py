@@ -9,7 +9,13 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 
-from excel_mcp.calc.dateparts import LAST_SERIAL, day_of_week, month_day_year
+from excel_mcp.calc.dateparts import (
+    LAST_SERIAL,
+    day_of_week,
+    month_day_year,
+    serial_clock,
+    serial_day,
+)
 from excel_mcp.calc.values import VALUE, FormulaError, UncalculableError
 
 Item = tuple[str, str]  # (kind, text): lit, num, den, exp, general, date, elapsed
@@ -508,7 +514,11 @@ def _time_rank(items: list[Item], index: int) -> int:
 def _date(value: float, items: list[Item], lone: bool = False, *, negative: bool = False) -> str:
     decimals = _subsecond_digits(items)
     units = 10**decimals
-    total = _half_up(Fraction(Decimal(f"{abs(value):.15g}")) * 86400 * units)
+    if decimals:
+        total = _half_up(Fraction(Decimal(f"{abs(value):.15g}")) * 86400 * units)
+    else:
+        hour, minute, second = serial_clock(abs(value))
+        total = ((serial_day(abs(value)) * 24 + hour) * 60 + minute) * 60 + second
     days, seconds = divmod(total, 86400 * units)
     if days > LAST_SERIAL and not lone:
         raise FormulaError(VALUE)
