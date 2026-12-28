@@ -734,3 +734,31 @@ async def test_import_empty_field_on_covered_merged_cell_is_refused(
     )
     assert "B1 is inside a merged range" in message
     assert path.read_bytes() == before
+
+
+async def test_export_csv_formatted_accepts_bare_currency_symbols(
+    call: ToolCall, files: Path
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    cases = [
+        (1234.5, "€#,##0.00", "€1,234.50"),
+        (-1234.5, "€#,##0.00", "-€1,234.50"),
+        (99.5, "£#,##0.00", "£99.50"),
+        (1000, "¥#,##0", "¥1,000"),
+    ]
+    for row, (value, fmt, _) in enumerate(cases, start=1):
+        sheet.cell(row, 1, value).number_format = fmt
+    workbook.save(files / "currencies.xlsx")
+
+    await call(
+        "export_csv",
+        path="currencies.xlsx",
+        sheet="Sheet",
+        csv_path="currencies.csv",
+        formatted=True,
+        overwrite=True,
+    )
+    written = (files / "currencies.csv").read_bytes().decode()
+    fields = [line.strip('"') for line in written.split("\r\n")[:-1]]
+    assert fields == [expected for *_, expected in cases]
