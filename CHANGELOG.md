@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `set_table` stores newer functions, such as `XLOOKUP` or `UNIQUE`, in column and total formulas so
+  that rows added in Excel no longer show `#NAME?`. A formula with a spill reference such as `A1#`
+  works, and one with a mistake gives a clear error.
+
 ## [2.6.4] - 2026-12-29
 
 ### Security

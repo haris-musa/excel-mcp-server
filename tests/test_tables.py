@@ -406,3 +406,31 @@ async def test_a_column_formula_is_checked_in_a_table_without_data_rows(
 
     assert "WEBSERVICE" in message
     assert _table(sample, "Empty").tableColumns[1].calculatedColumnFormula is None
+
+
+async def test_newer_functions_in_table_formulas_keep_the_prefix_excel_needs(
+    call: ToolCall, sample: Path
+) -> None:
+    columns = [
+        {
+            "name": "Units",
+            "formula": "=XLOOKUP(1,[Price],[Price])",
+            "total": "=SUM(UNIQUE([Units]))",
+        },
+        {"name": "Price", "formula": "=SUM(F1#)"},
+    ]
+    options = {"totals_row": True, "columns": columns}
+    await call("set_table", **SHEET, range="A1:D5", name="Sales", options=options)
+    units, price = _table(sample).tableColumns[2:4]
+    assert units.calculatedColumnFormula.attr_text == "_xlfn.XLOOKUP(1,Sales[Price],Sales[Price])"
+    assert units.totalsRowFormula.attr_text == "SUM(_xlfn.UNIQUE(Sales[Units]))"
+    assert price.calculatedColumnFormula.attr_text == "SUM(_xlfn.ANCHORARRAY(F1))"
+
+
+@pytest.mark.parametrize("column", [{"formula": "=SUM(T[First)"}, {"total": "=SUM(1))"}])
+async def test_a_mistake_in_a_table_formula_is_explained(
+    call_error: ToolCall, sample: Path, column: dict[str, str]
+) -> None:
+    options = {"totals_row": True, "columns": [{"name": "Units", **column}]}
+    message = await call_error("set_table", **SHEET, range="A1:D5", name="Sales", options=options)
+    assert "unmatched" in message
