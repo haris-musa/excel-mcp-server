@@ -135,6 +135,41 @@ def test_text_formats() -> None:
     assert calculate('=TEXT(0,"yyyy-mm-dd")') == "1900-01-00"
 
 
+@pytest.mark.parametrize(
+    ("value", "number_format", "expected"),
+    [
+        (-1234, "[$€-407]#,##0.00", "-€1,234.00"),
+        (-1234, "#,##0.00 [$€-407]", "-1,234.00 €"),
+        (-1234, "[$$-409]#,##0.00_);([$$-409]#,##0.00)", "($1,234.00)"),
+        (45000, "yyyy[$€-409]", "2023€"),
+        (5, "[$-x-sysdate]0", "5 January, 1900"),
+        # A section that takes only negative numbers shows no minus sign.
+        (-3, "[<0]0", "3"),
+        (-3, "[<=0]0;0", "-3"),
+        (-3, "[<-1]0.0;0", "3.0"),
+        (-0.5, "[<-1]0;0.0", "0.5"),
+        (-0.5, "[=-3]0;0.0", "-0.5"),
+        (-3, "[>0]0;0", "3"),
+        (-3, "[>1]0;0", "-3"),
+        (-3, '0;[=-3]"b"0', "b3"),
+        (-3, '[=1]0;"b"0;0', "b3"),
+        (0, "0;[<0]0", "#VALUE!"),
+        (2.5, "[<0]0", "2.5"),
+    ],
+)
+def test_text_places_the_sign_and_the_symbol(
+    value: float, number_format: str, expected: str
+) -> None:
+    assert calculate(f'=TEXT({value},"{number_format.replace(chr(34), chr(34) * 2)}")') == expected
+
+
+def test_sortby_sorts_columns_by_a_row() -> None:
+    assert calculate('=TEXTJOIN(",",0,SORTBY({2,1;3,4},{2,1}))') == "1,2,4,3"
+    assert calculate('=TEXTJOIN(",",0,SORTBY({2;1},5))') == "2,1"
+    assert calculate("=SORTBY({2,1;3,4},{2,1},1,{1;2},1)") == "#VALUE!"
+    assert calculate("=SORTBY({2;1},{1;2;3})") == "#VALUE!"
+
+
 def test_text_of_text_reads_only_the_text_section() -> None:
     # Another language in a numeric section does not touch text.
     assert calculate('=TEXT("Cafe","[$$-es-CO]#,##0")') == "Cafe"
@@ -411,6 +446,13 @@ def test_financial_functions_at_unusual_rates_and_terms(formula: str, expected: 
         ("=BINOM.INV(3,0.5,BINOM.DIST(0,3,0.5,TRUE))", 1.0),
         ("=BINOM.INV(3,0.5,0.125)", 0.0),
         ("=BINOM.INV(1,0.5,0.5)", 1.0),
+        ("=BINOM.INV(1,0.001,0.999)", 1.0),
+        ("=RATE(6000,-10,1000,0,0,0.01)", 0.01),
+        ("=RATE(10000,-200,100000,0,0,0.01)", 0.0019999999957945286),
+        ("=ODDLPRICE(44801,44803,43890,0.05,0.06,105,4,3)", 105.02717391304348),
+        ("=PERCENTRANK({5},5)", 1.0),
+        ("=PERCENTRANK.EXC({5},5)", 1.0),
+        ("=Z.TEST({5,5},1)", "#DIV/0!"),
         (
             "=ODDLPRICE(DATE(2022,8,28)+10,DATE(2022,8,28)+200,DATE(2022,8,28),0.05,0.06,100,4,0)",
             99.5230304273478,

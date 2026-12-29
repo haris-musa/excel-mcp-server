@@ -129,22 +129,24 @@ def sort(
     return _take_lines(grid, order, columns)
 
 
-@function("SORTBY", array=True, omitted={0: VALUE})
+@function("SORTBY", array=True, omitted={0: 0})
 def sortby(array: Value, *keys: Value) -> Grid:
     grid = exact_extent(array)
+    lines = [exact_extent(key) for key in keys[::2]]
+    by_column = all((line.height, line.width) == (1, grid.width) for line in lines)
+    if not by_column and any((line.height, line.width) != (grid.height, 1) for line in lines):
+        raise FormulaError(VALUE)
     specs: list[tuple[list[Scalar], bool]] = []
-    for position in range(0, len(keys), 2):
-        key = exact_extent(keys[position]).flat()
-        if len(key) != grid.height or exact_extent(keys[position]).width != 1:
-            raise UncalculableError("SORTBY by row or with a different size")
+    for position, line in zip(range(0, len(keys), 2), lines, strict=True):
         # An omitted order (absent, or a None literal between commas) defaults
         # to ascending, as in SORT; a blank cell is still 0 and rejected below.
         given = keys[position + 1] if position + 1 < len(keys) else None
         order = 1 if given is None else to_int(scalar(given))
         if order not in (1, -1):
             raise FormulaError(VALUE)
-        specs.append((key, order == -1))  # pyright: ignore[reportArgumentType]
-    return _take_lines(grid, _sorted_lines(grid.rows, specs), False)  # pyright: ignore[reportArgumentType]
+        specs.append((line.flat(), order == -1))  # pyright: ignore[reportArgumentType]
+    sorted_ = grid.columns() if by_column else grid.rows
+    return _take_lines(grid, _sorted_lines(sorted_, specs), by_column)  # pyright: ignore[reportArgumentType]
 
 
 def _identity(value: Scalar) -> tuple[object, ...]:
@@ -174,7 +176,7 @@ def unique(array: Value, by_column: Value = False, exactly_once: Value = False) 
     return Grid([list(c) for c in zip(*chosen, strict=True)]) if columns else Grid(chosen)
 
 
-@function("FILTER", kind="raw", array=(0, 1), omitted={1: VALUE, 2: ...})
+@function("FILTER", kind="raw", array=(0, 1), omitted={0: VALUE, 1: VALUE, 2: ...})
 def filter_(array: Value, include: Value, if_empty: Value = ...) -> Value:  # pyright: ignore[reportArgumentType]
     for argument in (array, include):
         if isinstance(argument, ExcelError):

@@ -100,11 +100,14 @@ def binom_inv(trials: Scalar, p: Scalar, alpha: Scalar) -> float:
     n, probability, target = to_int(trials), to_number(p), to_number(alpha)
     require(n >= 0 and 0 < probability < 1 and 0 < target < 1)
     check_periods(n)
+    none = next(binomial_masses(0, 0, n, probability))
+    if none == target:  # Excel compares strictly at 0 successes only
+        return 1.0
     total = 0.0
     if target < 0.999:
         for k, mass in enumerate(binomial_masses(0, n, n, probability)):
             total += mass
-            if total > target or (k > 0 and total == target):  # as Excel compares
+            if total >= target:
                 return float(k)
     # Near 1 a sum from below loses the small probabilities that decide the answer.
     total = 0.0

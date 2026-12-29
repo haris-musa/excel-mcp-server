@@ -139,16 +139,21 @@ def rate_(
         growth = _growth(r, n)
         return present * growth + payment * (1 + r * due) * (growth - 1) / r + future
 
-    return _rate_search(balance, start)
+    def tolerance(r: float) -> float:  # a long loan grows past what a float keeps to 1e-7
+        return 1e-7 * max(1.0, abs(_growth(r, n)))
+
+    return _rate_search(balance, tolerance, start)
 
 
-def _rate_search(balance: Callable[[float], float], guess: float) -> float:
+def _rate_search(
+    balance: Callable[[float], float], tolerance: Callable[[float], float], guess: float
+) -> float:
     """Excel's search for RATE: the secant method from the guess and 0.001 above it. It may pass
     through rates below -100% but does not end there, nor on the false root at -100%."""
     before, rate = guess, guess + 0.001
     balance_before, left = balance(before), balance(rate)
     for _ in range(200):
-        if abs(left) < 1e-7 and abs(rate - before) < 1e-7:
+        if abs(rate - before) < 1e-7 and abs(left) < tolerance(rate):
             if rate < -1 + 1e-6:
                 break
             return rate

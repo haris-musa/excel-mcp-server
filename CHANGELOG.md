@@ -20,6 +20,9 @@ All notable changes to this project are documented here. The format follows
   or the error it gives in Excel.
 - Numbers in a format with another language, such as `[$-407]0` or `[$€-407]#,##0.00`, are shown,
   exported and compared by Remove Duplicates. Only dates in another language are still refused.
+- `TEXT` shows a currency symbol such as `[$€-407]` where the format has it, after the minus sign,
+  and leaves the minus sign out of the sections where Excel does, as in `[<-1]0;0`.
+- `SORTBY` sorts the columns of a range by a row.
 - Results in the first day of 1904 read as a date in formats such as `mm h:mm` too.
 - A damaged workbook is reported as such, not as an unexpected error, when its main part is not
   declared (#440), or a part is in an encoding that cannot be read (#439), both by

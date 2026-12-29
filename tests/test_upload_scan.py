@@ -682,12 +682,13 @@ def test_power_query_parts_are_rejected_by_content_type_and_root() -> None:
     )
 
 
-def test_binary_parts_are_accepted_unless_declared_as_xml() -> None:
+@pytest.mark.parametrize("declared", ["application/x+xml", "application/xml; charset=utf-8"])
+def test_binary_parts_are_accepted_unless_declared_as_xml(declared: str) -> None:
     binary = b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 4
     _decode(_package([("xl/media/image1.png", binary)]))
     types = _base()["[Content_Types].xml"].replace(
         b"</Types>",
-        b'<Override PartName="/xl/media/image1.png" ContentType="application/x+xml"/></Types>',
+        f'<Override PartName="/xl/media/image1.png" ContentType="{declared}"/></Types>'.encode(),
     )
     content = _package([("xl/media/image1.png", binary)], {"[Content_Types].xml": types})
     assert "not valid XML" in _rejected(content)
@@ -1154,4 +1155,5 @@ async def test_a_strict_open_xml_workbook_is_refused_with_what_to_do(
 @pytest.mark.parametrize("encoding", ["unknown-charset", "shift_jis"])
 def test_a_part_in_an_unreadable_encoding_is_refused(encoding: str) -> None:
     sheet = f'<?xml version="1.0" encoding="{encoding}"?><worksheet/>'.encode()
-    assert "is not valid XML" in _rejected(_package([("xl/worksheets/sheet9.xml", sheet)]))
+    for part in ("xl/worksheets/sheet9.xml", "xl/worksheets/sheet9.bin"):
+        assert "encoding that cannot be read" in _rejected(_package([(part, sheet)]))

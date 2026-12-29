@@ -179,14 +179,14 @@ class OddLast:
         return 100 * self.rate / self.frequency
 
     def price(self, yld: float) -> float:
-        remaining = self._remaining()
-        if remaining == 0:  # settled after the last period, or from the 30th to the 31st in 30/360
+        if self.settlement > self.schedule[-1][1]:
             return self.redemption
-        return self._owed() / (1 + remaining * yld / self.frequency) - self._accrued()
+        growth = 1 + self._remaining() * yld / self.frequency
+        return self._owed() / growth - self._accrued()
 
     def yield_for(self, price: float) -> float:
         remaining = self._remaining()
-        if remaining == 0:
+        if remaining == 0:  # settled after the last period, or from the 30th to the 31st in 30/360
             return 0.0
         growth = self._owed() / (price + self._accrued())
         return (growth - 1) * self.frequency / remaining

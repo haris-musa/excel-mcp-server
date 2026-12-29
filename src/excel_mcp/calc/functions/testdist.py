@@ -227,17 +227,20 @@ def _independent(one: list[float], two: list[float], equal: bool) -> tuple[float
     return difference / error, df
 
 
-@function("Z.TEST", "ZTEST", array=(0,), omitted={0: DIV0})
+@function("Z.TEST", "ZTEST", array=(0,), omitted={0: 0})
 def z_test(array: Value, x: Scalar, sigma: Scalar | Omitted = OMITTED) -> float:
     values = array_numbers(array)
-    n = len(values)
+    n, mean = len(values), to_number(x)
+    known = None if isinstance(sigma, Omitted) else to_number(sigma)
     if not n:
         raise FormulaError(NA)
     if n < 2:
         raise FormulaError(DIV0)
-    deviation = statistics.stdev(values) if isinstance(sigma, Omitted) else to_number(sigma)
+    deviation = statistics.stdev(values) if known is None else known
+    if known is None and deviation == 0:
+        raise FormulaError(DIV0)
     require(deviation > 0)
-    z = (naive_sum(values) / n - to_number(x)) / (deviation / math.sqrt(n))
+    z = (naive_sum(values) / n - mean) / (deviation / math.sqrt(n))
     return 1 - statistics.NormalDist().cdf(z)
 
 

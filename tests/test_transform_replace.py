@@ -88,6 +88,8 @@ async def test_remove_duplicates_matches_excel(call: ToolCall, book: Path) -> No
         ((1, "[$-407]0"), (1, '"[$-407]0"'), 0),
         ((5, "0"), (5, "[$-407]0"), 1),
         ((5, "0"), (5, "[$-2000401]0"), 0),  # Arabic digits
+        ((5, "0"), (5, "[$-ar-SA,200]0"), 0),
+        ((5, "[$€-407]0"), (5, "0[$€-407]"), 0),
         ((-0.25, "h:mm"), (-0.25, "hh:mm"), 1),
         (("a", "@"), ("A", "General"), 1),
         ((True, "General"), ("TRUE", "General"), 1),
