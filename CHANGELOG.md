@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   with the text `5`, as in Excel.
 - `HOUR`, `MINUTE`, `SECOND`, `DAY` and `TEXT` round a time that ends in half a second to the same
   second as Excel.
+- `OFFSET` preserves the reference's height or width when the optional `height` or `width` argument
+  is omitted between commas (such as `OFFSET(A1:B3,1,0,,1)`), instead of evaluating the omitted
+  argument as `0` and returning `#REF!`.
 
 ## [2.6.3] - 2026-12-28
 

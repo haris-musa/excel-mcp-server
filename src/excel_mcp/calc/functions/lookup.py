@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING
 
 from excel_mcp.calc.functions import search
-from excel_mcp.calc.parser import Node, Ref
+from excel_mcp.calc.parser import Literal, Node, Ref
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
     NA,
@@ -247,8 +247,16 @@ def offset_target(
     ):
         raise UncalculableError("OFFSET from a name or a whole row or column")
     shift_rows, shift_cols = to_int(engine.scalar(rows)), to_int(engine.scalar(columns))
-    tall = reference.bottom - reference.top + 1 if height is None else to_int(engine.scalar(height))
-    wide = reference.right - reference.left + 1 if width is None else to_int(engine.scalar(width))
+    tall = (
+        reference.bottom - reference.top + 1
+        if height is None or height == Literal(None)
+        else to_int(engine.scalar(height))
+    )
+    wide = (
+        reference.right - reference.left + 1
+        if width is None or width == Literal(None)
+        else to_int(engine.scalar(width))
+    )
     top, left = reference.top + shift_rows, reference.left + shift_cols
     if tall < 1 or wide < 1 or top < 1 or left < 1:
         raise FormulaError(REF)
