@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `COUNTIF`, `COUNTIFS`, `SUMIFS`, `AVERAGEIFS`, `MINIFS` and `MAXIFS` match error criteria such as
+  `#N/A` and `1/0` as Excel does instead of short-circuiting with the criterion's error, and
+  `SUMIF`/`AVERAGEIF` propagate range errors such as `#REF!` instead of turning them into `#VALUE!`.
 - Sorting and AutoFilters compare dates with numbers as Excel does in a workbook with the 1904 date
   system (#428). Dates were taken for 1,462 days later, also in the date criteria of a filter.
 - Every other tool uses a workbook's 1904 date system as well. Results of formulas with dates were
