@@ -3,7 +3,9 @@
 Every formula the server writes (cell values, conditional formats, data
 validation rules) passes through `check_formula`. Formulas are tokenized with
 openpyxl's Excel tokenizer rather than matched with regular expressions, and
-anything that cannot be tokenized is rejected.
+anything that cannot be tokenized is rejected. A bracket in a column name (``T['[]``)
+ends a reference elsewhere for openpyxl than for Excel, so such a formula has to pass as both
+read it.
 
 Blocked are functions that reach the network or other programs, Excel 4.0
 macro functions (`excel_mcp.xlm`) and DDE links. HYPERLINK is allowed with a
@@ -24,6 +26,7 @@ from openpyxl.formula.tokenizer import Token, TokenizerError
 from excel_mcp import plain_refs
 from excel_mcp.errors import InvalidFormulaError, UnsafeFormulaError
 from excel_mcp.formula_syntax import check_syntax, invalid_formula
+from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.spill import store_spills
 from excel_mcp.text import quoted
 from excel_mcp.xlfn import add_prefixes
@@ -96,16 +99,22 @@ def check_formula(formula: str, sheet_names: Iterable[str]) -> None:
         raise InvalidFormulaError(f"Formula must start with '=': {formula!r}.")
     tokens = _tokenize(formula)
     sheets = {name.casefold(): name for name in sheet_names}
+    _check_tokens(tokens, sheets)
+    if "'" in formula and "[" in formula:
+        _check_tokens(_tokens_with_plain_brackets(formula, tokens), sheets)
+    check_syntax(formula, tokens)
+
+
+def _check_tokens(tokens: list[Token], sheets: dict[str, str]) -> None:
     for index, token in enumerate(tokens):
         _check_token(token, sheets)
         if (arguments := _call_arguments(tokens, index)) is not None:
             _check_call(normalize_function_name(token.value), tokens[arguments:], sheets)
-    check_syntax(formula, tokens)
 
 
 def _tokenize(formula: str) -> list[Token]:
     try:
-        return Tokenizer(store_spills(formula)).items
+        return FormulaTokenizer(store_spills(formula)).items
     except TokenizerError as error:
         reason = str(error).removesuffix(f" in {formula!r}").removesuffix(f" in {formula}")
         if "parsing string" in reason:
@@ -113,6 +122,24 @@ def _tokenize(formula: str) -> list[Token]:
         raise invalid_formula(formula, reason) from None
     except IndexError:
         raise invalid_formula(formula, "unmatched ')'") from None
+
+
+def _tokens_with_plain_brackets(formula: str, tokens: list[Token]) -> list[Token]:
+    """The formula as read without the escapes in column names.
+
+    It cannot be read so if a name holds an unmatched bracket, as in ``T[x'[]``. That is fine
+    as long as nothing in brackets looks like a call, another sheet or workbook, or a DDE link.
+    """
+    try:
+        return Tokenizer(store_spills(formula)).items
+    except (TokenizerError, IndexError):
+        for token in tokens:
+            _, _, columns = token.value.partition("[")
+            if token.subtype != Token.TEXT and set(columns) & set("(!|"):
+                raise invalid_formula(
+                    formula, "with an unmatched bracket in a column name, no name can hold ( ! or |"
+                ) from None
+        return tokens
 
 
 def storable_formula(formula: str, sheet_names: Iterable[str]) -> str:

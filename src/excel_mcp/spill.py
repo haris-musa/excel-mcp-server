@@ -14,9 +14,14 @@ def store_spills(formula: str) -> str:
     result = ""
     quote = ""
     depth = 0
+    escaped = False
     for character in formula:
-        if quote:
+        if escaped:
+            escaped = False
+        elif quote:
             quote = "" if character == quote else quote
+        elif depth and character in "\"'":
+            escaped = character == "'"  # a double quote in a column name is a plain character
         elif character in "\"'":
             quote = character
         elif character == "[":

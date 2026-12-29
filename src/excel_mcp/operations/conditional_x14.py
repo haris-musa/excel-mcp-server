@@ -11,12 +11,12 @@ from typing import Literal, cast, get_args
 from xml.sax.saxutils import escape
 
 from openpyxl.formatting.rule import DataBarRule, Rule
-from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.errors import InvalidArgumentError
+from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.formulas import storable_operand, unquote
 from excel_mcp.operations.conditional_kinds import IconSetName, ScaleType, ThresholdType
 from excel_mcp.operations.conditional_rule import ConditionalFormat
@@ -268,7 +268,7 @@ def _custom_icons(rule: ConditionalFormat, count: int) -> str:
 
 def _unqualified(operand: str, own: str) -> str:
     """Excel writes references to the rule's own sheet without the sheet name."""
-    tokenizer = Tokenizer(f"={operand}")
+    tokenizer = FormulaTokenizer(f"={operand}")
     for token in tokenizer.items:
         if token.subtype == Token.RANGE:
             sheet, bang, cells = token.value.rpartition("!")

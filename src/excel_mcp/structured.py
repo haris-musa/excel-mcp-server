@@ -4,8 +4,9 @@ import re
 from collections.abc import Container
 from dataclasses import dataclass, replace
 
-from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token
+
+from excel_mcp.formula_tokens import FormulaTokenizer
 
 ITEMS = {
     "#all": "#All",
@@ -83,7 +84,7 @@ def parse_structured(text: str) -> StructuredRef | None:
 def qualify_formula(formula: str, table: str) -> str:
     """The formula with the references to the table's own parts that are written without its
     name (``[Price]``, ``[@Price]``) or with ``@`` qualified as Excel stores them."""
-    tokenizer = Tokenizer(formula)
+    tokenizer = FormulaTokenizer(formula)
     for token in tokenizer.items:
         if token.type == Token.OPERAND and token.subtype == Token.RANGE:
             found = parse_structured(token.value)

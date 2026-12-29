@@ -73,7 +73,15 @@ def data(path: Path, sheet: str = "Data") -> Worksheet:
 async def test_formulas(call: ToolCall, book: Path, formula: str, expected: Any) -> None:
     await call("write_range", **BOOK, at="E1", rows=[[formula]])
     assert (await call("read_range", **BOOK, range="E1"))["values"] == [[expected]]
-    assert load_workbook(book, data_only=True)["Data"]["E1"].value == expected
+
+
+async def test_the_result_stored_in_the_file(
+    call: ToolCall, book: Path, request: pytest.FixtureRequest
+) -> None:
+    if request.config.getoption("--lazy-sheets"):
+        pytest.skip("large sheets store no results")
+    await call("write_range", **BOOK, at="E1", rows=[["=A2+0"]])
+    assert load_workbook(book, data_only=True)["Data"]["E1"].value == DAY
 
 
 @pytest.mark.parametrize(

@@ -318,17 +318,41 @@ def test_financial_functions_return_errors_instead_of_complex_or_zero_division()
         "=IPMT(-2,1.5,3,100)",
         "=PPMT(-2,1.5,3,100)",
         "=MIRR({-100,-50,100},-1.2,0.1)",
+        "=PV(-1,0,100)",
+        "=PMT(-1,1,100,0,1)",
+        "=PMT(-2,2,100)",
+        "=PMT(-3,3,100)",
+        "=IPMT(-2,1.5,2,100)",
+        "=IPMT(-1,1,2,100)",
+        "=IPMT(0.1,3,2,100)",
     ):
         assert calculate(formula) == "#NUM!"
 
     for formula in (
         "=PV(-1,2,100,100)",
         "=FV(-1,-1,100)",
-        "=PMT(-1,1,100,0,1)",
-        "=PMT(-2,2,100)",
-        "=IPMT(-2,1.5,2,100)",
+        "=NPER(0,0,100,50)",
+        "=NPER(1E-17,1,-50,-100)",
         "=MIRR({100,-100},-1,0.1)",
-        "=MIRR({-100,200},-1,0.1)",
         "=MIRR({-100,-100,50},-2,0.1)",
+        "=MIRR({-100,-50,100},0.1,-1)",
+        "=MIRR({5,5},0,0)",
     ):
         assert calculate(formula) == "#DIV/0!"
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("=IPMT(-1,1,3,100,50,1)", 0),
+        ("=IPMT(0.1,2.5,2,100)", -2.6814412863253954),
+        ("=PPMT(0.1,1,0.5,100)", -204.88088481701516),
+        ("=PMT(1E-17,4,100,50,1)", -37.5),
+        ("=MIRR({-100,200},-1,0.1)", 1),
+        ("=MIRR({100,-100},-2,0)", -2),
+        ("=MIRR({-100,-30,50,-100},-2,0.1)", -2.2239034103416606),
+        ("=MIRR({0,-30,0},0,0)", -1),
+    ],
+)
+def test_financial_functions_at_unusual_rates_and_terms(formula: str, expected: float) -> None:
+    assert calculate(formula) == pytest.approx(expected, rel=1e-9)
