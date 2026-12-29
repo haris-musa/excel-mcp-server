@@ -42,10 +42,10 @@ def _fv(rate: float, nper: float, pmt: float, pv: float, due: int) -> float:
 def _pmt(rate: float, nper: float, pv: float, fv: float, due: int) -> float:
     if nper == 0 or rate <= -1:
         raise FormulaError(NUM)
-    if 1 + rate == 1:  # also a rate too small to change a float, as in Excel
+    if rate == 0:
         return -(pv + fv) / nper
-    growth = (1 + rate) ** nper
-    return -(pv * growth + fv) * rate / ((1 + rate * due) * (growth - 1))
+    exponent = nper * math.log1p(rate)  # 1 + rate would lose the digits of a tiny rate
+    return (pv + fv * math.exp(-exponent)) * rate / ((1 + rate * due) * math.expm1(-exponent))
 
 
 def _type(value: Scalar) -> int:
