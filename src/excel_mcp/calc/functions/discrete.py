@@ -108,11 +108,12 @@ def binom_inv(trials: Scalar, p: Scalar, alpha: Scalar) -> float:
                 return float(k)
     # Near 1 a sum from below loses the small probabilities that decide the answer.
     total = 0.0
-    for above, mass in enumerate(reversed([*binomial_masses(0, n, n, probability)])):
+    none, *some = binomial_masses(0, n, n, probability)
+    for above, mass in enumerate(reversed(some)):
         total += mass
         if total > 1 - target:
             return float(n - above)
-    return 0.0
+    return 0.0 if none > target else 1.0
 
 
 @function("BINOM.DIST.RANGE", kind="scalar", cost=per_count(0, 2), omitted={3: OMITTED})

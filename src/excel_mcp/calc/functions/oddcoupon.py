@@ -150,11 +150,10 @@ class OddLast:
     def yield_for(self, price: float) -> float:
         owed = self._owed()
         accrued = self.periods(self.last_interest, self.settlement) * self.coupon
-        return (
-            (owed / (price + accrued) - 1)
-            * self.frequency
-            / self.periods(self.settlement, self.maturity)
-        )
+        remaining = self.periods(self.settlement, self.maturity)
+        if remaining == 0:  # from the 30th to the 31st in a 30/360 count
+            return 0.0
+        return (owed / (price + accrued) - 1) * self.frequency / remaining
 
 
 def _odd_last(
