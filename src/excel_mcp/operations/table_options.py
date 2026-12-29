@@ -213,6 +213,7 @@ def _set_formula(
     sheet: Worksheet, table: Table, column: TableColumn, position: int, formula: str, max_cells: int
 ) -> None:
     text = qualify_formula(f"={formula.removeprefix('=')}", table.displayName).removeprefix("=")
+    storable_formula(f"={text}", sheet_names(sheet))  # also when the table has no data rows
     first, last = _data_rows(table)
     if last - first + 1 > max_cells:
         raise LimitExceededError(f"The column has more than {max_cells:,} rows.")

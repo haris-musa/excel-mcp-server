@@ -7,7 +7,6 @@ from typing import Any, Literal
 
 from openpyxl.cell.cell import Cell
 from openpyxl.cell.rich_text import CellRichText
-from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
 from openpyxl.utils.datetime import to_excel
@@ -16,6 +15,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.calc.values import ExcelError
 from excel_mcp.errors import InvalidArgumentError
+from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.formulas import storable_formula
 from excel_mcp.operations.cells import store_value, writable_cell
 from excel_mcp.operations.comparison import FormulaResults, date_epoch
@@ -198,7 +198,7 @@ def _moved_formula(
     end = f"{get_column_letter(destination[1])}{destination[0]}"
     if not transpose:
         return SharedTranslator(formula, origin=start).translate_formula(end)
-    tokens = Tokenizer(formula).items
+    tokens = FormulaTokenizer(formula).items
     moved = (
         _transposed_reference(token.value, origin, destination)
         if token.type == Token.OPERAND and token.subtype == Token.RANGE

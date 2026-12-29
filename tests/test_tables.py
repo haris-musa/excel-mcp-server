@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 from openpyxl import load_workbook
+from openpyxl.worksheet.table import Table, TableColumn
 
 from excel_mcp.structured import parse_structured, qualify_formula
 from tests.conftest import ToolCall
@@ -385,3 +386,23 @@ async def test_set_table_creates_or_changes_by_name(
     assert created["range"] == changed["range"] == "A1:D5"
     table = load_workbook(sample)["Data"].tables["Sales"]
     assert table.tableStyleInfo.name == "TableStyleLight1"
+
+
+async def test_a_column_formula_is_checked_in_a_table_without_data_rows(
+    call_error: ToolCall, sample: Path
+) -> None:
+    workbook = load_workbook(sample)
+    workbook["Data"]["J1"], workbook["Data"]["K1"] = "First", "Second"
+    columns = [TableColumn(id=1, name="First"), TableColumn(id=2, name="Second")]
+    workbook["Data"].add_table(Table(displayName="Empty", ref="J1:K1", tableColumns=columns))
+    workbook.save(sample)
+
+    message = await call_error(
+        "set_table",
+        **SHEET,
+        name="Empty",
+        options={"columns": [{"name": "Second", "formula": '=WEBSERVICE("http://x")'}]},
+    )
+
+    assert "WEBSERVICE" in message
+    assert _table(sample, "Empty").tableColumns[1].calculatedColumnFormula is None

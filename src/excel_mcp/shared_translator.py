@@ -15,6 +15,8 @@ from openpyxl.formula.tokenizer import Token
 from openpyxl.formula.translate import Translator, TranslatorError
 from openpyxl.utils import column_index_from_string, coordinate_to_tuple, get_column_letter
 
+from excel_mcp.formula_tokens import FormulaTokenizer
+
 Moving = tuple[bool, int]
 """A relative column (True) or row (False) of a reference, as its number."""
 
@@ -24,7 +26,8 @@ class SharedTranslator(Translator):
     col: int
 
     def __init__(self, formula: str, origin: str) -> None:
-        super().__init__(formula, origin)
+        self.row, self.col = coordinate_to_tuple(origin)
+        self.tokenizer = FormulaTokenizer(formula)
         self._constant: str | None = None
         items: list[str | Moving] = []
         tokens = self.tokenizer.items

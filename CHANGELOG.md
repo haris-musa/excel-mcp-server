@@ -9,23 +9,46 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - `COUNTIF`, `COUNTIFS`, `SUMIFS`, `AVERAGEIFS`, `MINIFS` and `MAXIFS` match error criteria such as
-  `#N/A` and `1/0` as Excel does instead of short-circuiting with the criterion's error, and
-  `SUMIF`/`AVERAGEIF` propagate range errors such as `#REF!` instead of turning them into `#VALUE!`.
+  `#N/A` and `1/0` as Excel does. They returned the criterion's error. All conditional functions
+  return the error of a range such as `#REF!`, where `SUMIF` and `AVERAGEIF` gave `#VALUE!`
+  (#436 by @xqnode).
+
+## [2.6.4] - 2026-12-29
+
+### Security
+
+- A blocked function, such as `WEBSERVICE`, or a link built from cells could pass the formula check
+  when it stood between references to table columns with a bracket in their name, such as `T['[]`.
+  The check now reads such names as Excel does. The formula of a calculated column is also checked
+  when its table has no data rows (GHSA-ppj5-p877-86gw).
+
+### Fixed
+
+- Table columns with an unmatched bracket in their name, such as `x[`, can be used in formulas and
+  renamed. A `"` in a column name no longer keeps a spill reference such as `A1#` after it from
+  being understood.
+- `DATEVALUE` and `TIMEVALUE` of a number are `#VALUE!`, as in Excel (#425 by @borkys522).
 - Sorting and AutoFilters compare dates with numbers as Excel does in a workbook with the 1904 date
-  system (#428). Dates were taken for 1,462 days later, also in the date criteria of a filter.
+  system. Dates were taken for 1,462 days later, also in the date criteria of a filter (#428; #430
+  by @hippi345).
 - Every other tool uses a workbook's 1904 date system as well. Results of formulas with dates were
   saved four years off, as were dates pasted as values, date validation limits, and the labels,
-  figures and date filters of PivotTables. Excel could not open a PivotTable with times as items.
+  figures and date filters of PivotTables. Excel could not open a PivotTable with times as items
+  (#433).
 - Calculated formulas read times in text as Excel does: `24:00` and `25:30`, `1:2:3`, `12:60`,
   `18:00:30.5`, `6:30 PM`, `2024/3/5 6 PM` and a time before its date. They were `#VALUE!` or were
   left without a result.
 - `<>5` in `COUNTIF`, `SUMIF` and their relatives leaves out the number 5 only, not also a cell
   with the text `5`, as in Excel.
+- Removing duplicates keeps equal numbers that are shown differently, such as a date and its serial
+  number, or 0.5 and 50%, and takes `TRUE` and the text `TRUE` for the same, as Excel does.
+- Deleting a column of a filtered range keeps showing the rows that a filter by dates on another
+  column shows. They were all hidden.
 - `HOUR`, `MINUTE`, `SECOND`, `DAY` and `TEXT` round a time that ends in half a second to the same
   second as Excel.
 - `OFFSET` preserves the reference's height or width when the optional `height` or `width` argument
   is omitted between commas (such as `OFFSET(A1:B3,1,0,,1)`), instead of evaluating the omitted
-  argument as `0` and returning `#REF!`.
+  argument as `0` and returning `#REF!` (#432 by @xqnode).
 - An argument left out between commas, as in `WEEKNUM(A1,)` or `XLOOKUP(A1,B:B,C:C,"no",0,)`, takes
   the value Excel gives it in about 100 more functions; most read it as 0. `REDUCE` and `SCAN`
   without a start value begin with the first element, and a required argument left out of functions
@@ -38,7 +61,7 @@ All notable changes to this project are documented here. The format follows
 - `ODDLPRICE` and `ODDLYIELD` count 30/360 days to a maturity on the 31st as Excel does.
 - `BITLSHIFT`, and `BITRSHIFT` with a negative shift, overflow as in Excel: a result of 2^48 or more
   is `#NUM!`, and a shift of 49 to 53 bits, or of 0, gives 0. Some gave a wrapped number, or the
-  other of the two.
+  other of the two (#431 by @xqnode).
 
 ## [2.6.3] - 2026-12-28
 
