@@ -10,6 +10,7 @@ from excel_mcp.calc.operators import apply_binary
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
     DIV0,
+    NA,
     NUM,
     VALUE,
     ExcelError,
@@ -83,7 +84,7 @@ def gammaln(number: Scalar) -> float:
     return math.lgamma(n)
 
 
-@function("ERF", "ERF.PRECISE", kind="scalar")
+@function("ERF", "ERF.PRECISE", kind="scalar", omitted={1: NA})
 def erf(lower: Scalar, upper: Scalar = ...) -> float:  # pyright: ignore[reportArgumentType]
     low = to_number(lower)
     if upper is ...:
@@ -114,12 +115,12 @@ def _precise(number: float, significance: float, round_up: bool) -> float:
     return (math.ceil(steps) if round_up else math.floor(steps)) * s
 
 
-@function("CEILING.PRECISE", "ISO.CEILING", kind="scalar")
+@function("CEILING.PRECISE", "ISO.CEILING", kind="scalar", omitted={1: 1})
 def ceiling_precise(number: Scalar, significance: Scalar = 1) -> float:
     return _precise(to_number(number), to_number(significance), True)
 
 
-@function("FLOOR.PRECISE", kind="scalar")
+@function("FLOOR.PRECISE", kind="scalar", omitted={1: 1})
 def floor_precise(number: Scalar, significance: Scalar = 1) -> float:
     return _precise(to_number(number), to_number(significance), False)
 

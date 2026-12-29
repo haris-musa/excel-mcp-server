@@ -298,7 +298,7 @@ def imsum(*args: Value) -> str:
 
 @function("IMPRODUCT")
 def improduct(*args: Value) -> str:
-    operands = _operands(args)
+    operands = _operands(tuple(arg for arg in args if arg is not None))  # without those left out
     product = 1 + 0j
     for n in operands:
         product *= 0j if n is None else n.value

@@ -68,7 +68,7 @@ def sum_(*args: Value) -> float:
 
 @function("PRODUCT")
 def product(*args: Value) -> float:
-    values = numbers(args)
+    values = numbers([arg for arg in args if arg is not None])  # without those left out
     return flush(math.prod(values)) if values else 0.0
 
 
@@ -289,7 +289,7 @@ def gcd(*args: Value) -> float:
 
 @function("LCM")
 def lcm(*args: Value) -> float:
-    values = _integers(args)
+    values = _integers(tuple(arg for arg in args if arg is not None))  # without those left out
     if 0 in values:
         return 0.0
     result = 1
@@ -338,7 +338,7 @@ def atan2(x: Scalar, y: Scalar) -> float:
     return math.atan2(b, a)
 
 
-@function("CEILING.MATH", kind="scalar")
+@function("CEILING.MATH", kind="scalar", omitted={1: 1})
 def ceiling_math(number: Scalar, significance: Scalar = 1, mode: Scalar = 0) -> float:
     n, s = to_number(number), abs(to_number(significance))
     if s == 0:
@@ -348,7 +348,7 @@ def ceiling_math(number: Scalar, significance: Scalar = 1, mode: Scalar = 0) -> 
     return math.ceil(snap(n / s)) * s
 
 
-@function("FLOOR.MATH", kind="scalar")
+@function("FLOOR.MATH", kind="scalar", omitted={1: 1})
 def floor_math(number: Scalar, significance: Scalar = 1, mode: Scalar = 0) -> float:
     n, s = to_number(number), abs(to_number(significance))
     if s == 0:

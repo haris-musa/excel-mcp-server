@@ -20,6 +20,16 @@ All notable changes to this project are documented here. The format follows
 - `OFFSET` preserves the reference's height or width when the optional `height` or `width` argument
   is omitted between commas (such as `OFFSET(A1:B3,1,0,,1)`), instead of evaluating the omitted
   argument as `0` and returning `#REF!`.
+- An argument left out between commas, as in `WEEKNUM(A1,)` or `XLOOKUP(A1,B:B,C:C,"no",0,)`, takes
+  the value Excel gives it in about 100 more functions; most read it as 0. `REDUCE` and `SCAN`
+  without a start value begin with the first element, and a required argument left out of functions
+  such as `EDATE` and `WORKDAY` is `#N/A`.
+- `OFFSET` takes a negative height or width, which counts up or to the left.
+- `AMORDEGRC` uses Excel's coefficient of 1.5 for rates of 25% and of more than 33%.
+- `BINOM.DIST`, `BINOM.DIST.RANGE` and `BINOM.INV` calculate more than 1,029 trials, and `VDB` takes
+  a factor of 0. `BINOM.INV` with a probability equal to one of its cumulative ones gives the same
+  number as Excel.
+- `ODDLPRICE` and `ODDLYIELD` count 30/360 days to a maturity on the 31st as Excel does.
 - `BITLSHIFT`, and `BITRSHIFT` with a negative shift, overflow as in Excel: a result of 2^48 or more
   is `#NUM!`, and a shift of 49 to 53 bits, or of 0, gives 0. Some gave a wrapped number, or the
   other of the two.
