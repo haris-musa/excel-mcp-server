@@ -1149,3 +1149,9 @@ async def test_a_strict_open_xml_workbook_is_refused_with_what_to_do(
     ]
     assert all("Strict Open XML" in message for message in messages), messages
     assert (files / "strict.xlsx").read_bytes() == content
+
+
+@pytest.mark.parametrize("encoding", ["unknown-charset", "shift_jis"])
+def test_a_part_in_an_unreadable_encoding_is_refused(encoding: str) -> None:
+    sheet = f'<?xml version="1.0" encoding="{encoding}"?><worksheet/>'.encode()
+    assert "is not valid XML" in _rejected(_package([("xl/worksheets/sheet9.xml", sheet)]))

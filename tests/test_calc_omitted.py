@@ -123,3 +123,25 @@ def test_results_that_differed_from_excel(formula: str, expected: object) -> Non
 
 def _close(expected: object) -> object:
     return expected if isinstance(expected, str) else pytest.approx(expected, rel=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("=LARGE(,1)", 0),
+        ("=QUARTILE(,1)", 0),
+        ("=PERCENTRANK(,1)", "#N/A"),
+        ("=VLOOKUP(2,,2)", "#N/A"),
+        ("=INDEX(,2)", "#VALUE!"),
+        ("=XMATCH(2,)", "#VALUE!"),
+        ("=CORREL(,{1,2,3})", "#VALUE!"),
+        ("=COVAR({1,2,3},)", "#VALUE!"),
+        ("=Z.TEST(,1)", "#DIV/0!"),
+        ("=IRR(,)", "#VALUE!"),
+        ("=SUMPRODUCT({1,2},)", "#VALUE!"),
+        ("=ROWS(TAKE(,2))", "#VALUE!"),
+        ("=SUM(HSTACK({1,2},))", "#VALUE!"),
+    ],
+)
+def test_a_required_range_left_out(formula: str, expected: object) -> None:
+    assert calculate(formula) == expected

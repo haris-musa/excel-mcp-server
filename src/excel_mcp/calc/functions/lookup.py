@@ -67,7 +67,7 @@ def _table_lookup(
     return _at(table, position - 1, found) if by_row else _at(table, found, position - 1)
 
 
-@function("VLOOKUP")
+@function("VLOOKUP", omitted={1: NA})
 def vlookup(lookup: Value, table: Value, column: Value, approximate: Value = True) -> Scalar:
     return _table_lookup(
         scalar(lookup),
@@ -78,7 +78,7 @@ def vlookup(lookup: Value, table: Value, column: Value, approximate: Value = Tru
     )
 
 
-@function("HLOOKUP")
+@function("HLOOKUP", omitted={1: NA})
 def hlookup(lookup: Value, table: Value, row: Value, approximate: Value = True) -> Scalar:
     return _table_lookup(
         scalar(lookup),
@@ -104,7 +104,7 @@ def match(lookup: Value, array: Value, kind: Value = 1) -> float:
     return float(found + 1)
 
 
-@function("INDEX", array=(0,))
+@function("INDEX", array=(0,), omitted={0: VALUE})
 def index(array: Value, row: Value = None, column: Value = ...) -> Value:  # pyright: ignore[reportArgumentType]
     grid = array if isinstance(array, Grid) else Grid([[array]])
     r, c = to_int(scalar(row)), 0 if column is ... else to_int(scalar(column))
@@ -158,7 +158,7 @@ def _x_position(
     return search.nearest(lookup, values, match_mode, from_end=reverse)
 
 
-@function("XMATCH", array=(1,), omitted={3: 1})
+@function("XMATCH", array=(1,), omitted={1: VALUE, 3: 1})
 def xmatch(lookup: Value, array: Value, match_mode: Value = 0, search_mode: Value = 1) -> float:
     found = _x_position(
         scalar(lookup),
@@ -215,7 +215,7 @@ def columns(array: Value) -> float:
     return float(grid.total_cols if isinstance(grid, RefGrid) else grid.width)
 
 
-@function("LOOKUP")
+@function("LOOKUP", omitted={1: VALUE})
 def lookup(value: Value, lookup_vector: Value, result_vector: Value = None) -> Scalar:
     keys = exact_extent(lookup_vector)
     if result_vector is None and keys.height > 1 and keys.width > 1:

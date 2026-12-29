@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `PPMT`, `IPMT`, `CUMPRINC`, `CUMIPMT` and `PMT` keep their digits at very high, low and negative
+  rates and over long terms, where they could be far off. `FV` and `PV` accept the same powers of a
+  negative number as Excel.
+- `RATE` searches as Excel does, so it finds a rate from a negative or a distant guess, and gives
+  `#NUM!` where Excel does.
+- `ODDLPRICE` and `ODDLYIELD` lay out coupon periods as Excel does when dates fall at the end of a
+  month. Such dates were often refused, and a few results were wrong.
+- `BINOM.INV` returns one success more when the target equals the chance of none, as in Excel.
+- A required range left out between commas, as in `LARGE(,1)` or `HSTACK(A1:A3,)`, gives the result
+  or the error it gives in Excel.
+- Numbers in a format with another language, such as `[$-407]0` or `[$€-407]#,##0.00`, are shown,
+  exported and compared by Remove Duplicates. Only dates in another language are still refused.
+- Results in the first day of 1904 read as a date in formats such as `mm h:mm` too.
+- A workbook part in an encoding that cannot be read is reported as such, not as an unexpected
+  error.
+
 ## [2.6.4] - 2026-12-29
 
 ### Security

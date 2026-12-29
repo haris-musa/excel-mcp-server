@@ -129,7 +129,7 @@ def sort(
     return _take_lines(grid, order, columns)
 
 
-@function("SORTBY", array=True)
+@function("SORTBY", array=True, omitted={0: VALUE})
 def sortby(array: Value, *keys: Value) -> Grid:
     grid = exact_extent(array)
     specs: list[tuple[list[Scalar], bool]] = []
@@ -174,7 +174,7 @@ def unique(array: Value, by_column: Value = False, exactly_once: Value = False) 
     return Grid([list(c) for c in zip(*chosen, strict=True)]) if columns else Grid(chosen)
 
 
-@function("FILTER", kind="raw", array=(0, 1), omitted={2: ...})
+@function("FILTER", kind="raw", array=(0, 1), omitted={1: VALUE, 2: ...})
 def filter_(array: Value, include: Value, if_empty: Value = ...) -> Value:  # pyright: ignore[reportArgumentType]
     for argument in (array, include):
         if isinstance(argument, ExcelError):
@@ -214,7 +214,7 @@ def _positions(indexes: tuple[Value, ...], size: int) -> list[int]:
     return chosen
 
 
-@function("CHOOSEROWS", array=(0,))
+@function("CHOOSEROWS", array=(0,), omitted={0: VALUE})
 def chooserows(array: Value, *indexes: Value) -> Grid:
     grid = exact_extent(array)
     rows = _positions(indexes, grid.height)
@@ -222,7 +222,7 @@ def chooserows(array: Value, *indexes: Value) -> Grid:
     return Grid([list(grid.rows[i]) for i in rows])
 
 
-@function("CHOOSECOLS", array=(0,))
+@function("CHOOSECOLS", array=(0,), omitted={0: VALUE})
 def choosecols(array: Value, *indexes: Value) -> Grid:
     grid = exact_extent(array)
     columns = _positions(indexes, grid.width)
@@ -244,7 +244,7 @@ def _slice(size: int, n: int | None, drop: bool) -> slice:
     return slice(None, n) if n >= 0 else slice(size + n, None)
 
 
-@function("TAKE", array=(0,))
+@function("TAKE", array=(0,), omitted={0: VALUE})
 def take(array: Value, rows: Value, columns: Value = None) -> Grid:
     grid = exact_extent(array)
     counts = _count(rows), _count(columns)  # both read first: a text count is #VALUE!
@@ -253,7 +253,7 @@ def take(array: Value, rows: Value, columns: Value = None) -> Grid:
     return Grid(_kept(grid, counts, drop=False))
 
 
-@function("DROP", array=(0,))
+@function("DROP", array=(0,), omitted={0: VALUE})
 def drop(array: Value, rows: Value, columns: Value = None) -> Grid:
     kept = _kept(exact_extent(array), (_count(rows), _count(columns)), drop=True)
     if not kept or not kept[0]:
@@ -267,7 +267,7 @@ def _kept(grid: Grid, counts: tuple[int | None, int | None], drop: bool) -> list
     return [list(line[_slice(grid.width, columns, drop)]) for line in kept]
 
 
-@function("VSTACK", array=True)
+@function("VSTACK", array=True, omitted=dict.fromkeys(range(255), VALUE))
 def vstack(*arrays: Value) -> Grid:
     grids = [as_grid(a) for a in arrays]
     width = max(g.width for g in grids)
@@ -276,7 +276,7 @@ def vstack(*arrays: Value) -> Grid:
     return Grid([list(line) + [pad] * (width - g.width) for g in grids for line in g.rows])
 
 
-@function("HSTACK", array=True)
+@function("HSTACK", array=True, omitted=dict.fromkeys(range(255), VALUE))
 def hstack(*arrays: Value) -> Grid:
     grids = [as_grid(a) for a in arrays]
     height = max(g.height for g in grids)

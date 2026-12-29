@@ -188,7 +188,7 @@ def harmean(*args: Value) -> float:
     return len(values) / naive_sum(1 / v for v in values)
 
 
-@function("LARGE")
+@function("LARGE", omitted={0: 0})
 def large(array: Value, k: Value) -> float:
     values = sorted(array_numbers(array), reverse=True)
     rank = to_number(scalar(k))
@@ -198,7 +198,7 @@ def large(array: Value, k: Value) -> float:
     return values[position - 1]
 
 
-@function("SMALL")
+@function("SMALL", omitted={0: 0})
 def small(array: Value, k: Value) -> float:
     values = sorted(array_numbers(array))
     rank = to_number(scalar(k))
@@ -249,7 +249,7 @@ def _percentile(values: list[float], k: float, exclusive: bool) -> float:
     return ordered[low] + (position - low) * (ordered[high] - ordered[low])
 
 
-@function("PERCENTILE.INC", "PERCENTILE")
+@function("PERCENTILE.INC", "PERCENTILE", omitted={0: 0})
 def percentile_inc(array: Value, k: Value) -> float:
     return _percentile(array_numbers(array), to_number(scalar(k)), exclusive=False)
 
@@ -259,7 +259,7 @@ def percentile_exc(array: Value, k: Value) -> float:
     return _percentile(array_numbers(array), to_number(scalar(k)), exclusive=True)
 
 
-@function("QUARTILE.INC", "QUARTILE")
+@function("QUARTILE.INC", "QUARTILE", omitted={0: 0})
 def quartile_inc(array: Value, quart: Value) -> float:
     q = to_int(scalar(quart))
     if not 0 <= q <= 4:
@@ -299,7 +299,7 @@ def _percent_rank(array: Value, x: Value, significance: Value, exclusive: bool) 
     return math.floor(rank * scale + 1e-9) / scale
 
 
-@function("PERCENTRANK.INC", "PERCENTRANK", omitted={2: 3})
+@function("PERCENTRANK.INC", "PERCENTRANK", omitted={0: NA, 2: 3})
 def percentrank_inc(array: Value, x: Value, significance: Value = 3) -> float:
     return _percent_rank(array, x, significance, exclusive=False)
 

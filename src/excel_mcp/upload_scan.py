@@ -277,7 +277,7 @@ def _scan_xml(source: _Entry, part: str, types: _Types) -> Iterator[Formula]:
             element.clear()
             if stack:
                 stack[-1].remove(element)
-    except ElementTree.ParseError:
+    except (ElementTree.ParseError, LookupError, ValueError):  # or an encoding it cannot read
         # Binary parts are not XML; a part named or declared as XML must parse, as in Excel.
         if types.claims_xml(part):
             raise InvalidArgumentError(

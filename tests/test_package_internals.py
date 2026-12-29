@@ -263,3 +263,9 @@ def test_sheet_parts_of_a_workbook_that_declares_r_on_each_sheet(tmp_path: Path)
         "Data": "xl/worksheets/sheet1.xml",
         "Notes": "xl/worksheets/sheet2.xml",
     }
+
+
+@pytest.mark.parametrize("encoding", ["unknown-charset", "shift_jis"])
+def test_a_part_in_an_unreadable_encoding_is_a_workbook_error(encoding: str) -> None:
+    with pytest.raises(WorkbookError, match="not well-formed XML"):
+        scan(f'<?xml version="1.0" encoding="{encoding}"?><a/>'.encode())

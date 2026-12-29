@@ -156,7 +156,7 @@ def _divide(left: float, right: float) -> float:
     return left / right
 
 
-def _power(left: float, right: float) -> float:
+def power(left: float, right: float) -> float:
     if left == 0 and right == 0:
         raise FormulaError(NUM)
     if left == 0 and right < 0:
@@ -191,7 +191,7 @@ _BINARY: dict[str, Callable[[Scalar, Scalar], Scalar]] = {
     "-": _arithmetic(lambda a, b: a - b, flushing=False),
     "*": _arithmetic(lambda a, b: a * b),
     "/": _arithmetic(_divide),
-    "^": _arithmetic(_power),
+    "^": _arithmetic(power),
     "&": _concatenate,
     "=": _comparison(lambda c: c == 0),
     "<>": _comparison(lambda c: c != 0),

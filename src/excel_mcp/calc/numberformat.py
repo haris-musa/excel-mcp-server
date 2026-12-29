@@ -1,6 +1,6 @@
 """Excel number formats (US English): sections, conditions, digits, scientific, fractions, dates.
 
-Formats for another language raise `UncalculableError` rather than guess.
+Dates and digits of another language raise `UncalculableError` rather than guess.
 """
 
 import re
@@ -24,6 +24,7 @@ Item = tuple[str, str]  # (kind, text): lit, num, den, exp, general, date, elaps
 
 _COLORS = {"black", "blue", "cyan", "green", "magenta", "red", "white", "yellow"}
 _CONDITION = re.compile(r"(<=|>=|<>|<|>|=)\s*(-?\d+\.?\d*(?:[eE][+-]?\d+)?)")
+_LOCALE = re.compile(r"\[\$[^\]]*\]")
 _ELAPSED = re.compile(r"h+|m+|s+", re.I)
 _DATE_WORD = re.compile(
     r"(?i:yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|AM/PM|A/P)|ee|e"
@@ -72,10 +73,10 @@ def _split_sections(fmt: str) -> list[str]:
 
 def _section(text: str) -> Section:
     section = Section()
-    system = ""
+    system = language = ""
 
     def bracket(body: str) -> str:
-        nonlocal system
+        nonlocal system, language
         if body.lower() in _COLORS or re.fullmatch(r"color\s*\d+", body, re.I):
             return ""
         if condition := _CONDITION.fullmatch(body):
@@ -87,13 +88,16 @@ def _section(text: str) -> Section:
             symbol, _, code = body[1:].partition("-")
             if code.upper() in _SYSTEM_FORMATS:
                 system = _SYSTEM_FORMATS[code.upper()]
-            elif code and not _english(code):
-                raise UncalculableError("number format for another language")
+            elif code:
+                language = code
             section.prefix += symbol
             return ""
         raise FormulaError(VALUE)
 
     stripped = re.sub(r'("[^"]*"|\\.)|\[([^\]]*)\]', lambda m: m[1] or bracket(m[2]), text)
+    foreign_date = _dated(stripped) and not _english(language)
+    if language and (foreign_date or not _western_digits(language)):
+        raise UncalculableError("number format for another language")
     section.items = _items(system or stripped)
     return section
 
@@ -105,10 +109,21 @@ def _english(code: str) -> bool:
     return code.split("-")[0].lower() == "en"
 
 
+def _western_digits(code: str) -> bool:
+    """Whether a locale code keeps the digits 0-9: a hex code names other digits in its top byte."""
+    if re.fullmatch(r"[0-9A-F]+", code, re.I):
+        return int(code, 16) >> 24 <= 1
+    return re.match(r"[a-z]{2,3}\b", code, re.I) is not None
+
+
+def _dated(text: str) -> bool:
+    plain = re.sub(r'"[^"]*"|\\.|general|[eE][+-]', "", text, flags=re.I)
+    return _HAS_DATE.search(plain) is not None
+
+
 def _items(text: str) -> list[Item]:
     items: list[Item] = []
-    plain = re.sub(r'"[^"]*"|\\.|general|[eE][+-]', "", text, flags=re.I)
-    dated = bool(_HAS_DATE.search(plain))
+    dated = _dated(text)
     index = 0
     while index < len(text):
         character = text[index]
@@ -211,6 +226,16 @@ def format_value(value: float | str, fmt: str) -> str:
     else:
         body = _digits(magnitude, negative, section.items)
     return section.prefix + body
+
+
+def shows_date(value: float, fmt: str) -> bool:
+    """Whether the section of a format for ``value`` shows a day, month or year."""
+    section, _ = _choose(value, [_section(text) for text in _split_sections(_LOCALE.sub("", fmt))])
+    return any(
+        kind == "date"
+        and (item[0] in "dDyYe" or (item[0] in "mM" and not _is_minute(section.items, index)))
+        for index, (kind, item) in enumerate(section.items)
+    )
 
 
 def _general(magnitude: float) -> str:
