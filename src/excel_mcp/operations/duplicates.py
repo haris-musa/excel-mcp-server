@@ -99,10 +99,10 @@ def _comparable(
     return "blank", None
 
 
-def _shown(number: float, number_format: str) -> str:
+def _shown(number: float, number_format: str) -> tuple[str, str]:
     try:
-        return format_number(number, number_format).casefold()
+        return "text", format_number(number, number_format).casefold()
     except FormulaError:  # a negative date, for example, which Excel compares like an empty text
-        return ""
+        return "text", ""
     except UncalculableError:  # a format this cannot render is only sure to look like itself
-        return number_format
+        return "format", number_format

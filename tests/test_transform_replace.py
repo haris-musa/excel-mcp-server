@@ -85,6 +85,7 @@ async def test_remove_duplicates_matches_excel(call: ToolCall, book: Path) -> No
         ((0.5, "0%"), (0.5, "General"), 0),
         ((1.234, "0.0"), (1.235, "0.0"), 0),
         ((1, '0"m"'), (1, '0"M"'), 1),
+        ((1, "[$-407]0"), (1, '"[$-407]0"'), 0),
         ((-0.25, "h:mm"), (-0.25, "hh:mm"), 1),
         (("a", "@"), ("A", "General"), 1),
         ((True, "General"), ("TRUE", "General"), 1),
