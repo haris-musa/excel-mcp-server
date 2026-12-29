@@ -7,10 +7,11 @@ from openpyxl.formula.tokenizer import Token
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.formula import ArrayFormula
 
+from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.formulas import storable_formula
 from excel_mcp.lazy_workbook import held_cells
 from excel_mcp.refs import parse_range
-from excel_mcp.rewrite import StoredTokenizer, within_limit
+from excel_mcp.rewrite import within_limit
 from excel_mcp.structured import parse_structured
 from excel_mcp.workspace import worksheets
 
@@ -45,7 +46,7 @@ def store_this_row_references(workbook: Workbook) -> None:
 
 def _written_out(formula: str, around: str | None, columns: Mapping[str, AbstractSet[str]]) -> str:
     """The formula with its shorthand in the long form; ``around`` is the table it is in."""
-    tokenizer = StoredTokenizer(formula)
+    tokenizer = FormulaTokenizer(formula)
     for token in tokenizer.items:
         if token.type != Token.OPERAND or token.subtype != Token.RANGE:
             continue

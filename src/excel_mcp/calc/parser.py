@@ -4,11 +4,11 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token, TokenizerError
 from openpyxl.utils.cell import column_index_from_string
 
 from excel_mcp.calc.values import ERRORS, REF, UncalculableError, number_literal
+from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW
 from excel_mcp.structured import StructuredRef, parse_structured
 
@@ -143,7 +143,7 @@ def parse(formula: str) -> Node:
     if len(formula) > MAX_FORMULA_LENGTH:
         raise UncalculableError("formula too long")
     try:
-        tokens = _with_intersections(Tokenizer(formula).items)
+        tokens = _with_intersections(FormulaTokenizer(formula).items)
     except TokenizerError:
         raise UncalculableError("unparseable formula") from None
     parser = _Parser(tokens)

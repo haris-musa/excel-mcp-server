@@ -5,7 +5,7 @@ import re
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from openpyxl.formula.tokenizer import Token, Tokenizer
+from openpyxl.formula.tokenizer import Token
 from openpyxl.utils import column_index_from_string
 
 from excel_mcp.calc.criteria import Test, criterion
@@ -25,6 +25,7 @@ from excel_mcp.calc.values import (
     parse_number,
     scalar,
 )
+from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.shared_translator import SharedTranslator
 
 if TYPE_CHECKING:
@@ -115,7 +116,7 @@ class Database:
 
     def _shifted(self, formula: str, home: str, offset: int) -> str:
         """The formula with the references to cells of the database moved down ``offset`` rows."""
-        tokens = Tokenizer(formula)
+        tokens = FormulaTokenizer(formula)
         for token in tokens.items:
             if token.type == Token.OPERAND and token.subtype == Token.RANGE:
                 match = _CELL.fullmatch(token.value)

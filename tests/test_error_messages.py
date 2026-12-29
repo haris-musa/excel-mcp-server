@@ -321,6 +321,7 @@ def test_valid_argument_counts_and_unknown_functions_pass(formula: str) -> None:
         ("=Sheet1!A1#", "=_xlfn.ANCHORARRAY(Sheet1!A1)"),
         ("='Sheet 2'!$A$1#+1", "=_xlfn.ANCHORARRAY('Sheet 2'!$A$1)+1"),
         ("=MyName#", "=_xlfn.ANCHORARRAY(MyName)"),
+        ('=T[c"d]+A1#', '=T[c"d]+_xlfn.ANCHORARRAY(A1)'),
         ('=IF(A1#="#",A1#,"x#")', '=IF(_xlfn.ANCHORARRAY(A1)="#",_xlfn.ANCHORARRAY(A1),"x#")'),
         ("=Table1[[#This Row],[Col]]", "=Table1[[#This Row],[Col]]"),
         ("=IFERROR(A1,#N/A)", "=IFERROR(A1,#N/A)"),

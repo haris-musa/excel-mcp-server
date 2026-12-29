@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from excel_mcp.errors import InvalidFormulaError, UnsafeFormulaError
-from excel_mcp.formulas import check_formula
+from excel_mcp.formulas import check_formula, storable_formula
 from tests.conftest import ToolCall
 
 pytestmark = pytest.mark.anyio
@@ -259,3 +259,35 @@ def test_no_worksheet_function_is_taken_for_a_macro_function() -> None:
     assert not [name for name in FUNCTIONS if is_macro_function(name)]
     for name in ("ROW", "COLUMN", "SORT", "FILTER", "INDEX", "NOW", "CHAR", "TABLE", "TEXT"):
         assert not is_macro_function(name)
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        *('WEBSERVICE("http://x/"&A1)', "_xlfn.WEBSERVICE(A1)", "HYPERLINK(A1)", "EXEC(A1)"),
+        *("'[b.xlsx]S'!A1", "Other!A1", "CALL(A1)", "MAP(A1,_xleta.WEBSERVICE)", "cmd|x"),
+    ],
+)
+@pytest.mark.parametrize(
+    "around", ["T['[]&{}&T[']]", "SUM(T['[],{},T[']])", "T[x'[]&{}", "{}&T['[]"]
+)
+def test_a_bracket_in_a_column_name_hides_nothing(hidden: str, around: str) -> None:
+    with pytest.raises(UnsafeFormulaError):
+        storable_formula("=" + around.format(hidden), ["S"])
+
+
+@pytest.mark.parametrize("name", ["a(b)", "a!b"])
+def test_an_unmatched_bracket_beside_a_possible_call_is_refused(name: str) -> None:
+    with pytest.raises(InvalidFormulaError):
+        storable_formula(f"=SUM(T[x'[ {name}])", ["S"])
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        *("=SUM(T[x'[])", "=SUM(T[y']])", "=SUM(T[[x'[]:[y']]])", "=T['[]&SUM(1)&T[']]"),
+        *("=SUM(T[Price '[USD (net)']])", "='it''s'!A1&T[a]", "=IF(T['[]=1,\"it's [\",2)"),
+    ],
+)
+def test_columns_with_brackets_in_their_names_are_allowed(formula: str) -> None:
+    assert storable_formula(formula, ["S", "it's"]) == formula
