@@ -7,7 +7,6 @@ from typing import Any, Literal
 
 from openpyxl.cell.cell import Cell
 from openpyxl.cell.rich_text import CellRichText
-from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
 from openpyxl.utils.datetime import to_excel
@@ -16,9 +15,10 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.calc.values import ExcelError
 from excel_mcp.errors import InvalidArgumentError
+from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.formulas import storable_formula
 from excel_mcp.operations.cells import store_value, writable_cell
-from excel_mcp.operations.comparison import FormulaResults
+from excel_mcp.operations.comparison import FormulaResults, date_epoch
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, CellRange, cell_name, parse_cell, parse_range
 from excel_mcp.shared_translator import SharedTranslator
 from excel_mcp.workspace import sheet_names
@@ -52,6 +52,7 @@ def copy_range(
     first_row, first_col = parse_cell(at)
     rows, cols = (area.cols, area.rows) if transpose else (area.rows, area.cols)
     destination = CellRange(first_row, first_col, first_row + rows - 1, first_col + cols - 1)
+    epoch = date_epoch(target)
     snapshot = [
         (
             cell.row,
@@ -95,7 +96,7 @@ def copy_range(
         cell = writable_cell(target, first_row + down, first_col + right)
         if paste != "formats":
             origin = (row, col)
-            _paste_content(cell, origin, value, data_type, paste, transpose, results, names)
+            _paste_content(cell, origin, value, data_type, paste, transpose, results, names, epoch)
         if paste in ("all", "formats"):
             cell._style = style
         if paste == "all":
@@ -157,6 +158,7 @@ def _paste_content(
     transpose: bool,
     results: FormulaResults,
     names: list[str],
+    epoch: dt.datetime,
 ) -> None:
     if isinstance(value, ArrayFormula):
         raise InvalidArgumentError(
@@ -169,7 +171,7 @@ def _paste_content(
             cell.value, cell.data_type = value.code, "e"
             return
         cell.value = (
-            _serial(value) if isinstance(value, dt.date | dt.time | dt.timedelta) else value
+            _serial(value, epoch) if isinstance(value, dt.date | dt.time | dt.timedelta) else value
         )
         if isinstance(value, str):
             cell.data_type = "s"
@@ -180,13 +182,13 @@ def _paste_content(
         cell.value = value
         cell.data_type = data_type
     elif isinstance(value, dt.date | dt.time | dt.timedelta):
-        cell.value = _serial(value)
+        cell.value = _serial(value, epoch)
     else:
         store_value(cell, str(value) if isinstance(value, CellRichText) else value)
 
 
-def _serial(value: dt.date | dt.time | dt.timedelta) -> float:
-    return float(to_excel(value))
+def _serial(value: dt.date | dt.time | dt.timedelta, epoch: dt.datetime) -> float:
+    return float(to_excel(value, epoch))
 
 
 def _moved_formula(
@@ -196,7 +198,7 @@ def _moved_formula(
     end = f"{get_column_letter(destination[1])}{destination[0]}"
     if not transpose:
         return SharedTranslator(formula, origin=start).translate_formula(end)
-    tokens = Tokenizer(formula).items
+    tokens = FormulaTokenizer(formula).items
     moved = (
         _transposed_reference(token.value, origin, destination)
         if token.type == Token.OPERAND and token.subtype == Token.RANGE

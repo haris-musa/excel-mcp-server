@@ -8,21 +8,88 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Reversed whole-row (`5:2`) and whole-column (`C:A`) formula references (including through
+  `INDIRECT`) are now normalized to ascending bounds like cell ranges (`B5:A1`), instead of
+  evaluating to empty ranges (`0`) or leaving `ROW`/`COLUMN` uncalculated.
+- `PPMT`, `IPMT`, `CUMPRINC`, `CUMIPMT` and `PMT` keep their digits at very high, low and negative
+  rates and over long terms, where they could be far off. `FV` and `PV` accept the same powers of a
+  negative number as Excel.
+- `RATE` searches as Excel does, so it finds a rate from a negative or a distant guess, and gives
+  `#NUM!` where Excel does.
+- `ODDLPRICE` and `ODDLYIELD` lay out coupon periods as Excel does when dates fall at the end of a
+  month. Such dates were often refused, and a few results were wrong.
+- `BINOM.INV` returns one success more when the target equals the chance of none, as in Excel.
+- A required range left out between commas, as in `LARGE(,1)` or `HSTACK(A1:A3,)`, gives the result
+  or the error it gives in Excel.
+- Numbers in a format with another language, such as `[$-407]0` or `[$€-407]#,##0.00`, are shown,
+  exported and compared by Remove Duplicates. Only dates in another language are still refused.
+- `TEXT` shows a currency symbol such as `[$€-407]` where the format has it, after the minus sign,
+  and leaves the minus sign out of the sections where Excel does, as in `[<-1]0;0`.
+- `SORTBY` sorts the columns of a range by a row.
+- Results in the first day of 1904 read as a date in formats such as `mm h:mm` too.
+- A damaged workbook is reported as such, not as an unexpected error, when its main part is not
+  declared (#440), or a part is in an encoding that cannot be read (#439), both by
+  @mannansainicyber, or in one that does not exist.
+- `set_table` stores newer functions, such as `XLOOKUP` or `UNIQUE`, in column and total formulas so
+  that rows added in Excel no longer show `#NAME?`. A formula with a spill reference such as `A1#`
+  works, and one with a mistake gives a clear error.
+
+## [2.6.4] - 2026-12-29
+
+### Security
+
+- A blocked function, such as `WEBSERVICE`, or a link built from cells could pass the formula check
+  when it stood between references to table columns with a bracket in their name, such as `T['[]`.
+  The check now reads such names as Excel does. The formula of a calculated column is also checked
+  when its table has no data rows (GHSA-ppj5-p877-86gw).
+
+### Fixed
+
+- Table columns with an unmatched bracket in their name, such as `x[`, can be used in formulas and
+  renamed. A `"` in a column name no longer keeps a spill reference such as `A1#` after it from
+  being understood.
+- `DATEVALUE` and `TIMEVALUE` of a number are `#VALUE!`, as in Excel (#425 by @borkys522).
 - Sorting and AutoFilters compare dates with numbers as Excel does in a workbook with the 1904 date
-  system (#428). Dates were taken for 1,462 days later, also in the date criteria of a filter.
+  system. Dates were taken for 1,462 days later, also in the date criteria of a filter (#428; #430
+  by @hippi345).
+- Every other tool uses a workbook's 1904 date system as well. Results of formulas with dates were
+  saved four years off, as were dates pasted as values, date validation limits, and the labels,
+  figures and date filters of PivotTables. Excel could not open a PivotTable with times as items
+  (#433).
 - Calculated formulas read times in text as Excel does: `24:00` and `25:30`, `1:2:3`, `12:60`,
   `18:00:30.5`, `6:30 PM`, `2024/3/5 6 PM` and a time before its date. They were `#VALUE!` or were
   left without a result.
 - `<>5` in `COUNTIF`, `SUMIF` and their relatives leaves out the number 5 only, not also a cell
   with the text `5`, as in Excel.
+- Removing duplicates keeps equal numbers that are shown differently, such as a date and its serial
+  number, or 0.5 and 50%, and takes `TRUE` and the text `TRUE` for the same, as Excel does.
+- Deleting a column of a filtered range keeps showing the rows that a filter by dates on another
+  column shows. They were all hidden.
 - `HOUR`, `MINUTE`, `SECOND`, `DAY` and `TEXT` round a time that ends in half a second to the same
   second as Excel.
 - `OFFSET` preserves the reference's height or width when the optional `height` or `width` argument
   is omitted between commas (such as `OFFSET(A1:B3,1,0,,1)`), instead of evaluating the omitted
-  argument as `0` and returning `#REF!`.
+  argument as `0` and returning `#REF!` (#432 by @xqnode).
+- An argument left out between commas, as in `WEEKNUM(A1,)` or `XLOOKUP(A1,B:B,C:C,"no",0,)`, takes
+  the value Excel gives it in about 100 more functions; most read it as 0. `REDUCE` and `SCAN`
+  without a start value begin with the first element, and a required argument left out of functions
+  such as `EDATE` and `WORKDAY` is `#N/A`.
+- `OFFSET` takes a negative height or width, which counts up or to the left.
+- `AMORDEGRC` uses Excel's coefficient of 1.5 for rates of 25% and of more than 33%.
+- `BINOM.DIST`, `BINOM.DIST.RANGE` and `BINOM.INV` calculate more than 1,029 trials, and `VDB` takes
+  a factor of 0. `BINOM.INV` is also right for probabilities very close to 1.
+- `ODDLPRICE` and `ODDLYIELD` count 30/360 days to a maturity on the 31st as Excel does.
 - `BITLSHIFT`, and `BITRSHIFT` with a negative shift, overflow as in Excel: a result of 2^48 or more
   is `#NUM!`, and a shift of 49 to 53 bits, or of 0, gives 0. Some gave a wrapped number, or the
-  other of the two.
+  other of the two (#431 by @xqnode).
+- `COUNTIF`, `COUNTIFS`, `SUMIFS`, `AVERAGEIFS`, `MINIFS` and `MAXIFS` match error criteria such as
+  `#N/A` and `1/0` as Excel does. They returned the criterion's error. All conditional functions
+  return the error of a range such as `#REF!`, where `SUMIF` and `AVERAGEIF` gave `#VALUE!`
+  (#436 by @xqnode).
+- `PV`, `FV`, `PMT`, `IPMT`, `PPMT` and `MIRR` give Excel's `#NUM!` or `#DIV/0!` for rates of -100%
+  and less. Some of these results made `read_range` fail, others were wrong numbers or left without
+  a result. `IPMT` and `PPMT` accept a last period that is only partly in the term (#437 by
+  @xqnode).
 
 ## [2.6.3] - 2026-12-28
 

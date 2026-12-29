@@ -411,6 +411,24 @@ async def test_a_number_already_on_a_multiple_stays_there(
     assert data["values"] == [[pytest.approx(expected, abs=1e-12)]]
 
 
+async def test_financial_complex_and_div0_errors_do_not_crash_read_range(
+    call: ToolCall, files: Path
+) -> None:
+    make_workbook(
+        files / "calc.xlsx",
+        {
+            "A1": "=PV(-2,0.5,100)",
+            "A2": "=MIRR({-100,-50,100},-1.2,0.1)",
+            "A3": "=PV(-1,2,100,100)",
+        },
+    )
+
+    data = await read_values(call, "A1:A3")
+
+    assert data["values"] == [["#NUM!"], ["#NUM!"], ["#DIV/0!"]]
+    assert "uncalculated" not in data
+
+
 def test_functions_added_after_excel_2007_get_their_prefixes() -> None:
     assert add_prefixes("=ENCODEURL(A1)") == "=_xlfn.ENCODEURL(A1)"
     assert add_prefixes('=IMSEC("1+i")+IMTAN("i")') == '=_xlfn.IMSEC("1+i")+_xlfn.IMTAN("i")'

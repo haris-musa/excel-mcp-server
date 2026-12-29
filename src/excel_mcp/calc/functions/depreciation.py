@@ -96,6 +96,6 @@ def vdb(
     no_switch: Scalar = False,
 ) -> float:
     c, s, n, a, b, f = (to_number(v) for v in (cost, salvage, life, start, end, factor))
-    if c < 0 or s < 0 or n <= 0 or a < 0 or b < a or b > n or f <= 0:
+    if c < 0 or s < 0 or n <= 0 or a < 0 or b < a or b > n or f < 0:
         raise FormulaError(NUM)
     return _declining(c, s, n, a, b, f, switch=not to_number(no_switch))

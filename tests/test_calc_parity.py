@@ -69,6 +69,14 @@ def test_a_blank_key_and_whole_column_sizes() -> None:
     assert calculate("=ROWS(A:A)") == 1048576
     assert calculate("=COLUMNS(1:1)") == 16384
     assert calculate("=INDEX(A:A,2000)", {"A1": 1}) == 0
+    assert calculate("=SUM(5:2)", {"A2": 10, "A3": 20, "A5": 30}) == 60
+    assert calculate("=SUM(C:A)", {"A1": 10, "B1": 20, "C1": 30}) == 60
+    assert calculate("=ROWS(5:2)") == 4
+    assert calculate("=COLUMNS(C:A)") == 3
+    assert calculate("=ROW(5:2)") == 2
+    assert calculate("=COLUMN(C:A)") == 1
+    assert calculate('=SUM(INDIRECT("5:2"))', {"A2": 10, "A5": 30}) == 40
+    assert calculate('=SUM(INDIRECT("C:A"))', {"A1": 10, "C1": 30}) == 40
 
 
 def test_undefined_names_and_references() -> None:
@@ -133,6 +141,59 @@ def test_text_formats() -> None:
     assert calculate('=TEXT(-1,"[<0]""neg""0;0")') == "neg1"
     assert calculate('=TEXT(1/3,"General")') == "0.333333333"
     assert calculate('=TEXT(0,"yyyy-mm-dd")') == "1900-01-00"
+
+
+@pytest.mark.parametrize(
+    ("value", "number_format", "expected"),
+    [
+        (-1234, "[$€-407]#,##0.00", "-€1,234.00"),
+        (-1234, "#,##0.00 [$€-407]", "-1,234.00 €"),
+        (-1234, "[$$-409]#,##0.00_);([$$-409]#,##0.00)", "($1,234.00)"),
+        (45000, "yyyy[$€-409]", "2023€"),
+        (5, "[$-x-sysdate]0", "5 January, 1900"),
+        # A section that takes only negative numbers shows no minus sign.
+        (-3, "[<0]0", "3"),
+        (-3, "[<=0]0;0", "-3"),
+        (-3, "[<-1]0.0;0", "3.0"),
+        (-0.5, "[<-1]0;0.0", "0.5"),
+        (-0.5, "[=-3]0;0.0", "-0.5"),
+        (-3, "[>0]0;0", "3"),
+        (-3, "[>1]0;0", "-3"),
+        (-3, '0;[=-3]"b"0', "b3"),
+        (-3, '[=1]0;"b"0;0', "b3"),
+        (0, "0;[<0]0", "#VALUE!"),
+        (-3, "[=0]0;0;@", "-3"),  # a section for text takes no numbers
+        (3, "[<0]0;0;@", "3"),
+        (3, "[>5]0;@", "#VALUE!"),
+        (0.25, "h:mm;ggge", "6:00"),
+        (-3, "[<-1]0;@", "-3"),
+        (-3, "[<0]General", "-3"),
+        (-3, "0;[<0];0.0", "3"),  # a condition alone is General
+        (-3, "[>1]0;;@", "-"),
+        (3, "[<0]", "#VALUE!"),
+        (1.5, "# ?/? [$USD-409]", "1 1/2 USD"),
+        (1.5, "0 0/0", "1 1/2"),
+        (2.5, "[<0]0", "2.5"),
+    ],
+)
+def test_text_places_the_sign_and_the_symbol(
+    value: float, number_format: str, expected: str
+) -> None:
+    assert calculate(f'=TEXT({value},"{number_format.replace(chr(34), chr(34) * 2)}")') == expected
+
+
+def test_sortby_sorts_columns_by_a_row() -> None:
+    assert calculate('=TEXTJOIN(",",0,SORTBY({2,1;3,4},{2,1}))') == "1,2,4,3"
+    assert calculate('=TEXTJOIN(",",0,SORTBY({2;1},5))') == "2,1"
+    assert calculate("=SORTBY({2,1;3,4},{2,1},1,{1;2},1)") == "#VALUE!"
+    assert calculate("=SORTBY({2;1},{1;2;3})") == "#VALUE!"
+
+
+def test_a_sort_order_is_rounded_down() -> None:
+    assert calculate('=TEXTJOIN(",",0,SORTBY({2;1;3},{2;1;3},-0.5))') == "3,2,1"
+    assert calculate('=TEXTJOIN(",",0,SORT({2;1;3},1,1.5))') == "1,2,3"
+    assert calculate("=SORT({2;1;3},1,-1.5)") == "#VALUE!"
+    assert calculate("=SORT({2;1;3},1,0.5)") == "#VALUE!"
 
 
 def test_text_of_text_reads_only_the_text_section() -> None:
@@ -281,6 +342,29 @@ def test_a_bare_ordering_operator_matches_nothing() -> None:
     assert calculate("=DSUM(A1:B6,2,E1:E2)", database) == 0
 
 
+def test_conditional_aggregates_match_error_criteria_and_propagate_range_errors() -> None:
+    cells = {"A1": "=NA()", "A2": "=1/0", "A3": "=NA()", "B1": 10, "B2": 20, "B3": 30}
+    assert calculate("=COUNTIF(A1:A3,#N/A)", cells) == 2
+    assert calculate("=COUNTIF(A1:A3,NA())", cells) == 2
+    assert calculate("=COUNTIF(A1:A3,1/0)", cells) == 1
+    assert calculate('=COUNTIFS(A1:A3,#N/A,B1:B3,">15")', cells) == 1
+    assert calculate("=SUMIFS(B1:B3,A1:A3,#N/A)", cells) == 40
+    assert calculate("=AVERAGEIFS(B1:B3,A1:A3,#N/A)", cells) == 20
+    assert calculate("=MINIFS(B1:B3,A1:A3,#N/A)", cells) == 10
+    assert calculate("=MAXIFS(B1:B3,A1:A3,#N/A)", cells) == 30
+    # Range arguments that evaluate to errors still propagate their error code.
+    assert calculate("=COUNTIF(#REF!,1)", cells) == "#REF!"
+    assert calculate("=COUNTIF(#REF!,#N/A)", cells) == "#REF!"
+    assert calculate("=COUNTIFS(A1:A3,#N/A,#REF!,1)", cells) == "#REF!"
+    assert calculate("=SUMIFS(#REF!,A1:A3,#N/A)", cells) == "#REF!"
+    assert calculate("=SUMIFS(B1:B3,#REF!,#N/A)", cells) == "#REF!"
+    assert calculate("=SUMIFS(B1:B2,A1:A3,1,#REF!,1)", cells) == "#REF!"
+    assert calculate("=SUMIFS(B1:B2,A1:A3,1)", cells) == "#VALUE!"
+    assert calculate("=SUMIF(#REF!,1,B1:B3)", cells) == "#REF!"
+    assert calculate("=SUMIF(A1:A3,1,#REF!)", cells) == "#REF!"
+    assert calculate("=AVERAGEIF(#REF!,1,B1:B3)", cells) == "#REF!"
+
+
 def test_dcount_passes_over_errors_the_other_database_functions_return() -> None:
     cells = {"A1": "V", "A2": 1, "A3": "=NA()", "A4": 3, "C1": "V"}
     assert calculate('=DCOUNT(A1:A4,"V",C1:C2)', cells) == 2
@@ -308,3 +392,149 @@ def test_textjoin_takes_several_delimiters_in_turn() -> None:
     assert calculate('=TEXTJOIN({"-","/"},FALSE,"a")') == "a"
     assert calculate("=TEXTJOIN(A1:B1,FALSE,1,2,3)", {"A1": "-", "B1": "=NA()"}) == "#N/A"
     assert calculate('=TEXTJOIN({"-","/"},FALSE,REPT("a",20000),REPT("b",12767))') == "#VALUE!"
+
+
+def test_financial_functions_return_errors_instead_of_complex_or_zero_division() -> None:
+    for formula in (
+        "=PV(-2,0.5,100)",
+        "=FV(-2,0.5,100)",
+        "=PMT(-2,0.5,100)",
+        "=IPMT(-2,1.5,3,100)",
+        "=PPMT(-2,1.5,3,100)",
+        "=MIRR({-100,-50,100},-1.2,0.1)",
+        "=PV(-1,0,100)",
+        "=PMT(-1,1,100,0,1)",
+        "=PMT(-2,2,100)",
+        "=PMT(-3,3,100)",
+        "=PMT(-0.9999,100,100,50)",
+        "=IPMT(-2,1.5,2,100)",
+        "=IPMT(-1,1,2,100)",
+        "=IPMT(0.1,3,2,100)",
+    ):
+        assert calculate(formula) == "#NUM!"
+
+    for formula in (
+        "=PV(-1,2,100,100)",
+        "=FV(-1,-1,100)",
+        "=NPER(0,0,100,50)",
+        "=NPER(1E-17,1,-50,-100)",
+        "=MIRR({100,-100},-1,0.1)",
+        "=MIRR({-100,-100,50},-2,0.1)",
+        "=MIRR({-100,-50,100},0.1,-1)",
+        "=MIRR({5,5},0,0)",
+    ):
+        assert calculate(formula) == "#DIV/0!"
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("=IPMT(-1,1,3,100,50,1)", 0),
+        ("=IPMT(0.1,2.5,2,100)", -2.6814412863253954),
+        ("=PPMT(0.1,1,0.5,100)", -204.88088481701516),
+        ("=PMT(1E-17,4,100,50,1)", -37.5),
+        ("=PMT(2E-16,2,100,50)", -75),
+        ("=PMT(2E-16,0.5,100,50)", -300),
+        ("=PMT(2,1000,300)", -600),
+        ("=MIRR({-100,200},-1,0.1)", 1),
+        ("=MIRR({100,-100},-2,0)", -2),
+        ("=MIRR({-100,-30,50,-100},-2,0.1)", -2.2239034103416606),
+        ("=MIRR({0,-30,0},0,0)", -1),
+    ],
+)
+def test_financial_functions_at_unusual_rates_and_terms(formula: str, expected: float) -> None:
+    assert calculate(formula) == pytest.approx(expected, rel=1e-9)
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("=CUMPRINC(0.1,360,100,1,360,0)", -100.0),
+        ("=CUMPRINC(0.2,360,100,1,360,0)", -100.00000000000001),
+        ("=PMT(-0.9991,100,100,10000)", -9991.0),
+        ("=PMT(1E-17,4,1E15,-1E15)", -0.01),
+        ("=PMT(1E-200,1E-200,100)", "#NUM!"),
+        ("=FV(-9,1/3,100)", -33.33333333333333),
+        ("=PV(-9,1/3,100)", 16.666666666666668),
+        ("=FV(-2,4294967295,100)", "#NUM!"),
+        ("=PPMT(1000,119,120,1000)", -0.9980029960049944),
+        ("=PPMT(5000,5,5,1000)", -999.8000399920011),
+        ("=IPMT(5,19,20,1000,500,1)", -798.6111111111113),
+        ("=IPMT(5,19,20,1000,-1000,0)", -5000.0),
+        ("=RATE(1200,-10,1000)", 0.009999934779351275),
+        ("=RATE(3,-10,100,0,0,-0.9)", -0.4244174438316307),
+        ("=RATE(7,-10,100,0,0,-0.9)", -0.08196774049876546),
+        ("=RATE(12,-100,0,1000,0,-0.9)", "#NUM!"),
+        ("=RATE(5,-300,1000,0,0,-0.9)", 0.1523823711669601),
+        ("=RATE(-5,-300,1000)", "#NUM!"),
+        ("=RATE(0,-1,1000,-1000)", "#NUM!"),
+        ("=RATE(60,-12.73,1000,0,1,-0.9)", "#NUM!"),
+        ("=BINOM.INV(3,0.5,BINOM.DIST(0,3,0.5,TRUE))", 1.0),
+        ("=BINOM.INV(3,0.5,0.125)", 0.0),
+        ("=BINOM.INV(1,0.5,0.5)", 1.0),
+        ("=BINOM.INV(1,0.001,0.999)", 1.0),
+        ("=RATE(6000,-10,1000,0,0,0.01)", 0.01),
+        ("=RATE(1580,-12,1000)", 0.011999999921662168),
+        ("=RATE(1600,-12,1000)", "#NUM!"),
+        ("=RATE(2,0,100000000,-0.00001)", -0.9999996836545062),
+        ("=RATE(10000,-200,100000,0,0,0.01)", 0.0019999999957945286),
+        ("=ODDLPRICE(44801,44803,43890,0.05,0.06,105,4,3)", 105.02717391304348),
+        ("=PERCENTRANK({5},5)", 1.0),
+        ("=PERCENTRANK({1,2},5,0)", "#N/A"),
+        ("=PERCENTRANK({1,2},1,0)", "#NUM!"),
+        ("=PERCENTRANK.EXC({5},5)", 1.0),
+        ("=Z.TEST({5,5},1)", "#DIV/0!"),
+        (
+            "=ODDLPRICE(DATE(2022,8,28)+10,DATE(2022,8,28)+200,DATE(2022,8,28),0.05,0.06,100,4,0)",
+            99.5230304273478,
+        ),
+        (
+            "=ODDLPRICE(DATE(2021,2,28)+150,DATE(2021,2,28)+400,DATE(2021,2,28),0.05,0.06,100,2,0)",
+            99.29751633372702,
+        ),
+        ("=ODDLPRICE(DATE(2022,8,29),DATE(2022,8,30),DATE(2020,2,29),0.05,0.06,100,4,3)", 100.0),
+        (
+            "=ODDLYIELD(DATE(2019,8,30),DATE(2021,2,28),DATE(2018,2,28),0.05,99.5,105,2,0)",
+            0.08140250605674743,
+        ),
+        (
+            "=ODDLYIELD(DATE(2020,7,28),DATE(2021,11,13),DATE(2019,2,28),0.05,103,100,4,1)",
+            0.024352301833122997,
+        ),
+        (
+            "=ODDLYIELD(DATE(2020,11,10),DATE(2020,12,1),DATE(2018,3,31),0.05,95,105,4,4)",
+            1.6327579875137723,
+        ),
+        (
+            "=ODDLYIELD(DATE(2023,9,18),DATE(2023,11,21),DATE(2021,12,9),0.05,103,100,1,1)",
+            -0.10823856679319192,
+        ),
+        (
+            "=ODDLYIELD(DATE(2021,11,18),DATE(2023,11,25),DATE(2021,5,3),0,95,105,2,4)",
+            0.052124809961630346,
+        ),
+        (
+            "=ODDLPRICE(DATE(2020,2,29),DATE(2021,8,30),DATE(2019,8,30),0,0.06,100,4,0)",
+            91.77087535296491,
+        ),
+        (
+            "=ODDLPRICE(DATE(2020,2,29),DATE(2021,8,30),DATE(2019,8,30),0,0.06,100,2,4)",
+            91.74311926605503,
+        ),
+        (
+            "=ODDLPRICE(DATE(2021,2,28),DATE(2022,8,29),DATE(2020,4,17),0.05,0.06,100,4,1)",
+            98.26586292518026,
+        ),
+        (
+            "=ODDLPRICE(DATE(2021,2,28),DATE(2023,1,31),DATE(2020,2,29),0,0.06,100,1,1)",
+            89.65415602279427,
+        ),
+        (
+            "=ODDLPRICE(DATE(2021,2,28),DATE(2021,9,30),DATE(2018,7,21),0,0.06,100,1,2)",
+            96.60173618462841,
+        ),
+    ],
+)
+def test_loans_searches_ties_and_odd_last_periods(formula: str, expected: object) -> None:
+    result = calculate(formula)
+    assert result == (expected if isinstance(expected, str) else pytest.approx(expected, rel=1e-9))

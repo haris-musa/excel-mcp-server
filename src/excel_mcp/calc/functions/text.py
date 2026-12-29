@@ -124,11 +124,11 @@ def _limited(text: str) -> str:
 
 
 @function("SUBSTITUTE", kind="scalar")
-def substitute(text: Scalar, old: Scalar, new: Scalar, instance: Scalar = None) -> str:
+def substitute(text: Scalar, old: Scalar, new: Scalar, instance: Scalar = ...) -> str:  # pyright: ignore[reportArgumentType]
     source, target, replacement = to_text(text), to_text(old), to_text(new)
     if not target:
         return source
-    if instance is None:
+    if instance is ...:
         grown = source.count(target) * (len(replacement) - len(target))
         if len(source) + grown > MAX_TEXT:
             raise FormulaError(VALUE)
@@ -224,7 +224,7 @@ def _format_steps(number: Scalar, fmt: Scalar) -> int:
 @function("TEXT", kind="scalar", cost=_format_steps)
 def text_(number: Scalar, fmt: Scalar) -> str:
     if to_text(fmt) == "":
-        return ""
+        return to_text(number) if isinstance(number, bool | str) else ""
     if isinstance(number, bool):
         return format_value(to_text(number), to_text(fmt))
     if isinstance(number, str):
@@ -242,7 +242,7 @@ def dollar(number: Scalar, decimals: Scalar = 2) -> str:
     return f"(${shown})" if n < 0 else f"${shown}"
 
 
-@function("FIXED", kind="scalar")
+@function("FIXED", kind="scalar", omitted={1: 2})
 def fixed(number: Scalar, decimals: Scalar = 2, no_commas: Scalar = False) -> str:
     return format_fixed(to_number(number), to_int(decimals), grouping=not to_bool(no_commas))
 

@@ -9,9 +9,9 @@ declares, and the parameters of LAMBDA, are stored with a ``_xlpm.`` prefix.
 import re
 from dataclasses import dataclass, field
 
-from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token, TokenizerError
 
+from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.spill import show_spills
 
 _XLFN = [
@@ -192,7 +192,7 @@ _DECLARING = ("LET", "LAMBDA")
 
 def add_prefixes(formula: str) -> str:
     """Return the formula with the storage prefixes Excel expects on functions and LET names."""
-    tokenizer = Tokenizer(formula)
+    tokenizer = FormulaTokenizer(formula)
     tokens = tokenizer.items
     changed = False
     names: set[int] = set()
@@ -227,7 +227,7 @@ def add_prefixes(formula: str) -> str:
 
 def remove_prefixes(formula: str) -> str:
     """Return the formula as Excel shows it, without the prefixes `add_prefixes` adds."""
-    tokenizer = Tokenizer(formula)
+    tokenizer = FormulaTokenizer(formula)
     for token in tokenizer.items:
         if token.type == Token.FUNC or token.subtype == Token.RANGE:
             token.value = _PREFIXES.sub("", token.value)

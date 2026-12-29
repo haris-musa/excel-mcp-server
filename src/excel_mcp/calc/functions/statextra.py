@@ -11,6 +11,7 @@ from excel_mcp.calc.values import (
     DIV0,
     NA,
     NUM,
+    VALUE,
     ExcelError,
     FormulaError,
     Grid,
@@ -74,7 +75,7 @@ def mode_mult(*args: Value) -> Grid:
     return Grid([[value] for value in counts if counts[value] == best])
 
 
-@function("TRIMMEAN", array=(0,))
+@function("TRIMMEAN", array=(0,), omitted={0: 0})
 def trimmean(array: Value, percent: Scalar) -> float:
     values = sorted(array_numbers(array))
     p = to_number(percent)
@@ -85,7 +86,7 @@ def trimmean(array: Value, percent: Scalar) -> float:
     return naive_sum(kept) / len(kept)
 
 
-@function("STEYX", array=True)
+@function("STEYX", array=True, omitted={0: VALUE, 1: VALUE})
 def steyx(known_y: Value, known_x: Value) -> float:
     ys, xs = pairs(known_y, known_x)
     n = len(xs)
@@ -100,7 +101,7 @@ def steyx(known_y: Value, known_x: Value) -> float:
     return math.sqrt(max(0.0, syy - sxy * sxy / sxx) / (n - 2))
 
 
-@function("FREQUENCY", array=True)
+@function("FREQUENCY", array=True, omitted={0: VALUE, 1: VALUE})
 def frequency(data: Value, bins: Value) -> Grid:
     """Counts per bin in the order given: a repeated bin gets 0, and without numeric bins
     Excel counts against one bin of 0."""

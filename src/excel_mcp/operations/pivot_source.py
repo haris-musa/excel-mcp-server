@@ -7,27 +7,24 @@ from functools import cached_property
 from typing import Literal, TypeGuard, cast
 
 from openpyxl.cell.cell import Cell, MergedCell
-from openpyxl.utils.datetime import to_excel
+from openpyxl.utils.datetime import MAC_EPOCH, WINDOWS_EPOCH, to_excel
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.calc.dateparts import LAST_SERIAL
 from excel_mcp.calc.values import ExcelError
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.lazy_workbook import LazyCells
-from excel_mcp.operations.comparison import FormulaResults
+from excel_mcp.operations.comparison import FormulaResults, date_epoch
 from excel_mcp.refs import CellRange, cell_name, parse_range
 from excel_mcp.text import quoted
 from excel_mcp.text_budget import TextBudget
 from excel_mcp.values import plain_value, text_length
 
 Value = str | int | float | bool | dt.datetime | ExcelError | None
-"""A cell as a PivotTable sees it. Dates, times and durations are moments counted from `EPOCH`."""
+"""A cell as a PivotTable sees it. Dates, times and durations are moments counted from the day
+the workbook counts from."""
 Kind = Literal["number", "date", "other"]
 Results = Callable[[Worksheet, CellRange], FormulaResults]
-
-EPOCH = dt.datetime(1899, 12, 30)
-"""Where the cache counts date serial numbers from; times and durations are dates of 1899-1900."""
 
 
 def is_number(value: Value) -> TypeGuard[int | float]:
@@ -42,12 +39,19 @@ def kind_of(value: Value) -> Kind | None:
     return "date" if isinstance(value, dt.datetime) else "other"
 
 
-def serial(moment: dt.datetime) -> float:
-    return (moment - EPOCH) / dt.timedelta(days=1)
+def serial(moment: dt.datetime, epoch: dt.datetime) -> float:
+    return (moment - epoch) / dt.timedelta(days=1)
 
 
-def moment_of(number: float) -> dt.datetime:
-    return EPOCH + dt.timedelta(milliseconds=round(number * 86_400_000))
+def moment_of(number: float, epoch: dt.datetime) -> dt.datetime:
+    return epoch + dt.timedelta(milliseconds=round(number * 86_400_000))
+
+
+def is_time(moment: dt.datetime) -> bool:
+    """Whether a moment is a time without a date, which falls on the first day of either date
+    system. A time on 1 January 1904 itself looks the same."""
+    day = moment.replace(hour=0, minute=0, second=0, microsecond=0)
+    return day == WINDOWS_EPOCH or (day == MAC_EPOCH and moment != day)
 
 
 @dataclass(frozen=True)
@@ -72,6 +76,8 @@ class Source:
     sheet: str
     ref: str
     columns: list[Column]
+    epoch: dt.datetime
+    """The day the workbook counts dates from."""
 
     @property
     def record_count(self) -> int:
@@ -126,10 +132,10 @@ def read_source(sheet: Worksheet, source_range: str, max_cells: int, results: Re
     if any(cell.data_type == "f" for row in rows[1:] for cell in row):
         calculated = results(sheet, area)
     columns = [
-        _column(name, [row[index] for row in rows[1:]], calculated)
+        _column(name, [row[index] for row in rows[1:]], calculated, date_epoch(sheet))
         for index, name in enumerate(names)
     ]
-    return Source(sheet.title, str(area), columns)
+    return Source(sheet.title, str(area), columns, date_epoch(sheet))
 
 
 def _read_stored(
@@ -159,19 +165,21 @@ def _read_stored(
         # A position the file has no cell for is a blank cell of the default format.
         used = {format_of(cell[0] if cell else 0) for cell in data}
         shared = used.pop() if len(used) == 1 else ("General", 0)
-        columns.append(Column(str(title[1]), [_stored_value(cell) for cell in data], *shared))
+        columns.append(
+            Column(str(title[1]), [_stored_value(cell, book.epoch) for cell in data], *shared)
+        )
     names = [column.name for column in columns]
     folded = [name.strip().casefold() for name in names]
     if len(set(folded)) < len(folded):
         raise InvalidArgumentError(f"Header names must be unique, got {names}.")
-    return Source(sheet.title, str(area), columns)
+    return Source(sheet.title, str(area), columns, date_epoch(sheet))
 
 
-def _stored_value(cell: tuple[int, object, str] | None) -> Value:
+def _stored_value(cell: tuple[int, object, str] | None, epoch: dt.datetime) -> Value:
     if cell is None:
         return None
     _, value, data_type = cell
-    return ExcelError(str(value)) if data_type == "e" else _plain(value)
+    return ExcelError(str(value)) if data_type == "e" else _plain(value, epoch)
 
 
 def _header(cell: Cell | MergedCell) -> str:
@@ -183,30 +191,33 @@ def _header(cell: Cell | MergedCell) -> str:
     return str(cell.value)
 
 
-def _column(name: str, cells: list[Cell | MergedCell], calculated: FormulaResults) -> Column:
+def _column(
+    name: str, cells: list[Cell | MergedCell], calculated: FormulaResults, epoch: dt.datetime
+) -> Column:
     formats = {(cell.number_format, cell._style.numFmtId) for cell in cells}
     shared = formats.pop() if len(formats) == 1 else ("General", 0)
-    return Column(name, [_value(cell, calculated) for cell in cells], *shared)
+    return Column(name, [_value(cell, calculated, epoch) for cell in cells], *shared)
 
 
-def _value(cell: Cell | MergedCell, calculated: FormulaResults) -> Value:
+def _value(cell: Cell | MergedCell, calculated: FormulaResults, epoch: dt.datetime) -> Value:
     if cell.data_type == "f":
-        return _result(calculated.get(cell.coordinate))
+        return _result(calculated.get(cell.coordinate), epoch)
     if cell.data_type == "e":
         return ExcelError(str(cell.value))
-    return _plain(cell.value)
+    return _plain(cell.value, epoch)
 
 
-def _plain(value: object) -> Value:
+def _plain(value: object, epoch: dt.datetime) -> Value:
     if isinstance(value, dt.datetime | dt.date | dt.time | dt.timedelta):
-        number = to_excel(value)
+        number = to_excel(value, epoch)
+        last = (dt.datetime(9999, 12, 31) - epoch).days
         # Excel keeps a number outside its dates, such as a negative duration, as a number.
-        return moment_of(number) if 0 <= number < LAST_SERIAL + 1 else number
+        return moment_of(number, epoch) if 0 <= number < last + 1 else number
     return cast(Value, plain_value(value))
 
 
-def _result(result: object) -> Value:
+def _result(result: object, epoch: dt.datetime) -> Value:
     """A calculated result: dates and times come as moments."""
     if isinstance(result, ExcelError):
         return result
-    return _plain(result)
+    return _plain(result, epoch)

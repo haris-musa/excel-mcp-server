@@ -227,17 +227,23 @@ async def test_expanding_this_row_cannot_truncate_a_formula(
     assert path.read_bytes() == before
 
 
-async def test_a_header_with_an_unmatched_bracket_does_not_stop_other_renames(
+async def test_columns_with_an_unmatched_bracket_are_renamed_and_calculated(
     call: ToolCall, files: Path
 ) -> None:
     path = await _table(call, files, ["x[", "Qty"])
-    workbook = load_workbook(path)
-    workbook["Other"]["A1"] = "=SUM(Sales[x'[])"  # as Excel stores it
-    workbook["Other"]["A2"] = "=SUM(Sales[Qty])"
-    workbook.save(path)
-    await call("write_range", path=str(path), sheet="S", at="B1", rows=[["Count"]])
-    other = load_workbook(path)["Other"]
-    assert [other["A1"].value, other["A2"].value] == ["=SUM(Sales[x'[])", "=SUM(Sales[Count])"]
+    formula = "=SUM(Sales[x'[],Sales[Qty])"
+    await call("write_range", path=str(path), sheet="Other", at="A1", rows=[[formula]])
+    for at, header, expected in (
+        ("B1", "Count", "=SUM(Sales[x'[],Sales[Count])"),
+        ("A1", "y]", "=SUM(Sales[y']],Sales[Count])"),
+        ("A1", "[", "=SUM(Sales['[],Sales[Count])"),
+    ):
+        await call("write_range", path=str(path), sheet="S", at=at, rows=[[header]])
+        assert load_workbook(path)["Other"]["A1"].value == expected
+    read = await call("read_range", path=str(path), sheet="Other", range="A1")
+    assert read["values"] == [[35]]
+    await call("copy_range", path=str(path), sheet="Other", range="A1", at="C5")
+    assert load_workbook(path)["Other"]["C5"].value == expected
 
 
 async def test_a_rename_that_makes_a_formula_too_long_is_refused(

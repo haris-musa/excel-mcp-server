@@ -12,6 +12,7 @@ from pydantic import Field
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.formulas import storable_operand
 from excel_mcp.inputs import InputModel
+from excel_mcp.operations.comparison import date_epoch
 from excel_mcp.refs import parse_range
 from excel_mcp.workspace import sheet_names
 
@@ -62,13 +63,15 @@ class DataValidationRule(InputModel):
 
 def add_data_validation(sheet: Worksheet, ref: str, rule: DataValidationRule) -> str:
     target = str(parse_range(ref))
-    validation = _build_validation(rule, sheet_names(sheet))
+    validation = _build_validation(rule, sheet_names(sheet), date_epoch(sheet))
     validation.add(target)
     sheet.add_data_validation(validation)
     return target
 
 
-def _build_validation(rule: DataValidationRule, names: list[str]) -> DataValidation:
+def _build_validation(
+    rule: DataValidationRule, names: list[str], epoch: dt.datetime
+) -> DataValidation:
     messages = {
         "allow_blank": rule.allow_blank,
         "errorStyle": rule.error_style,
@@ -101,8 +104,8 @@ def _build_validation(rule: DataValidationRule, names: list[str]) -> DataValidat
             return DataValidation(
                 type="textLength" if rule.type == "text_length" else rule.type,
                 operator=rule.operator,
-                formula1=_operand(rule.minimum, rule.type, names),
-                formula2=_operand(rule.maximum, rule.type, names) if rule.maximum else None,
+                formula1=_operand(rule.minimum, rule.type, names, epoch),
+                formula2=_operand(rule.maximum, rule.type, names, epoch) if rule.maximum else None,
                 **messages,
             )
 
@@ -125,14 +128,14 @@ def _list_source(rule: DataValidationRule, names: list[str]) -> str:
     return f'"{joined}"'
 
 
-def _operand(value: str, kind: str, names: list[str]) -> str:
+def _operand(value: str, kind: str, names: list[str], epoch: dt.datetime) -> str:
     """Operands are stored as formulas without the '='; dates and times as serial numbers."""
     try:
         if kind == "date" and _ISO_DATE.fullmatch(value):
             day = dt.date.fromisoformat(value)
-            if day < dt.date(1900, 1, 1):
+            if day < max(dt.date(1900, 1, 1), epoch.date()):
                 raise InvalidArgumentError(f"{value!r} is not a valid {kind}.")
-            return str(int(to_excel(day)))
+            return str(int(to_excel(day, epoch)))
         if kind == "time" and _CLOCK_TIME.fullmatch(value):
             if int(value.split(":")[0]) > 23:
                 raise InvalidArgumentError(f"{value!r} is not a valid {kind}.")

@@ -24,7 +24,7 @@ from excel_mcp.calc.values import (
 )
 
 
-@function("ACCRINTM", kind="scalar")
+@function("ACCRINTM", kind="scalar", omitted={3: 1000})
 def accrintm(
     issue: Scalar, settlement: Scalar, rate: Scalar, par: Scalar, basis: Scalar = 0
 ) -> float:
@@ -97,8 +97,8 @@ def _days(start: dt.date, end: dt.date, basis: int) -> float:
     return float((end - start).days)
 
 
-def _period_length(start: dt.date, end: dt.date, basis: int, frequency: int, actual: bool) -> float:
-    if actual or basis == 1:
+def _period_length(start: dt.date, end: dt.date, basis: int, frequency: int) -> float:
+    if basis == 1:
         return float((end - start).days)
     return (365 if basis == 3 else 360) / frequency
 
@@ -118,7 +118,6 @@ def coupon_periods(
     end: dt.date,
     frequency: int,
     basis: int,
-    actual_lengths: bool = False,
     later_by_anchor_period: bool = False,
 ) -> float:
     """The coupon periods from start to end: whole ones count 1, parts the share of the
@@ -140,13 +139,13 @@ def coupon_periods(
             if later_by_anchor_period and period_start >= anchor:
                 period_start, period_end = grid_date(anchor, -1, frequency), anchor
             total += _days(covered_from, covered_to, basis) / _period_length(
-                period_start, period_end, basis, frequency, actual_lengths
+                period_start, period_end, basis, frequency
             )
         k += 1
     return total
 
 
-@function("ACCRINT", kind="scalar", cost=per_coupon((0, 1, 2), 5, 2))
+@function("ACCRINT", kind="scalar", cost=per_coupon((0, 1, 2), 5, 2), omitted={4: 1000})
 def accrint(
     issue: Scalar,
     first_interest: Scalar,
@@ -227,9 +226,8 @@ def amordegrc(
     lifetime, elapsed = 1 / r, _first_period_fraction(purchased, first, base)
     # The first of the two periods that share the rest; a purchase on the last day uses one up.
     last_two = math.ceil(lifetime) - 2 - (purchased == first)
-    coefficient = 1.0 if lifetime < 3 else 1.5 if lifetime < 4 else 2.0 if lifetime <= 6 else 2.5
-    r *= coefficient
-    depreciation = min(math.floor(elapsed * r * c + 0.5), c - rest)
+    coefficient = 1.5 if lifetime <= 4 else 2.0 if lifetime <= 6 else 2.5
+    depreciation = min(math.floor(elapsed * c * r * coefficient + 0.5), c - rest)
     c -= depreciation
     left = c - rest  # what may still be depreciated; the period that passes it is paid in full
     if per == 0:
@@ -242,8 +240,8 @@ def amordegrc(
         if left < 0:
             depreciation = 0
         elif period < last_two:
-            depreciation = math.floor(r * c + 0.5)
-            c -= r * c
+            depreciation = math.floor(c * r * coefficient + 0.5)
+            c -= c * r * coefficient
         elif period == last_two:
             half = depreciation = math.floor(c * 0.5 + 0.5)
         elif period == last_two + 1:

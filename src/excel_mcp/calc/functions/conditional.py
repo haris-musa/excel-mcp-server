@@ -24,17 +24,21 @@ if TYPE_CHECKING:
 
 
 def _reference(value: Value) -> RefGrid:
+    if isinstance(value, ExcelError):
+        raise FormulaError(value)
     if not isinstance(value, RefGrid):
         raise FormulaError(VALUE)
     return value
 
 
-def _matches(conditions: tuple[Value, ...]) -> list[tuple[int, int]]:
-    """Positions where every (range, criterion) pair of ``conditions`` holds."""
+def _matches(conditions: tuple[Value, ...], *totals: Value) -> list[tuple[int, int]]:
+    """Positions where every (range, criterion) pair of ``conditions`` holds. ``totals`` are
+    ranges that need the same shape."""
+    selected = [_reference(total) for total in totals]
     ranges = [_reference(conditions[i]) for i in range(0, len(conditions), 2)]
     tests = [criterion(scalar(conditions[i])) for i in range(1, len(conditions), 2)]
     first = ranges[0]
-    if any(r.height != first.height or r.width != first.width for r in ranges):
+    if any(r.height != first.height or r.width != first.width for r in [*selected, *ranges]):
         raise FormulaError(VALUE)
     return [
         (row, col)
@@ -56,57 +60,50 @@ def _selected_numbers(values: list[Scalar]) -> list[float]:
     return [float(v) for v in values if is_number(v)]  # pyright: ignore[reportArgumentType]
 
 
-@function("COUNTIF")
+@function("COUNTIF", kind="raw")
 def countif(cells: Value, crit: Value) -> float:
     return float(len(_matches((cells, crit))))
 
 
-@function("COUNTIFS")
+@function("COUNTIFS", kind="raw")
 def countifs(*conditions: Value) -> float:
     if len(conditions) % 2:
         raise UncalculableError("COUNTIFS: wrong number of arguments")
     return float(len(_matches(conditions)))
 
 
-@function("SUMIFS")
+@function("SUMIFS", kind="raw")
 def sumifs(total: Value, *conditions: Value) -> float:
     if len(conditions) % 2 or not conditions:
         raise UncalculableError("SUMIFS: wrong number of arguments")
-    values = _selected_numbers(_selected(_same_shape(total, conditions[0]), _matches(conditions)))
+    values = _selected_numbers(_selected(total, _matches(conditions, total)))
     return naive_sum(values)
 
 
-@function("AVERAGEIFS")
+@function("AVERAGEIFS", kind="raw")
 def averageifs(total: Value, *conditions: Value) -> float:
     if len(conditions) % 2 or not conditions:
         raise UncalculableError("AVERAGEIFS: wrong number of arguments")
-    values = _selected_numbers(_selected(_same_shape(total, conditions[0]), _matches(conditions)))
+    values = _selected_numbers(_selected(total, _matches(conditions, total)))
     if not values:
         raise FormulaError(DIV0)
     return naive_sum(values) / len(values)
 
 
-@function("MINIFS")
+@function("MINIFS", kind="raw")
 def minifs(total: Value, *conditions: Value) -> float:
     if len(conditions) % 2 or not conditions:
         raise UncalculableError("MINIFS: wrong number of arguments")
-    values = _selected_numbers(_selected(_same_shape(total, conditions[0]), _matches(conditions)))
+    values = _selected_numbers(_selected(total, _matches(conditions, total)))
     return min(values, default=0.0)
 
 
-@function("MAXIFS")
+@function("MAXIFS", kind="raw")
 def maxifs(total: Value, *conditions: Value) -> float:
     if len(conditions) % 2 or not conditions:
         raise UncalculableError("MAXIFS: wrong number of arguments")
-    values = _selected_numbers(_selected(_same_shape(total, conditions[0]), _matches(conditions)))
+    values = _selected_numbers(_selected(total, _matches(conditions, total)))
     return max(values, default=0.0)
-
-
-def _same_shape(total: Value, other: Value) -> Value:
-    first, second = _reference(total), _reference(other)
-    if first.height != second.height or first.width != second.width:
-        raise FormulaError(VALUE)
-    return first
 
 
 def _resized(engine: "Engine", node: Node | None, cells: RefGrid) -> RefGrid:

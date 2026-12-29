@@ -68,7 +68,7 @@ def sum_(*args: Value) -> float:
 
 @function("PRODUCT")
 def product(*args: Value) -> float:
-    values = numbers(args)
+    values = numbers([arg for arg in args if arg is not None])  # without those left out
     return flush(math.prod(values)) if values else 0.0
 
 
@@ -87,7 +87,7 @@ def sumsq(*args: Value) -> float:
     return naive_sum(v * v for v in numbers(args))
 
 
-@function("SUMPRODUCT", array=True)
+@function("SUMPRODUCT", array=True, omitted=dict.fromkeys(range(255), VALUE))
 def sumproduct(*arrays: Value) -> float:
     grids = [as_grid(a) for a in arrays]
     first = grids[0]
@@ -289,7 +289,7 @@ def gcd(*args: Value) -> float:
 
 @function("LCM")
 def lcm(*args: Value) -> float:
-    values = _integers(args)
+    values = _integers(tuple(arg for arg in args if arg is not None))  # without those left out
     if 0 in values:
         return 0.0
     result = 1
@@ -338,7 +338,7 @@ def atan2(x: Scalar, y: Scalar) -> float:
     return math.atan2(b, a)
 
 
-@function("CEILING.MATH", kind="scalar")
+@function("CEILING.MATH", kind="scalar", omitted={1: 1})
 def ceiling_math(number: Scalar, significance: Scalar = 1, mode: Scalar = 0) -> float:
     n, s = to_number(number), abs(to_number(significance))
     if s == 0:
@@ -348,7 +348,7 @@ def ceiling_math(number: Scalar, significance: Scalar = 1, mode: Scalar = 0) -> 
     return math.ceil(snap(n / s)) * s
 
 
-@function("FLOOR.MATH", kind="scalar")
+@function("FLOOR.MATH", kind="scalar", omitted={1: 1})
 def floor_math(number: Scalar, significance: Scalar = 1, mode: Scalar = 0) -> float:
     n, s = to_number(number), abs(to_number(significance))
     if s == 0:
@@ -380,16 +380,16 @@ def _paired_sum(first: Value, second: Value, combine: Callable[[float, float], f
     return total
 
 
-@function("SUMX2MY2", array=True)
+@function("SUMX2MY2", array=True, omitted={0: VALUE, 1: VALUE})
 def sumx2my2(first: Value, second: Value) -> float:
     return _paired_sum(first, second, lambda x, y: x * x - y * y)
 
 
-@function("SUMX2PY2", array=True)
+@function("SUMX2PY2", array=True, omitted={0: VALUE, 1: VALUE})
 def sumx2py2(first: Value, second: Value) -> float:
     return _paired_sum(first, second, lambda x, y: x * x + y * y)
 
 
-@function("SUMXMY2", array=True)
+@function("SUMXMY2", array=True, omitted={0: VALUE, 1: VALUE})
 def sumxmy2(first: Value, second: Value) -> float:
     return _paired_sum(first, second, lambda x, y: (x - y) ** 2)

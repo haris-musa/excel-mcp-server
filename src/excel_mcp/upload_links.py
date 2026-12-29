@@ -130,7 +130,13 @@ def _remove_from_part(parts: dict[str, bytes], rels_name: str) -> list[RemovedLi
         return []
     owner = _owner(rels_name)
     if owner in parts:
-        xml, owner_encoding = _decode_xml(parts[owner])
+        try:
+            xml, owner_encoding = _decode_xml(parts[owner])
+        except UnicodeDecodeError:
+            raise UnsafeFormulaError(
+                "The workbook has a link to a file or network location whose owner part "
+                "could not be decoded safely, so it cannot be uploaded."
+            ) from None
     else:
         xml, owner_encoding = "", "utf-8"
     removed = []

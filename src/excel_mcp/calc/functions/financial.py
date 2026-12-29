@@ -7,6 +7,7 @@ from itertools import pairwise
 from excel_mcp.calc.costs import STEPS_PER_UNIT, cells, per_count
 from excel_mcp.calc.functions.helpers import array_numbers, numbers
 from excel_mcp.calc.functions.math import naive_sum
+from excel_mcp.calc.operators import power
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
     DIV0,
@@ -23,20 +24,29 @@ from excel_mcp.calc.values import (
 )
 
 
+def _growth(rate: float, nper: float) -> float:
+    return power(1 + rate, nper)
+
+
 def _fv(rate: float, nper: float, pmt: float, pv: float, due: int) -> float:
     if rate == 0:
         return -(pv + pmt * nper)
-    growth = (1 + rate) ** nper
+    growth = _growth(rate, nper)
     return -(pv * growth + pmt * (1 + rate * due) * (growth - 1) / rate)
 
 
 def _pmt(rate: float, nper: float, pv: float, fv: float, due: int) -> float:
-    if nper == 0:
+    if nper == 0 or rate <= -1:
         raise FormulaError(NUM)
     if rate == 0:
         return -(pv + fv) / nper
-    growth = (1 + rate) ** nper
-    return -(pv * growth + fv) * rate / ((1 + rate * due) * (growth - 1))
+    exponent = nper * math.log1p(rate)  # 1 + rate would lose the digits of a tiny rate
+    shrink = math.expm1(-exponent)
+    if shrink == 0:
+        raise FormulaError(NUM)
+    # Both forms are equal; the second has no product that can overflow or cancel out.
+    whole = (pv + fv * math.exp(-exponent)) / shrink if exponent > 1 else (pv + fv) / shrink + fv
+    return whole * rate / (1 + rate * due)
 
 
 def _type(value: Scalar) -> int:
@@ -59,7 +69,9 @@ def pv(rate: Scalar, nper: Scalar, pmt: Scalar, fv: Scalar = 0, type_: Scalar = 
     )
     if r == 0:
         return -(future + payment * n)
-    growth = (1 + r) ** n
+    growth = _growth(r, n)
+    if growth == 0:
+        raise FormulaError(DIV0)
     return -(future + payment * (1 + r * due) * (growth - 1) / r) / growth
 
 
@@ -79,12 +91,14 @@ def nper(rate: Scalar, pmt: Scalar, pv: Scalar, fv: Scalar = 0, type_: Scalar = 
     )
     if r == 0:
         if payment == 0:
-            raise FormulaError(NUM)
+            raise FormulaError(DIV0)
         return -(present + future) / payment
     boost = payment * (1 + r * due)
     numerator, denominator = boost - future * r, boost + present * r
     if denominator == 0 or numerator / denominator <= 0 or r <= -1:
         raise FormulaError(NUM)
+    if 1 + r == 1:
+        raise FormulaError(DIV0)
     return math.log(numerator / denominator) / math.log(1 + r)
 
 
@@ -122,10 +136,34 @@ def rate_(
                 + payment * (1 + r * due) * math.expm1(exponent) / r
                 + future
             )
-        growth = (1 + r) ** n
+        growth = _growth(r, n)
         return present * growth + payment * (1 + r * due) * (growth - 1) / r + future
 
-    return newton(balance, start)
+    def tolerance(r: float) -> float:  # a long loan grows past what a float keeps to 1e-7
+        return 1e-7 * max(1.0, abs(_growth(r, n)))
+
+    return _rate_search(balance, tolerance, start)
+
+
+def _rate_search(
+    balance: Callable[[float], float], tolerance: Callable[[float], float], guess: float
+) -> float:
+    """Excel's search for RATE: the secant method from the guess and 0.001 above it. It may pass
+    through rates below -100% but does not end there, nor on the false root at -100%."""
+    before, rate = guess, guess + 0.001
+    balance_before, left = balance(before), balance(rate)
+    for _ in range(203):  # where Excel gives up
+        if abs(rate - before) < 1e-7 and abs(left) < tolerance(rate):
+            if rate < -1 + 1e-7:
+                break
+            return rate
+        if left == balance_before:
+            break
+        step = left * (rate - before) / (left - balance_before)
+        before, balance_before = rate, left
+        rate -= step
+        left = balance(rate)
+    raise FormulaError(NUM)
 
 
 def newton(function_: Callable[[float], float], start: float, lowest: float = -1) -> float:
@@ -158,27 +196,38 @@ def ipmt(
 def ppmt(
     rate: Scalar, per: Scalar, nper: Scalar, pv: Scalar, fv: Scalar = 0, type_: Scalar = 0
 ) -> float:
-    arguments = _loan(rate, per, nper, pv, fv, type_)
-    r, _, n, present, future, due = arguments
-    return _pmt(r, n, present, future, due) - _interest(*arguments)
+    return _principal(*_loan(rate, per, nper, pv, fv, type_))
 
 
 def _loan(
     rate: Scalar, per: Scalar, nper: Scalar, pv: Scalar, fv: Scalar, type_: Scalar
 ) -> tuple[float, float, float, float, float, int]:
     r, p, n = to_number(rate), to_number(per), to_number(nper)
-    if p < 1 or p > n:
+    if p < 1 or p >= n + 1:
         raise FormulaError(NUM)
     return r, p, n, to_number(pv), to_number(fv), _type(type_)
 
 
 def _interest(r: float, per: float, n: float, present: float, future: float, due: int) -> float:
-    payment = _pmt(r, n, present, future, due)
-    if due:
-        if per == 1:
-            return 0.0
-        return (_fv(r, per - 2, payment, present, 1) - payment) * r
-    return _fv(r, per - 1, payment, present, 0) * r
+    if due and per == 1:
+        return 0.0
+    if r <= -1:
+        raise FormulaError(NUM)
+    if r == 0:
+        return 0.0
+    # The balance times the rate, rearranged so that no digits cancel at high rates.
+    growth, remaining = math.log1p(r), n - per + 1
+    owed = future * math.exp(-remaining * growth) * math.expm1((1 - per) * growth)
+    owed -= present * math.expm1(-remaining * growth)
+    return owed * r / (math.expm1(-n * growth) * (1 + r * due))
+
+
+def _principal(r: float, per: float, n: float, present: float, future: float, due: int) -> float:
+    if r <= -1 or r == 0 or (due and per == 1):
+        return _pmt(r, n, present, future, due)
+    growth = math.log1p(r)
+    share = math.exp((per - 1 - n) * growth) / math.expm1(-n * growth)
+    return (present + future) * r * share / (1 + r * due)
 
 
 def _cumulative(
@@ -211,10 +260,7 @@ def cumipmt(
 def cumprinc(
     rate: Scalar, nper: Scalar, pv: Scalar, start: Scalar, end: Scalar, type_: Scalar
 ) -> float:
-    def principal(r: float, per: float, n: float, present: float, future: float, due: int) -> float:
-        return _pmt(r, n, present, future, due) - _interest(r, per, n, present, future, due)
-
-    return _cumulative(rate, nper, pv, start, end, type_, principal)
+    return _cumulative(rate, nper, pv, start, end, type_, _principal)
 
 
 @function("NPV")
@@ -252,7 +298,7 @@ def _discount_root(flows: list[float], times: list[float]) -> float:
     return (low + high) / 2
 
 
-@function("IRR", array=(0,))
+@function("IRR", array=(0,), omitted={0: VALUE})
 def irr(values: Value, guess: Value = 0.1) -> float:
     flows = array_numbers(values)
     if to_number(scalar(guess)) <= -1:
@@ -297,18 +343,25 @@ def xnpv(rate: Value, values: Value, dates: Value) -> float:
     return naive_sum(f / (1 + r) ** t for f, t in zip(flows, times, strict=True))
 
 
-@function("MIRR", array=(0,))
+@function("MIRR", array=(0,), omitted={0: VALUE})
 def mirr(values: Value, finance_rate: Value, reinvest_rate: Value) -> float:
     flows = array_numbers(values)
     finance, reinvest = to_number(scalar(finance_rate)), to_number(scalar(reinvest_rate))
     n = len(flows)
     positives = [f if f > 0 else 0.0 for f in flows]
     negatives = [f if f < 0 else 0.0 for f in flows]
-    if not any(positives) or not any(negatives):
+    if reinvest == -1 or (finance == -1 and any(negatives[1:])):
         raise FormulaError(DIV0)
     future = naive_sum(p * (1 + reinvest) ** (n - 1 - i) for i, p in enumerate(positives))
-    present = naive_sum(m / (1 + finance) ** i for i, m in enumerate(negatives))
-    return (future / -present) ** (1 / (n - 1)) - 1
+    present = naive_sum(m / (1 + finance) ** i for i, m in enumerate(negatives) if m)
+    if present == 0:
+        raise FormulaError(DIV0)
+    ratio, periods = future / -present, n - 1
+    if periods == 0:
+        raise FormulaError(DIV0)
+    if ratio < 0 and periods % 2 == 0:
+        raise FormulaError(NUM)
+    return math.copysign(abs(ratio) ** (1 / periods), ratio) - 1
 
 
 @function("FVSCHEDULE")

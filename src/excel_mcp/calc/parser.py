@@ -4,11 +4,11 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import Token, TokenizerError
 from openpyxl.utils.cell import column_index_from_string
 
 from excel_mcp.calc.values import ERRORS, REF, UncalculableError, number_literal
+from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW
 from excel_mcp.structured import StructuredRef, parse_structured
 
@@ -143,7 +143,7 @@ def parse(formula: str) -> Node:
     if len(formula) > MAX_FORMULA_LENGTH:
         raise UncalculableError("formula too long")
     try:
-        tokens = _with_intersections(Tokenizer(formula).items)
+        tokens = _with_intersections(FormulaTokenizer(formula).items)
     except TokenizerError:
         raise UncalculableError("unparseable formula") from None
     parser = _Parser(tokens)
@@ -344,19 +344,18 @@ def _cells(sheets: tuple[str, ...], body: str) -> Ref | None:
         last = match.groups()[5:9] if match[5] else first
         return _ref(sheets, first, last)
     if match := _COLUMNS.fullmatch(body):
-        left, right = match[2], match[4]
-        relative = not (match[1] and match[3])
-        return Ref(
-            sheets,
-            None,
-            column_index_from_string(left.upper()),
-            None,
-            column_index_from_string(right.upper()),
-            relative,
+        left, right = sorted(
+            (
+                column_index_from_string(match[2].upper()),
+                column_index_from_string(match[4].upper()),
+            )
         )
-    if match := _ROWS.fullmatch(body):
         relative = not (match[1] and match[3])
-        return Ref(sheets, int(match[2]), None, int(match[4]), None, relative)
+        return Ref(sheets, None, left, None, right, relative)
+    if match := _ROWS.fullmatch(body):
+        top, bottom = sorted((int(match[2]), int(match[4])))
+        relative = not (match[1] and match[3])
+        return Ref(sheets, top, None, bottom, None, relative)
     return None
 
 

@@ -68,7 +68,9 @@ def capture(path: Path, workbook: Workbook, budget: int) -> None:
 
 
 def _capture(reader: Reader, workbook: Workbook) -> None:
-    main = next(r.target for r in reader.rels("") if r.type == REL_BASE + "officeDocument")
+    main = next((r.target for r in reader.rels("") if r.type == REL_BASE + "officeDocument"), None)
+    if main is None:
+        raise WorkbookError("The workbook package is missing an officeDocument relationship.")
     document = scan(reader.xml(main))
     state = PackageState(workbook=_workbook(reader, main, document))
     state.workbook.root_links = reader.links("", lambda rel: rel.type not in _ROOT_RELS)

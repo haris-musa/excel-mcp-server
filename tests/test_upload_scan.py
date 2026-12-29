@@ -505,6 +505,19 @@ def test_unsafe_links_are_removed_from_utf16_parts(sheet_encoding: str, rels_enc
     assert kept == encode_rels(_relationships(("rId2", "https://example.com/")).decode())
 
 
+def test_unsafe_link_with_undecodable_owner_raises_unsafe_formula_error() -> None:
+    rels = _relationships(("rId1", r"\\host\share\doc.pdf"))
+    owner = b'<?xml version="1.0" encoding="iso-8859-1"?><worksheet>\xe9</worksheet>'
+    content = _package(
+        [
+            ("xl/worksheets/sheet9.xml", owner),
+            ("xl/worksheets/_rels/sheet9.xml.rels", rels),
+        ]
+    )
+    with pytest.raises(UnsafeFormulaError, match="could not be decoded"):
+        upload_links.neutralise_links(content)
+
+
 def test_unsafe_shape_and_picture_links_are_removed_with_their_relationship() -> None:
     drawing = (
         f"<xdr:wsDr {_R} {_A} "
@@ -682,12 +695,13 @@ def test_power_query_parts_are_rejected_by_content_type_and_root() -> None:
     )
 
 
-def test_binary_parts_are_accepted_unless_declared_as_xml() -> None:
+@pytest.mark.parametrize("declared", ["application/x+xml", "application/xml; charset=utf-8"])
+def test_binary_parts_are_accepted_unless_declared_as_xml(declared: str) -> None:
     binary = b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 4
     _decode(_package([("xl/media/image1.png", binary)]))
     types = _base()["[Content_Types].xml"].replace(
         b"</Types>",
-        b'<Override PartName="/xl/media/image1.png" ContentType="application/x+xml"/></Types>',
+        f'<Override PartName="/xl/media/image1.png" ContentType="{declared}"/></Types>'.encode(),
     )
     content = _package([("xl/media/image1.png", binary)], {"[Content_Types].xml": types})
     assert "not valid XML" in _rejected(content)
@@ -1149,3 +1163,10 @@ async def test_a_strict_open_xml_workbook_is_refused_with_what_to_do(
     ]
     assert all("Strict Open XML" in message for message in messages), messages
     assert (files / "strict.xlsx").read_bytes() == content
+
+
+@pytest.mark.parametrize("encoding", ["unknown-charset", "shift_jis"])
+def test_a_part_in_an_unreadable_encoding_is_refused(encoding: str) -> None:
+    sheet = f'<?xml version="1.0" encoding="{encoding}"?><worksheet/>'.encode()
+    for part in ("xl/worksheets/sheet9.xml", "xl/worksheets/sheet9.bin"):
+        assert "encoding that cannot be read" in _rejected(_package([(part, sheet)]))

@@ -7,17 +7,18 @@ from typing import cast
 
 from openpyxl.cell.cell import Cell
 from openpyxl.styles.numbers import is_date_format, is_timedelta_format
-from openpyxl.utils.datetime import from_excel
+from openpyxl.utils.datetime import MAC_EPOCH, from_excel
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.calc.engine import Engine
+from excel_mcp.calc.numberformat import shows_date
 from excel_mcp.calc.values import MAX_ARRAY_CELLS, ExcelError, Scalar, UncalculableError
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.operations import cells
 from excel_mcp.operations.cells import RangeData
-from excel_mcp.operations.comparison import FormulaResults
+from excel_mcp.operations.comparison import FormulaResults, date_epoch
 from excel_mcp.operations.spill import is_free
 from excel_mcp.refs import CellRange, cell_name, parse_range
 from excel_mcp.values import CellValue, to_json
@@ -210,7 +211,7 @@ def _fill(
                     _fill_spill(engine, cast(Cell, cell), data, area, errors)
                 else:
                     result = engine.calculate(target, row, col)
-                    _put_result(data, area, (row, col), result, cell.number_format, errors)
+                    _put_result(data, area, (row, col), result, cast(Cell, cell), errors)
             except UncalculableError as reason:
                 unresolved[cell_name(row, col)] = str(reason)
     if unresolved:
@@ -268,7 +269,7 @@ def _fill_spill(
     if parse_range(formula.ref).size > 1:
         # A legacy array formula: the other cells of its range hold their own results.
         first = grid.rows[0][0]
-        _put_result(data, area, (anchor.row, anchor.column), first, anchor.number_format, errors)
+        _put_result(data, area, (anchor.row, anchor.column), first, anchor, errors)
         return
     spilled = CellRange(
         anchor.row, anchor.column, anchor.row + grid.height - 1, anchor.column + grid.width - 1
@@ -278,14 +279,14 @@ def _fill_spill(
     if not is_free(sheet, spilled, anchor):
         if _inside(area, anchor.row, anchor.column):
             at, spill = (anchor.row, anchor.column), ExcelError("#SPILL!")
-            _put_result(data, area, at, spill, anchor.number_format, errors)
+            _put_result(data, area, at, spill, anchor, errors)
         return
     for row_offset, line in enumerate(grid.rows):
         for col_offset, item in enumerate(line):
             row, col = anchor.row + row_offset, anchor.column + col_offset
             first_cell = row_offset == col_offset == 0
             if _inside(area, row, col) and (first_cell or _stored(data, area, row, col) is None):
-                _put_result(data, area, (row, col), item, anchor.number_format, errors)
+                _put_result(data, area, (row, col), item, anchor, errors)
 
 
 def _inside(area: CellRange, row: int, col: int) -> bool:
@@ -297,12 +298,14 @@ def _put_result(
     area: CellRange,
     at: tuple[int, int],
     result: Scalar,
-    number_format: str,
+    formula: Cell,
     errors: set[str],
 ) -> None:
+    """Show a result of the cell ``formula``, in whose number format it is a date or a number."""
     if isinstance(result, ExcelError):
         errors.add(cell_name(*at))
-    _put(data, area, *at, _json(result, number_format))
+    epoch = date_epoch(cast(Worksheet, formula.parent))
+    _put(data, area, *at, _json(result, formula.number_format, epoch))
 
 
 def _put(data: RangeData, area: CellRange, row: int, col: int, value: CellValue) -> None:
@@ -315,12 +318,15 @@ def _put(data: RangeData, area: CellRange, row: int, col: int, value: CellValue)
     line[col - area.min_col] = value
 
 
-def _json(result: Scalar, number_format: str) -> CellValue:
+def _json(result: Scalar, number_format: str, epoch: dt.datetime) -> CellValue:
     if isinstance(result, ExcelError):
         return result.code
-    if isinstance(result, bool | str):
+    if result is None or isinstance(result, bool | str):
         return result
     if is_date_format(number_format):
-        return to_json(from_excel(result, timedelta=is_timedelta_format(number_format)))
+        if epoch == MAC_EPOCH and 0 <= result < 1 and shows_date(result, number_format):
+            # The first day of 1904, which from_excel takes for a time without a date.
+            return to_json(epoch + dt.timedelta(milliseconds=round(result * 86_400_000)))
+        return to_json(from_excel(result, epoch, timedelta=is_timedelta_format(number_format)))
     number = float(f"{result:.15g}")
     return int(number) if number == int(number) and abs(number) < 1e15 else number
