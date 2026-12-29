@@ -2,11 +2,12 @@
 
 import datetime as dt
 import logging
+import re
 from contextlib import suppress
 from typing import cast
 
 from openpyxl.cell.cell import Cell
-from openpyxl.styles.numbers import is_date_format, is_datetime, is_timedelta_format
+from openpyxl.styles.numbers import is_date_format, is_timedelta_format
 from openpyxl.utils.datetime import MAC_EPOCH, from_excel
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 from openpyxl.worksheet.formula import ArrayFormula
@@ -26,6 +27,9 @@ from excel_mcp.workspace import Workspace, get_sheet, get_streamed_sheet
 logger = logging.getLogger(__name__)
 
 MAX_LISTED = 20
+
+# Quoted, escaped, padding and fill characters and [colours], but not elapsed times such as [h].
+_NO_CODES = re.compile(r'"[^"]*"|\\.|_.|\*.|\[(?![hms]+\])[^\]]*\]', re.IGNORECASE)
 
 
 def read_calculated(
@@ -323,9 +327,15 @@ def _json(result: Scalar, number_format: str, epoch: dt.datetime) -> CellValue:
     if result is None or isinstance(result, bool | str):
         return result
     if is_date_format(number_format):
-        if epoch == MAC_EPOCH and 0 <= result < 1 and is_datetime(number_format) != "time":
+        if epoch == MAC_EPOCH and 0 <= result < 1 and _shows_a_date(number_format):
             # The first day of 1904, which from_excel takes for a time without a date.
             return to_json(epoch + dt.timedelta(milliseconds=round(result * 86_400_000)))
         return to_json(from_excel(result, epoch, timedelta=is_timedelta_format(number_format)))
     number = float(f"{result:.15g}")
     return int(number) if number == int(number) and abs(number) < 1e15 else number
+
+
+def _shows_a_date(number_format: str) -> bool:
+    """Whether a date format shows a day, month or year; ``m`` beside hours or seconds is minutes."""
+    codes = _NO_CODES.sub("", number_format).lower()
+    return "d" in codes or "y" in codes or not ("h" in codes or "s" in codes)
