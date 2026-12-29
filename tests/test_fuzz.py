@@ -17,8 +17,7 @@ import pytest
 from mcp import Client
 from mcp.types import TextContent
 
-from excel_mcp.config import Settings
-from excel_mcp.server import create_server
+from tests.conftest import server_for
 from tests.fuzz_support import (
     DAMAGE,
     FIXTURES,
@@ -82,7 +81,7 @@ async def test_every_tool_survives_nasty_arguments(
     files = sample_files(work)
     name = "book" + workbook.suffix
     sheets = sheet_names(workbook)
-    server = create_server(Settings(allowed_dirs=[work], allow_vba_write=True))
+    server = server_for([work], allow_vba_write=True)
     failures: list[str] = []
     gc.collect()
     gc.freeze()  # the collections below then only look at what the calls left behind

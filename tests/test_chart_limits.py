@@ -7,9 +7,8 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from excel_mcp.config import Limits, Settings
-from excel_mcp.server import create_server
-from tests.conftest import ToolCall, error_text
+from excel_mcp.config import Limits
+from tests.conftest import ToolCall, error_text, server_for
 
 pytestmark = pytest.mark.anyio
 
@@ -18,8 +17,7 @@ BIG = "A1:XFD1048576"
 
 @pytest.fixture
 async def small(files: Path) -> AsyncIterator[Client]:
-    settings = Settings(allowed_dirs=[files], limits=Limits(max_cells=200))
-    async with Client(create_server(settings)) as client:
+    async with Client(server_for([files], limits=Limits(max_cells=200))) as client:
         yield client
 
 
@@ -59,8 +57,7 @@ async def test_explicit_series_and_categories_are_sized_too(small: Client, sampl
 
 
 async def test_the_series_count_is_checked_from_the_range(files: Path, sample: Path) -> None:
-    settings = Settings(allowed_dirs=[files], limits=Limits(max_cells=100_000))
-    async with Client(create_server(settings)) as client:
+    async with Client(server_for([files], limits=Limits(max_cells=100_000))) as client:
         failed, message, seconds = await _chart(
             client, chart_type="column", source="A1:C300", series_in="rows"
         )
@@ -70,8 +67,7 @@ async def test_the_series_count_is_checked_from_the_range(files: Path, sample: P
 
 
 async def test_a_chart_at_the_series_limit_is_created(files: Path, sample: Path) -> None:
-    settings = Settings(allowed_dirs=[files], limits=Limits(max_cells=100_000))
-    async with Client(create_server(settings)) as client:
+    async with Client(server_for([files], limits=Limits(max_cells=100_000))) as client:
         failed, message, _ = await _chart(
             client, chart_type="line", source="A1:C256", series_in="rows"
         )

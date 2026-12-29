@@ -24,9 +24,9 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run ruff format --check .
-      - run: uv run ruff check .
-      - run: uv run pyright
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync pyright
       - name: Audit dependencies
         run: |
           uv export --frozen --no-dev --no-emit-project -o requirements.txt
@@ -42,14 +42,18 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      # Every Python on Linux; the oldest and newest on Windows; macOS runners are scarce.
+      # Every Python on Linux; the oldest and newest on Windows (2 shards to match Linux/macOS
+      # wall time); macOS runners are scarce, so only one macOS job.
       matrix:
         os: [ubuntu-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14"]
+        shard: ["1/1"]
         include:
-          - { os: windows-latest, python-version: "3.11" }
-          - { os: windows-latest, python-version: "3.14" }
-          - { os: macos-latest, python-version: "3.14" }
+          - { os: windows-latest, python-version: "3.11", shard: "1/2" }
+          - { os: windows-latest, python-version: "3.11", shard: "2/2" }
+          - { os: windows-latest, python-version: "3.14", shard: "1/2" }
+          - { os: windows-latest, python-version: "3.14", shard: "2/2" }
+          - { os: macos-latest, python-version: "3.14", shard: "1/1" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,7 +63,10 @@ jobs:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
       - run: uv sync --locked
-      - run: uv run pytest -n auto
+      - name: Run tests
+        env:
+          TEST_SHARD: ${{ matrix.shard }}
+        run: uv run --no-sync pytest -n auto --dist worksteal
 
   # openpyxl writes XML through lxml when it is installed, as it is in many users'
   # environments, and that XML is formatted differently.
@@ -76,7 +83,7 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run --with lxml pytest -n auto
+      - run: uv run --no-sync --with lxml pytest -n auto --dist worksteal
 
   docker:
     runs-on: ubuntu-latest
@@ -90,9 +97,9 @@ jobs:
       - name: Start the container and check that it requires the token
         run: |
           docker run -d --name excel -p 8017:8017 -e EXCEL_MCP_AUTH_TOKEN=ci-token excel-mcp-server
-          for attempt in $(seq 1 30); do
+          for attempt in $(seq 1 150); do
             curl -s -o /dev/null http://127.0.0.1:8017/mcp && break
-            sleep 1
+            sleep 0.2
           done
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8017/mcp)" = 401
       - if: always()

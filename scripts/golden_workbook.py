@@ -35,6 +35,8 @@ def build_workbook(
     formulas: list[str],
     hidden_rows: dict[str, list[int]],
     tables: list[dict[str, Any]],
+    *,
+    start: int = 0,
 ) -> None:
     """Write the inputs and the formulas into 'Cases' column A, as the server would."""
     workbook = Workbook()
@@ -50,7 +52,7 @@ def build_workbook(
         create_table(workbook, sheet, table["range"], table["name"], options, MAX_CELLS)
     cases = workbook["Cases"]
     for index, formula in enumerate(formulas):
-        write_range(cases, f"A{case_row(index)}", [[formula]], [], MAX_CELLS)  # pyright: ignore[reportArgumentType]
+        write_range(cases, f"A{case_row(start + index)}", [[formula]], [], MAX_CELLS)  # pyright: ignore[reportArgumentType]
     for title, rows_hidden in hidden_rows.items():
         for row in rows_hidden:
             workbook[title].row_dimensions[row].hidden = True
@@ -59,8 +61,8 @@ def build_workbook(
     save_atomically(workbook, path, Limits())
 
 
-def calculate_cases(path: Path, count: int, *, lazy: bool = False) -> list[object]:
-    """The calculator's value for each of the first ``count`` cases, or None if uncalculated.
+def calculate_cases(path: Path, count: int, *, lazy: bool = False, start: int = 0) -> list[object]:
+    """The calculator's value for ``count`` cases from ``start``, or None if uncalculated.
 
     ``lazy`` loads the workbook's cells row by row as the calculation asks for them.
     """
@@ -77,7 +79,7 @@ def calculate_cases(path: Path, count: int, *, lazy: bool = False) -> list[objec
     results: list[object] = []
     for index in range(count):
         try:
-            value = engine.calculate(sheet, case_row(index), 1)
+            value = engine.calculate(sheet, case_row(start + index), 1)
         except UncalculableError:
             results.append(None)
             continue

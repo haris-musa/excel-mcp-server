@@ -8,15 +8,14 @@ from mcp import Client
 from openpyxl import load_workbook
 from PIL import Image
 
-from excel_mcp.config import Limits, Settings
-from excel_mcp.server import create_server
-from tests.conftest import error_text
+from excel_mcp.config import Limits
+from tests.conftest import error_text, server_for
 
 pytestmark = pytest.mark.anyio
 
 
 async def _error(files: Path, limits: Limits, tool: str, **arguments: object) -> str:
-    async with Client(create_server(Settings(allowed_dirs=[files], limits=limits))) as client:
+    async with Client(server_for([files], limits=limits)) as client:
         result = await client.call_tool(tool, arguments)
     assert result.is_error
     return error_text(result)

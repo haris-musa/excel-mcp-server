@@ -12,12 +12,11 @@ from openpyxl.comments import Comment
 
 from excel_mcp import cell_budget, lazy_edit
 from excel_mcp.cell_budget import CellBudget
-from excel_mcp.config import Limits, Settings
+from excel_mcp.config import Limits
 from excel_mcp.errors import LimitExceededError
 from excel_mcp.lazy_source import split_sheet
 from excel_mcp.lazy_workbook import LazyCells
-from excel_mcp.server import create_server
-from tests.conftest import error_text, lazily
+from tests.conftest import error_text, lazily, server_for
 
 pytestmark = pytest.mark.anyio
 
@@ -93,8 +92,8 @@ def big(request: pytest.FixtureRequest, files: Path, monkeypatch: pytest.MonkeyP
 
 
 async def call(files: Path, tool: str, limit: int, **arguments: object) -> tuple[bool, str]:
-    settings = Settings(allowed_dirs=[files], limits=Limits(max_loaded_cells=limit))
-    async with Client(create_server(settings)) as client:
+    server = server_for([files], limits=Limits(max_loaded_cells=limit))
+    async with Client(server) as client:
         result = await client.call_tool(tool, arguments)
     return result.is_error, error_text(result)
 

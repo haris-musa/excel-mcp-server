@@ -61,7 +61,7 @@ Use **`uv`** for everything: environments, running, locking, building. Do not us
 
 ```bash
 uv sync                       # install project + dev dependencies
-uv run pytest -n auto         # tests, on every core
+uv run pytest -n auto --dist worksteal  # tests, on every core
 uv run ruff check --fix . ; uv run ruff format .     # lint + format
 uv run pyright                # type check (or the checker configured in pyproject.toml)
 uv run excel-mcp-server stdio # run locally
