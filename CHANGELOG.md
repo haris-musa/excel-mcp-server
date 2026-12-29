@@ -6,13 +6,6 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- `COUNTIF`, `COUNTIFS`, `SUMIFS`, `AVERAGEIFS`, `MINIFS` and `MAXIFS` match error criteria such as
-  `#N/A` and `1/0` as Excel does. They returned the criterion's error. All conditional functions
-  return the error of a range such as `#REF!`, where `SUMIF` and `AVERAGEIF` gave `#VALUE!`
-  (#436 by @xqnode).
-
 ## [2.6.4] - 2026-12-29
 
 ### Security
@@ -62,6 +55,14 @@ All notable changes to this project are documented here. The format follows
 - `BITLSHIFT`, and `BITRSHIFT` with a negative shift, overflow as in Excel: a result of 2^48 or more
   is `#NUM!`, and a shift of 49 to 53 bits, or of 0, gives 0. Some gave a wrapped number, or the
   other of the two (#431 by @xqnode).
+- `COUNTIF`, `COUNTIFS`, `SUMIFS`, `AVERAGEIFS`, `MINIFS` and `MAXIFS` match error criteria such as
+  `#N/A` and `1/0` as Excel does. They returned the criterion's error. All conditional functions
+  return the error of a range such as `#REF!`, where `SUMIF` and `AVERAGEIF` gave `#VALUE!`
+  (#436 by @xqnode).
+- `PV`, `FV`, `PMT`, `IPMT`, `PPMT` and `MIRR` give Excel's `#NUM!` or `#DIV/0!` for rates of -100%
+  and less. Some of these results made `read_range` fail, others were wrong numbers or left without
+  a result. `IPMT` and `PPMT` accept a last period that is only partly in the term (#437 by
+  @xqnode).
 
 ## [2.6.3] - 2026-12-28
 

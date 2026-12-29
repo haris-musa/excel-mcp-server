@@ -23,20 +23,29 @@ from excel_mcp.calc.values import (
 )
 
 
+def _growth(rate: float, nper: float) -> float:
+    base = 1 + rate
+    if (base < 0 and not nper.is_integer()) or base == nper == 0:
+        raise FormulaError(NUM)
+    if base == 0 and nper < 0:
+        raise FormulaError(DIV0)
+    return base**nper
+
+
 def _fv(rate: float, nper: float, pmt: float, pv: float, due: int) -> float:
     if rate == 0:
         return -(pv + pmt * nper)
-    growth = (1 + rate) ** nper
+    growth = _growth(rate, nper)
     return -(pv * growth + pmt * (1 + rate * due) * (growth - 1) / rate)
 
 
 def _pmt(rate: float, nper: float, pv: float, fv: float, due: int) -> float:
-    if nper == 0:
+    if nper == 0 or rate <= -1:
         raise FormulaError(NUM)
     if rate == 0:
         return -(pv + fv) / nper
-    growth = (1 + rate) ** nper
-    return -(pv * growth + fv) * rate / ((1 + rate * due) * (growth - 1))
+    exponent = nper * math.log1p(rate)  # 1 + rate would lose the digits of a tiny rate
+    return (pv + fv * math.exp(-exponent)) * rate / ((1 + rate * due) * math.expm1(-exponent))
 
 
 def _type(value: Scalar) -> int:
@@ -59,7 +68,9 @@ def pv(rate: Scalar, nper: Scalar, pmt: Scalar, fv: Scalar = 0, type_: Scalar = 
     )
     if r == 0:
         return -(future + payment * n)
-    growth = (1 + r) ** n
+    growth = _growth(r, n)
+    if growth == 0:
+        raise FormulaError(DIV0)
     return -(future + payment * (1 + r * due) * (growth - 1) / r) / growth
 
 
@@ -79,12 +90,14 @@ def nper(rate: Scalar, pmt: Scalar, pv: Scalar, fv: Scalar = 0, type_: Scalar = 
     )
     if r == 0:
         if payment == 0:
-            raise FormulaError(NUM)
+            raise FormulaError(DIV0)
         return -(present + future) / payment
     boost = payment * (1 + r * due)
     numerator, denominator = boost - future * r, boost + present * r
     if denominator == 0 or numerator / denominator <= 0 or r <= -1:
         raise FormulaError(NUM)
+    if 1 + r == 1:
+        raise FormulaError(DIV0)
     return math.log(numerator / denominator) / math.log(1 + r)
 
 
@@ -122,7 +135,7 @@ def rate_(
                 + payment * (1 + r * due) * math.expm1(exponent) / r
                 + future
             )
-        growth = (1 + r) ** n
+        growth = _growth(r, n)
         return present * growth + payment * (1 + r * due) * (growth - 1) / r + future
 
     return newton(balance, start)
@@ -167,16 +180,16 @@ def _loan(
     rate: Scalar, per: Scalar, nper: Scalar, pv: Scalar, fv: Scalar, type_: Scalar
 ) -> tuple[float, float, float, float, float, int]:
     r, p, n = to_number(rate), to_number(per), to_number(nper)
-    if p < 1 or p > n:
+    if p < 1 or p >= n + 1:
         raise FormulaError(NUM)
     return r, p, n, to_number(pv), to_number(fv), _type(type_)
 
 
 def _interest(r: float, per: float, n: float, present: float, future: float, due: int) -> float:
+    if due and per == 1:
+        return 0.0
     payment = _pmt(r, n, present, future, due)
     if due:
-        if per == 1:
-            return 0.0
         return (_fv(r, per - 2, payment, present, 1) - payment) * r
     return _fv(r, per - 1, payment, present, 0) * r
 
@@ -304,11 +317,18 @@ def mirr(values: Value, finance_rate: Value, reinvest_rate: Value) -> float:
     n = len(flows)
     positives = [f if f > 0 else 0.0 for f in flows]
     negatives = [f if f < 0 else 0.0 for f in flows]
-    if not any(positives) or not any(negatives):
+    if reinvest == -1 or (finance == -1 and any(negatives[1:])):
         raise FormulaError(DIV0)
     future = naive_sum(p * (1 + reinvest) ** (n - 1 - i) for i, p in enumerate(positives))
-    present = naive_sum(m / (1 + finance) ** i for i, m in enumerate(negatives))
-    return (future / -present) ** (1 / (n - 1)) - 1
+    present = naive_sum(m / (1 + finance) ** i for i, m in enumerate(negatives) if m)
+    if present == 0:
+        raise FormulaError(DIV0)
+    ratio, periods = future / -present, n - 1
+    if periods == 0:
+        raise FormulaError(DIV0)
+    if ratio < 0 and periods % 2 == 0:
+        raise FormulaError(NUM)
+    return math.copysign(abs(ratio) ** (1 / periods), ratio) - 1
 
 
 @function("FVSCHEDULE")
