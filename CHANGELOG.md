@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `COUNTIF`, `COUNTIFS`, `SUMIFS`, `AVERAGEIFS`, `MINIFS` and `MAXIFS` match error criteria such as
+  `#N/A` and `1/0` as Excel does. They returned the criterion's error. All conditional functions
+  return the error of a range such as `#REF!`, where `SUMIF` and `AVERAGEIF` gave `#VALUE!`
+  (#436 by @xqnode).
+
 ## [2.6.4] - 2026-12-29
 
 ### Security
