@@ -10,10 +10,9 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.calc import engine
-from excel_mcp.config import Limits, Settings
+from excel_mcp.config import Limits
 from excel_mcp.operations import replace, text_split
-from excel_mcp.server import create_server
-from tests.conftest import error_text
+from tests.conftest import error_text, server_for
 
 pytestmark = pytest.mark.anyio
 
@@ -30,7 +29,7 @@ def make(files: Path, name: str, rows: list[list[Any]]) -> Path:
 
 
 async def call(files: Path, limits: Limits, tool: str, **arguments: Any) -> tuple[bool, str, Any]:
-    async with Client(create_server(Settings(allowed_dirs=[files], limits=limits))) as client:
+    async with Client(server_for([files], limits=limits)) as client:
         result = await client.call_tool(tool, arguments)
     return result.is_error, error_text(result), result.structured_content
 

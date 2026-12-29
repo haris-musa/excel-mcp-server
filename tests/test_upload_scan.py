@@ -1,5 +1,6 @@
 import base64
 import codecs
+import functools
 import io
 import re
 import sys
@@ -27,6 +28,7 @@ pytestmark = pytest.mark.anyio
 LIMITS = Limits()
 
 
+@functools.lru_cache(maxsize=1)
 def _base() -> dict[str, bytes]:
     buffer = io.BytesIO()
     Workbook().save(buffer)

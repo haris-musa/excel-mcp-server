@@ -9,9 +9,7 @@ import pytest
 from mcp import Client
 from openpyxl import load_workbook
 
-from excel_mcp.config import Settings
-from excel_mcp.server import create_server
-from tests.conftest import ToolCall
+from tests.conftest import ToolCall, server_for
 from tests.package_support import read_parts
 
 pytestmark = pytest.mark.anyio
@@ -25,7 +23,7 @@ def _core(path: Path) -> str:
 
 
 async def test_importing_a_macro_workbook_as_xlsx_drops_the_macros(files: Path) -> None:
-    async with Client(create_server(Settings(allowed_dirs=[files], allow_vba_write=True))) as c:
+    async with Client(server_for([files], allow_vba_write=True)) as c:
         await c.call_tool("create_workbook", {"path": "macro.xlsm"})
         encoded = base64.b64encode((files / "macro.xlsm").read_bytes()).decode()
         for name in ("plain.xlsx", "kept.xlsm"):

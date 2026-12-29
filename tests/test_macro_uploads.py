@@ -6,9 +6,7 @@ from pathlib import Path
 import pytest
 from mcp import Client
 
-from excel_mcp.config import Settings
-from excel_mcp.server import create_server
-from tests.conftest import ToolCall
+from tests.conftest import ToolCall, server_for
 from tests.package_support import read_parts
 
 pytestmark = pytest.mark.anyio
@@ -49,8 +47,7 @@ async def test_macros_are_dropped_from_uploads_to_plain_workbooks(
 
 
 async def test_macro_uploads_are_stored_when_vba_writing_is_allowed(files: Path) -> None:
-    settings = Settings(allowed_dirs=[files], allow_vba_write=True)
-    async with Client(create_server(settings)) as client:
+    async with Client(server_for([files], allow_vba_write=True)) as client:
         result = await client.call_tool(
             "import_workbook",
             {"path": "ok.xlsm", "content_base64": _encoded(FIXTURES / "macro01.xlsm")},

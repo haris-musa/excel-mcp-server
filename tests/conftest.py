@@ -1,3 +1,7 @@
+import dataclasses
+import functools
+import io
+import os
 from collections.abc import AsyncIterator, Callable, Coroutine, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -5,12 +9,16 @@ from typing import Any
 
 import pytest
 from mcp import Client
+from mcp.server import MCPServer
 from mcp.types import CallToolResult, TextContent
 from openpyxl import Workbook
 
+import excel_mcp.server as server_module
 from excel_mcp import lazy_edit, lazy_workbook
-from excel_mcp.config import Settings
+from excel_mcp.config import Limits, Settings
+from excel_mcp.paths import PathPolicy
 from excel_mcp.server import create_server
+from excel_mcp.workspace import Workspace
 
 ToolCall = Callable[..., Coroutine[Any, Any, Any]]
 
@@ -31,6 +39,12 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         action="store_true",
         help="Run every test with all sheets taken through the large-sheet path.",
     )
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    """Keep the part of the tests that CI asks for, such as 1/2."""
+    part, total = os.environ.get("TEST_SHARD", "1/1").split("/")
+    items[:] = items[int(part) - 1 :: int(total)]
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -70,9 +84,8 @@ def files(tmp_path: Path) -> Path:
     return directory
 
 
-@pytest.fixture
-def sample(files: Path) -> Path:
-    """A workbook with a small sales table on 'Data' and an empty 'Report' sheet."""
+@functools.lru_cache(maxsize=1)
+def _sample_bytes() -> bytes:
     workbook = Workbook()
     sheet = workbook.worksheets[0]
     sheet.title = "Data"
@@ -85,14 +98,67 @@ def sample(files: Path) -> Path:
     ]:
         sheet.append(row)
     workbook.create_sheet("Report")
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
+
+
+@pytest.fixture
+def sample(files: Path) -> Path:
+    """A workbook with a small sales table on 'Data' and an empty 'Report' sheet."""
     path = files / "sales.xlsx"
-    workbook.save(path)
+    path.write_bytes(_sample_bytes())
     return path
+
+
+class _ReusableServer:
+    """One MCPServer per worker whose workspace is re-pointed at each test's own folder."""
+
+    def __init__(self, *, allow_vba_write: bool = False) -> None:
+        captured: list[Workspace] = []
+        original = server_module.Workspace  # pyright: ignore[reportPrivateImportUsage]
+
+        def capture(*args: Any, **kwargs: Any) -> Workspace:
+            workspace = original(*args, **kwargs)
+            captured.append(workspace)
+            return workspace
+
+        with pytest.MonkeyPatch.context() as context:
+            context.setattr(server_module, "Workspace", capture)
+            self.settings = Settings(allow_vba_write=allow_vba_write)
+            self.server = create_server(self.settings)
+        assert len(captured) == 1
+        self.workspace = captured[0]
+
+    def configure(self, allowed_dirs: list[Path], limits: Limits | None = None) -> MCPServer:
+        paths = PathPolicy(allowed_dirs)
+        self.workspace.paths = paths
+        target_limits = limits or Limits()
+        # Mutate in place because csv_tools and data_tools bind workspace.limits at register time.
+        for item in dataclasses.fields(Limits):
+            object.__setattr__(self.workspace.limits, item.name, getattr(target_limits, item.name))
+        self.server._lowlevel_server.instructions = server_module._instructions(  # pyright: ignore[reportPrivateUsage]
+            self.settings, paths, None
+        )
+        return self.server
+
+
+@functools.lru_cache(maxsize=4)
+def _reusable_server(allow_vba_write: bool, custom_limits: bool) -> _ReusableServer:
+    del custom_limits
+    return _ReusableServer(allow_vba_write=allow_vba_write)
+
+
+def server_for(
+    allowed_dirs: list[Path], *, limits: Limits | None = None, allow_vba_write: bool = False
+) -> MCPServer:
+    """A worker-reused server configured for this test's allowed directories and limits."""
+    return _reusable_server(allow_vba_write, limits is not None).configure(allowed_dirs, limits)
 
 
 @pytest.fixture
 async def client(files: Path) -> AsyncIterator[Client]:
-    server = create_server(Settings(allowed_dirs=[files]))
+    server = server_for([files])
     async with Client(server) as connected:
         yield connected
 

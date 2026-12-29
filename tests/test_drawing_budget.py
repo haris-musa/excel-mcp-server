@@ -1,6 +1,7 @@
 """Charts and pictures count towards the cells a workbook may load, each time they are repeated."""
 
 import base64
+import functools
 import io
 import re
 import zipfile
@@ -15,9 +16,8 @@ from openpyxl.drawing.image import Image
 from openpyxl.worksheet.worksheet import Worksheet
 from PIL import Image as Picture
 
-from excel_mcp.config import Limits, Settings
-from excel_mcp.server import create_server
-from tests.conftest import error_text, lazily
+from excel_mcp.config import Limits
+from tests.conftest import error_text, lazily, server_for
 
 pytestmark = pytest.mark.anyio
 
@@ -42,6 +42,7 @@ def _picture() -> Image:
     return Image(buffer)
 
 
+@functools.lru_cache(maxsize=16)
 def _workbook(kind: str, repeats: int) -> bytes:
     """A workbook whose one drawing shows its one chart or picture ``repeats`` times."""
     workbook = Workbook()
@@ -69,8 +70,8 @@ def _workbook(kind: str, repeats: int) -> bytes:
 
 
 async def _call(files: Path, tool: str, **arguments: object) -> tuple[bool, str]:
-    settings = Settings(allowed_dirs=[files], limits=Limits(max_loaded_cells=LIMIT))
-    async with Client(create_server(settings)) as client:
+    server = server_for([files], limits=Limits(max_loaded_cells=LIMIT))
+    async with Client(server) as client:
         result = await client.call_tool(tool, arguments)
     return result.is_error, error_text(result)
 
