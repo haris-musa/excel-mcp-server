@@ -5,12 +5,14 @@ from openpyxl.worksheet.worksheet import Worksheet
 from pydantic import BaseModel
 
 from excel_mcp.calc.cells import CellKey, constant
+from excel_mcp.calc.dateparts import date_system
 from excel_mcp.calc.dependencies import Dependents, Rect, precedents
 from excel_mcp.calc.engine import Engine
 from excel_mcp.calc.solver import seek
 from excel_mcp.calc.steps import shown
 from excel_mcp.calc.values import Scalar, UncalculableError
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
+from excel_mcp.operations.comparison import date_epoch
 from excel_mcp.refs import CellRange, parse_cell
 from excel_mcp.workspace import Workspace, get_sheet
 
@@ -115,7 +117,8 @@ def _input(sheet: Worksheet, row: int, col: int, name: str) -> tuple[Cell, float
         raise InvalidArgumentError(
             f"{name} holds a formula; Goal Seek changes a constant. Pick an input cell."
         )
-    value = constant(cell)
+    with date_system(date_epoch(sheet)):
+        value = constant(cell)
     if value is None:
         return cell, 0.0
     if isinstance(value, bool) or not isinstance(value, int | float):

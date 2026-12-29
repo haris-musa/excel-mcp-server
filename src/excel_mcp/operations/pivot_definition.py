@@ -1,5 +1,6 @@
 """The PivotTable definition Excel reads: its fields, axes, filters and values."""
 
+import datetime as dt
 from dataclasses import dataclass
 from typing import Literal
 
@@ -267,9 +268,9 @@ def data_field_extensions(plan: Definition) -> dict[int, str]:
     }
 
 
-def date_filter(field: int, period: DatePeriod, number: int) -> PivotFilter:
+def date_filter(field: int, period: DatePeriod, number: int, epoch: dt.datetime) -> PivotFilter:
     """The "between" date filter Excel writes for a date range."""
-    first, last = str(int(to_excel(period.start))), str(int(to_excel(period.end)))
+    first, last = (str(int(to_excel(day, epoch))) for day in (period.start, period.end))
     return PivotFilter(
         fld=field,
         type="dateBetween",

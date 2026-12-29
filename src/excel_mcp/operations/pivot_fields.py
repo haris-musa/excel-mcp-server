@@ -7,7 +7,7 @@ from excel_mcp.calc.values import ERROR_NUMBERS, ExcelError
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.pivot_groups import Grouping, group_dates, group_numbers
 from excel_mcp.operations.pivot_options import PivotField
-from excel_mcp.operations.pivot_source import EPOCH, Column, Source, Value
+from excel_mcp.operations.pivot_source import Column, Source, Value, is_time
 
 
 @dataclass(frozen=True)
@@ -192,7 +192,10 @@ def _date_fields(setup: FieldSetup, index: int, column: Column, option: PivotFie
             f"Field {column.name!r} cannot be grouped by date, as in Excel: it must hold only "
             "dates, with no blanks."
         )
-    if any(isinstance(value, dt.datetime) and value < GROUPABLE_FROM for value in column.values):
+    if any(
+        isinstance(value, dt.datetime) and (value < GROUPABLE_FROM or is_time(value))
+        for value in column.values
+    ):
         raise InvalidArgumentError(
             f"Field {column.name!r} holds times or durations, which cannot be grouped by date."
         )
@@ -267,7 +270,7 @@ def item_text(label: Value) -> str:
             return "(blank)"
         case bool():
             return "TRUE" if label else "FALSE"
-        case dt.datetime() if label.date() == EPOCH.date():
+        case dt.datetime() if is_time(label):
             return label.time().isoformat()
         case dt.datetime() if label.time() == dt.time():
             return label.date().isoformat()

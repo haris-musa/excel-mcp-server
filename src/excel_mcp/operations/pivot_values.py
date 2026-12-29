@@ -93,7 +93,7 @@ class Aggregator:
             return None
         if error:
             return error
-        numbers = _numbers(present)
+        numbers = _numbers(present, self.source.epoch)
         match spec.function:
             case "sum":
                 return sum(numbers)
@@ -133,17 +133,17 @@ class Aggregator:
             error = self._error(column, records, total, last=True)
             if error:
                 return error
-            return sum(_numbers(column.values[record] for record in records))
+            return sum(_numbers((column.values[r] for r in records), self.source.epoch))
 
         return self.evaluator.evaluate(calc, value_of)
 
 
-def _numbers(values: Iterable[Value]) -> list[float]:
+def _numbers(values: Iterable[Value], epoch: dt.datetime) -> list[float]:
     """The numbers among the values, with dates as serial numbers."""
     numbers: list[float] = []
     for value in values:
         if isinstance(value, dt.datetime):
-            numbers.append(serial(value))
+            numbers.append(serial(value, epoch))
         elif is_number(value):
             numbers.append(value)
     return numbers

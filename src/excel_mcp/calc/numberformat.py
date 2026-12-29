@@ -11,7 +11,9 @@ from fractions import Fraction
 
 from excel_mcp.calc.dateparts import (
     LAST_SERIAL,
+    calendar_shift,
     day_of_week,
+    is_serial,
     month_day_year,
     serial_clock,
     serial_day,
@@ -184,7 +186,7 @@ def format_value(value: float | str, fmt: str) -> str:
     negative = value < 0 and minus
     if kinds & {"date", "elapsed"}:
         lone = _lone_elapsed(section.items)
-        if value < 0 and not lone:
+        if value < 0 and not lone and not calendar_shift():  # 1904 shows a minus sign
             raise FormulaError(VALUE)
         _check_elapsed(section.items)
         return section.prefix + _date(value, section.items, lone, negative=value < 0)
@@ -520,10 +522,10 @@ def _date(value: float, items: list[Item], lone: bool = False, *, negative: bool
         hour, minute, second = serial_clock(abs(value))
         total = ((serial_day(abs(value)) * 24 + hour) * 60 + minute) * 60 + second
     days, seconds = divmod(total, 86400 * units)
-    if days > LAST_SERIAL and not lone:
+    if not is_serial(days) and not lone:
         raise FormulaError(VALUE)
     if lone:
-        days %= LAST_SERIAL + 1
+        days %= LAST_SERIAL - calendar_shift() + 1
     hour, rest = divmod(seconds, 3600 * units)
     minute, rest = divmod(rest, 60 * units)
     second, subsecond = divmod(rest, units)

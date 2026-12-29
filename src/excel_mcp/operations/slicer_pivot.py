@@ -200,7 +200,7 @@ def limit_dates(
     prepare(group, position)
     name = group[0].pivot.cache.cacheFields[position].name
     if not all(can_rebuild(c.pivot) for c in group):
-        _set_period(group, position, name, period)
+        _set_period(group, position, name, period, workbook.epoch)
         return _apply(workbook, group, lambda request: request, limits, results)
 
     def change(request):
@@ -212,7 +212,11 @@ def limit_dates(
 
 
 def _set_period(
-    group: list[Connected], position: int, name: str, period: tuple[dt.date, dt.date] | None
+    group: list[Connected],
+    position: int,
+    name: str,
+    period: tuple[dt.date, dt.date] | None,
+    epoch: dt.datetime,
 ) -> None:
     """Put the date filter on PivotTables that cannot be made again, as Excel stores it."""
     for connected in group:
@@ -222,7 +226,7 @@ def _set_period(
         ]
         if period:
             number = max((f.id or 0 for f in pivot.filters), default=0) + 1
-            pivot.filters.append(date_filter(position, DatePeriod(name, *period), number))
+            pivot.filters.append(date_filter(position, DatePeriod(name, *period), number, epoch))
 
 
 def _apply(workbook, group, change, limits, results) -> bool:
