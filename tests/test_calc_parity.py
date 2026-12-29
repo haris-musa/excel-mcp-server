@@ -430,6 +430,7 @@ def test_intl_workday_functions_read_weekend_mask_strings_from_cells() -> None:
         ('=WORKDAY(45658,5,"2025-01-02")', 45666),
         ("=WORKDAY(45658,0,NA())", 45658),
         ("=WORKDAY(-1,0)", "#NUM!"),
+        ("=WORKDAY(2958466,-1)", "#NUM!"),
         ("=WORKDAY(45658,-0.5)", 45657),  # rounded down
         ("=WORKDAY(45658,-0.5,NA())", "#N/A"),
         ("=WORKDAY.INTL(45658,-1.5,11)", 45656),

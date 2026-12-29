@@ -414,6 +414,7 @@ def _networkdays(start: Scalar, end: Scalar, mask: str, holidays: Value) -> floa
 
 def _workday(start: int, count: int, mask: str, skipped: set[int]) -> float:
     current, remaining = start, count
+    serial_to_date(start)
     step = 1 if remaining >= 0 else -1
     if abs(remaining) > _MAX_STEPS:
         raise UncalculableError("date range too long")
