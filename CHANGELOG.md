@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `NETWORKDAYS.INTL` and `WORKDAY.INTL` read weekend text such as `"0000011"` from a cell; it was
+  taken for the number 11. An error as the weekend gives the error it gives in Excel (#441 by
+  @xqnode).
+- `WORKDAY`, `NETWORKDAYS` and their `.INTL` forms accept holidays given as text, such as
+  `"2025-01-02"`, and give `#NUM!` for a holiday that is not a date.
 - Reversed whole-row (`5:2`) and whole-column (`C:A`) formula references (including through
   `INDIRECT`) are now normalized to ascending bounds like cell ranges (`B5:A1`), instead of
   evaluating to empty ranges (`0`) or leaving `ROW`/`COLUMN` uncalculated.

@@ -446,6 +446,75 @@ def test_financial_functions_at_unusual_rates_and_terms(formula: str, expected: 
     assert calculate(formula) == pytest.approx(expected, rel=1e-9)
 
 
+def test_intl_workday_functions_read_weekend_mask_strings_from_cells() -> None:
+    assert calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": "0000011"}) == 8
+    assert calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": "0000001"}) == 9
+    assert calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": "1000000"}) == 9
+    assert calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": "1111111"}) == 0
+    assert calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": 11}) == 9
+    assert (
+        calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": "00001"})
+        == "#VALUE!"
+    )
+    assert calculate("=WORKDAY.INTL(DATE(2025,1,1),5,A1)", {"A1": "0000011"}) == calculate(
+        '=WORKDAY.INTL(DATE(2025,1,1),5,"0000011")'
+    )
+    assert calculate("=WORKDAY.INTL(DATE(2025,1,1),5,A1)", {"A1": "1111111"}) == "#VALUE!"
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("=NETWORKDAYS.INTL(45658,45667,#N/A)", "#VALUE!"),
+        ("=NETWORKDAYS.INTL(45658,45667,1/0)", "#VALUE!"),
+        ("=NETWORKDAYS.INTL(45658,45667,A1)", "#NUM!"),
+        ("=NETWORKDAYS.INTL(#REF!,45667,#N/A)", "#VALUE!"),
+        ("=NETWORKDAYS.INTL(45658,#REF!,#N/A)", "#VALUE!"),
+        ("=NETWORKDAYS.INTL(45658,45667,#N/A,#REF!)", "#VALUE!"),
+        ("=NETWORKDAYS.INTL(45658,45667,9999,#REF!)", "#NUM!"),
+        ("=NETWORKDAYS.INTL(#REF!,45667,9999)", "#NUM!"),
+        ("=NETWORKDAYS.INTL(45658,45667,1,#REF!)", "#REF!"),
+        ('=NETWORKDAYS.INTL("x",45667,"bad")', "#VALUE!"),
+        ('=NETWORKDAYS.INTL("x",45667,9999)', "#NUM!"),
+        ('=NETWORKDAYS.INTL(45658,45667,"1111111",#REF!)', "#REF!"),
+        ("=WORKDAY.INTL(45658,5,#N/A)", "#NUM!"),
+        ('=WORKDAY.INTL(45658,5,9999,"45659")', "#NUM!"),
+        ('=WORKDAY.INTL(45658,5,1,"45659")', 45666),
+        ('=WORKDAY(45658,5,"2025-01-02")', 45666),
+        ("=WORKDAY(45658,0,NA())", 45658),
+        ("=WORKDAY(-1,0)", "#NUM!"),
+        ("=WORKDAY(2958466,-1)", "#NUM!"),
+        ("=WORKDAY(45658,-0.5)", 45657),  # rounded down
+        ("=WORKDAY(45658,-0.5,NA())", "#N/A"),
+        ("=WORKDAY.INTL(45658,-1.5,11)", 45656),
+        ("=WORKDAY.INTL(45658,0,9999,-1)", 45658),
+        ('=NETWORKDAYS.INTL(45658,45667,11,"45661")', 9),
+        ("=NETWORKDAYS.INTL(45658,45667,11,{45661})", 8),
+        ('=NETWORKDAYS.INTL(45658,45667,"0000110",45660)', 6),
+        ('=NETWORKDAYS.INTL(45667,45658,"0000110",45660)', -6),
+        ('=NETWORKDAYS.INTL(45658,45667,"0000110",{45660})', 7),
+        ('=NETWORKDAYS(45658,45667,{"45659","45660"})', 6),
+        ('=NETWORKDAYS(45658,45667,"abc")', "#VALUE!"),
+        ("=NETWORKDAYS(45658,45667,TRUE)", "#VALUE!"),
+        ("=NETWORKDAYS(45658,45667,-1)", "#NUM!"),
+        ("=NETWORKDAYS(45658,45667,3000000)", "#NUM!"),
+        ("=WORKDAY.INTL(45658,5,1/0)", "#NUM!"),
+        ("=WORKDAY.INTL(45658,5,A1)", "#NUM!"),
+        ("=WORKDAY.INTL(#REF!,5,#N/A)", "#REF!"),
+        ("=WORKDAY.INTL(45658,#REF!,#N/A)", "#REF!"),
+        ("=WORKDAY.INTL(45658,5,#N/A,#REF!)", "#REF!"),
+        ("=WORKDAY.INTL(45658,5,9999,#REF!)", "#REF!"),
+        ("=WORKDAY.INTL(#REF!,5,9999)", "#REF!"),
+        ("=WORKDAY.INTL(45658,5,1,#REF!)", "#REF!"),
+        ('=WORKDAY.INTL("x",5,"bad")', "#VALUE!"),
+        ('=WORKDAY.INTL("x",5,9999)', "#VALUE!"),
+        ('=WORKDAY.INTL(45658,5,"1111111",#REF!)', "#REF!"),
+    ],
+)
+def test_errors_in_intl_workday_arguments(formula: str, expected: str) -> None:
+    assert calculate(formula) == expected
+
+
 @pytest.mark.parametrize(
     ("formula", "expected"),
     [

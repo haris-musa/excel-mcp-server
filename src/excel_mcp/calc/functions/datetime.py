@@ -20,12 +20,13 @@ from excel_mcp.calc.values import (
     VALUE,
     ExcelError,
     FormulaError,
+    Grid,
     Scalar,
     UncalculableError,
     Value,
     date_to_serial,
-    is_number,
     parse_moment,
+    scalar,
     serial_to_date,
     to_int,
     to_number,
@@ -359,12 +360,16 @@ _WEEKENDS = {
 }  # fmt: skip
 
 
-def _weekend_mask(weekend: Scalar) -> str:
-    if isinstance(weekend, str):
-        if len(weekend) != 7 or set(weekend) - {"0", "1"}:
+def _weekend_mask(weekend: Value, error: ExcelError) -> str:
+    """``error`` replaces any error value given for the weekend."""
+    value = scalar(weekend)
+    if isinstance(value, ExcelError):
+        raise FormulaError(error)
+    if isinstance(value, str):
+        if len(value) != 7 or set(value) - {"0", "1"}:
             raise FormulaError(VALUE)
-        return weekend
-    code = to_int(weekend)
+        return value
+    code = to_int(value)
     if code not in _WEEKENDS:
         raise FormulaError(NUM)
     return _WEEKENDS[code]
@@ -373,13 +378,14 @@ def _weekend_mask(weekend: Scalar) -> str:
 def _holidays(value: Value) -> set[int]:
     found: set[int] = set()
     for item in flat([value]):
-        if isinstance(item, ExcelError):
-            raise FormulaError(item)
         if item is None:
             continue
-        if not is_number(item):
+        if isinstance(item, bool):
             raise FormulaError(VALUE)
-        found.add(int(item))  # pyright: ignore[reportArgumentType]
+        day = math.floor(to_number(item))
+        if not is_serial(day):
+            raise FormulaError(NUM)
+        found.add(day)
     return found
 
 
@@ -388,19 +394,27 @@ def _working(serial: int, mask: str, holidays: set[int]) -> bool:
 
 
 def _networkdays(start: Scalar, end: Scalar, mask: str, holidays: Value) -> float:
-    first, last = int(to_number(start)), int(to_number(end))
+    first, last = math.floor(to_number(start)), math.floor(to_number(end))
     skipped = _holidays(holidays)
     sign = 1
     if first > last:
         first, last, sign = last, first, -1
+    if first < 0:
+        raise FormulaError(NUM)
     if last - first > _MAX_STEPS:
         raise UncalculableError("date range too long")
-    return float(sign * sum(_working(n, mask, skipped) for n in range(first, last + 1)))
+    if isinstance(holidays, Grid):
+        return float(sign * sum(_working(n, mask, skipped) for n in range(first, last + 1)))
+    # Excel takes off a single holiday, unlike a list, when it is not on a Saturday or Sunday,
+    # whatever days the weekend has.
+    days = sum(_working(n, mask, set()) for n in range(first, last + 1))
+    taken = sum(_working(n, _WEEKENDS[1], set()) for n in skipped if first <= n <= last)
+    return float(sign * (days - taken))
 
 
-def _workday(start: Scalar, count: Scalar, mask: str, holidays: Value) -> float:
-    current, remaining = int(to_number(start)), to_int(count)
-    skipped = _holidays(holidays)
+def _workday(start: int, count: int, mask: str, skipped: set[int]) -> float:
+    current, remaining = start, count
+    serial_to_date(start)
     step = 1 if remaining >= 0 else -1
     if abs(remaining) > _MAX_STEPS:
         raise UncalculableError("date range too long")
@@ -417,23 +431,35 @@ def networkdays(start: Scalar, end: Scalar, holidays: Value = None) -> float:
     return _networkdays(start, end, _WEEKENDS[1], holidays)
 
 
-@function("NETWORKDAYS.INTL", cost=per_day(0, 1, 0.5), omitted={2: 1})
+@function("NETWORKDAYS.INTL", kind="raw", cost=per_day(0, 1, 0.5), omitted={2: 1})
 def networkdays_intl(
-    start: Scalar, end: Scalar, weekend: Scalar = 1, holidays: Value = None
+    start: Scalar, end: Scalar, weekend: Value = 1, holidays: Value = None
 ) -> float:
-    return _networkdays(start, end, _weekend_mask(weekend), holidays)
+    return _networkdays(start, end, _weekend_mask(weekend, VALUE), holidays)
 
 
-@function("WORKDAY", cost=per_count(1, 0.5))
+def _unmoved(start: int) -> float:
+    """The start of a WORKDAY of no days, for which Excel does not look at the other arguments."""
+    serial_to_date(start)
+    return float(start)
+
+
+@function("WORKDAY", kind="raw", cost=per_count(1, 0.5))
 def workday(start: Scalar, count: Scalar, holidays: Value = None) -> float:
-    return _workday(start, count, _WEEKENDS[1], holidays)
+    first, days = math.floor(to_number(start)), math.floor(to_number(count))
+    if days == 0:
+        return _unmoved(first)
+    return _workday(first, days, _WEEKENDS[1], _holidays(holidays))
 
 
-@function("WORKDAY.INTL", cost=per_count(1, 0.5), omitted={2: 1})
-def workday_intl(
-    start: Scalar, count: Scalar, weekend: Scalar = 1, holidays: Value = None
-) -> float:
-    mask = _weekend_mask(weekend)
+@function("WORKDAY.INTL", kind="raw", cost=per_count(1, 0.5), omitted={2: 1})
+def workday_intl(start: Scalar, count: Scalar, weekend: Value = 1, holidays: Value = None) -> float:
+    # Excel looks at the other arguments first; NETWORKDAYS.INTL at the weekend.
+    first, days = math.floor(to_number(start)), math.floor(to_number(count))
+    if days == 0:
+        return _unmoved(first)
+    skipped = _holidays(holidays)
+    mask = _weekend_mask(weekend, NUM)
     if mask == "1111111":
         raise FormulaError(VALUE)
-    return _workday(start, count, mask, holidays)
+    return _workday(first, days, mask, skipped)
