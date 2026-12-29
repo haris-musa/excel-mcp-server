@@ -11,6 +11,25 @@ All notable changes to this project are documented here. The format follows
 - Reversed whole-row (`5:2`) and whole-column (`C:A`) formula references (including through
   `INDIRECT`) are now normalized to ascending bounds like cell ranges (`B5:A1`), instead of
   evaluating to empty ranges (`0`) or leaving `ROW`/`COLUMN` uncalculated.
+- `PPMT`, `IPMT`, `CUMPRINC`, `CUMIPMT` and `PMT` keep their digits at very high, low and negative
+  rates and over long terms, where they could be far off. `FV` and `PV` accept the same powers of a
+  negative number as Excel.
+- `RATE` searches as Excel does, so it finds a rate from a negative or a distant guess, and gives
+  `#NUM!` where Excel does.
+- `ODDLPRICE` and `ODDLYIELD` lay out coupon periods as Excel does when dates fall at the end of a
+  month. Such dates were often refused, and a few results were wrong.
+- `BINOM.INV` returns one success more when the target equals the chance of none, as in Excel.
+- A required range left out between commas, as in `LARGE(,1)` or `HSTACK(A1:A3,)`, gives the result
+  or the error it gives in Excel.
+- Numbers in a format with another language, such as `[$-407]0` or `[$€-407]#,##0.00`, are shown,
+  exported and compared by Remove Duplicates. Only dates in another language are still refused.
+- `TEXT` shows a currency symbol such as `[$€-407]` where the format has it, after the minus sign,
+  and leaves the minus sign out of the sections where Excel does, as in `[<-1]0;0`.
+- `SORTBY` sorts the columns of a range by a row.
+- Results in the first day of 1904 read as a date in formats such as `mm h:mm` too.
+- A damaged workbook is reported as such, not as an unexpected error, when its main part is not
+  declared (#440), or a part is in an encoding that cannot be read (#439), both by
+  @mannansainicyber, or in one that does not exist.
 - `set_table` stores newer functions, such as `XLOOKUP` or `UNIQUE`, in column and total formulas so
   that rows added in Excel no longer show `#NAME?`. A formula with a spill reference such as `A1#`
   works, and one with a mistake gives a clear error.

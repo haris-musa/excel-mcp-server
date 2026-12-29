@@ -1,6 +1,6 @@
 """Excel number formats (US English): sections, conditions, digits, scientific, fractions, dates.
 
-Formats for another language raise `UncalculableError` rather than guess.
+Dates and digits of another language raise `UncalculableError` rather than guess.
 """
 
 import re
@@ -24,6 +24,7 @@ Item = tuple[str, str]  # (kind, text): lit, num, den, exp, general, date, elaps
 
 _COLORS = {"black", "blue", "cyan", "green", "magenta", "red", "white", "yellow"}
 _CONDITION = re.compile(r"(<=|>=|<>|<|>|=)\s*(-?\d+\.?\d*(?:[eE][+-]?\d+)?)")
+_LOCALE = re.compile(r"\[(?:\$|DBNum)[^\]]*\]", re.I)
 _ELAPSED = re.compile(r"h+|m+|s+", re.I)
 _DATE_WORD = re.compile(
     r"(?i:yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|AM/PM|A/P)|ee|e"
@@ -32,6 +33,7 @@ _HAS_DATE = re.compile(r"(?i:[ydhsm]|AM/PM|A/P)|e|§")
 _TIME_RANK = {"h": 3, "m": 2, "s": 1}
 _LITERALS = set("$-+/():!^&'~{}<>=]`| ")
 _SYSTEM_FORMATS = {"F800": "d mmmm, yyyy", "F400": "h:mm:ss AM/PM"}
+_SYSTEM_FORMATS |= {"X-SYSDATE": _SYSTEM_FORMATS["F800"], "X-SYSTIME": _SYSTEM_FORMATS["F400"]}
 _MONTHS = [
     "January", "February", "March", "April", "May", "June", "July", "August",
     "September", "October", "November", "December",
@@ -46,7 +48,6 @@ _COMPARE = {
 @dataclass
 class Section:
     condition: tuple[str, float] | None = None
-    prefix: str = ""  # a currency symbol from a code such as [$€-407]
     items: list[Item] = field(default_factory=list)
 
 
@@ -72,10 +73,10 @@ def _split_sections(fmt: str) -> list[str]:
 
 def _section(text: str) -> Section:
     section = Section()
-    system = ""
+    system = language = ""
 
     def bracket(body: str) -> str:
-        nonlocal system
+        nonlocal system, language
         if body.lower() in _COLORS or re.fullmatch(r"color\s*\d+", body, re.I):
             return ""
         if condition := _CONDITION.fullmatch(body):
@@ -87,14 +88,18 @@ def _section(text: str) -> Section:
             symbol, _, code = body[1:].partition("-")
             if code.upper() in _SYSTEM_FORMATS:
                 system = _SYSTEM_FORMATS[code.upper()]
-            elif code and not _english(code):
-                raise UncalculableError("number format for another language")
-            section.prefix += symbol
-            return ""
+            elif code:
+                language = code
+            return re.sub(r"(.)", r"\\\1", symbol)  # shown in place, as escaped characters
         raise FormulaError(VALUE)
 
     stripped = re.sub(r'("[^"]*"|\\.)|\[([^\]]*)\]', lambda m: m[1] or bracket(m[2]), text)
+    foreign_date = _dated(stripped) and not _english(language)
+    if language and (foreign_date or not _western_digits(language)):
+        raise UncalculableError("number format for another language")
     section.items = _items(system or stripped)
+    if section.condition and not section.items:
+        section.items = [("general", "")]
     return section
 
 
@@ -105,10 +110,22 @@ def _english(code: str) -> bool:
     return code.split("-")[0].lower() == "en"
 
 
+def _western_digits(code: str) -> bool:
+    """Whether a locale code keeps the digits 0-9: a hex code names other digits in its top byte,
+    a language tag after a comma, as in ar-SA,200."""
+    if re.fullmatch(r"[0-9A-F]+", code, re.I):
+        return int(code, 16) >> 24 <= 1
+    return re.fullmatch(r"[a-z]{2,3}([-_][a-z0-9]+)*", code, re.I) is not None
+
+
+def _dated(text: str) -> bool:
+    plain = re.sub(r'"[^"]*"|\\.|general|[eE][+-]', "", text, flags=re.I)
+    return _HAS_DATE.search(plain) is not None
+
+
 def _items(text: str) -> list[Item]:
     items: list[Item] = []
-    plain = re.sub(r'"[^"]*"|\\.|general|[eE][+-]', "", text, flags=re.I)
-    dated = bool(_HAS_DATE.search(plain))
+    dated = _dated(text)
     index = 0
     while index < len(text):
         character = text[index]
@@ -140,7 +157,7 @@ def _items(text: str) -> list[Item]:
         elif character == "E" and rest[1:2] in ("+", "-"):
             items.append(("exp", rest[:2]))
             index += 2
-        elif character == "/" and items and (match := re.match(r"/(\d+)", rest)):
+        elif character == "/" and items and (match := re.match(r"/(0*[1-9]\d*)", rest)):
             items.append(("num", "/"))
             items.append(("den", match[1]))
             index += len(match[0])
@@ -157,7 +174,8 @@ def _items(text: str) -> list[Item]:
             items.append(("lit", character))
             index += 1
         elif character in "bBgG":
-            raise UncalculableError("era in a number format")
+            items.append(("era", character))
+            index += 1
         else:
             raise FormulaError(VALUE)
     return items
@@ -181,15 +199,17 @@ def format_value(value: float | str, fmt: str) -> str:
     sections = [_section(part) for part in _split_sections(fmt)]
     section, minus = _choose(value, sections)
     kinds = {kind for kind, _ in section.items}
-    if not section.items:
-        return ""
     negative = value < 0 and minus
+    if not section.items:
+        return "-" if negative else ""
+    if "era" in kinds:
+        raise UncalculableError("era in a number format")
     if kinds & {"date", "elapsed"}:
         lone = _lone_elapsed(section.items)
         if value < 0 and not lone and not calendar_shift():  # 1904 shows a minus sign
             raise FormulaError(VALUE)
         _check_elapsed(section.items)
-        return section.prefix + _date(value, section.items, lone, negative=value < 0)
+        return _date(value, section.items, lone, negative=value < 0)
     magnitude = abs(value)
     if ("num", "@") in section.items:
         if len(sections) > 1:
@@ -210,7 +230,27 @@ def format_value(value: float | str, fmt: str) -> str:
         )
     else:
         body = _digits(magnitude, negative, section.items)
-    return section.prefix + body
+    return body
+
+
+def shows_date(value: float, fmt: str) -> bool:
+    """Whether the section of a format for ``value`` shows a day, month or year."""
+    try:
+        sections = [_section(text) for text in _split_sections(_LOCALE.sub("", fmt))]
+        section, _ = _choose(value, sections)
+    except FormulaError:  # no section for the value
+        return False
+    return any(
+        kind == "era"
+        or (
+            kind == "date"
+            and (
+                item[0] in "dDyYe"
+                or (item[0] in "mM" and (len(item) > 2 or not _is_minute(section.items, index)))
+            )
+        )
+        for index, (kind, item) in enumerate(section.items)
+    )
 
 
 def _general(magnitude: float) -> str:
@@ -246,25 +286,42 @@ def _general(magnitude: float) -> str:
 
 
 def _choose(value: float, sections: list[Section]) -> tuple[Section, bool]:
-    """The section for a number, and whether it shows the minus sign itself."""
-    if len(sections) == 1:
-        only = sections[0]
-        if only.condition and not _COMPARE[only.condition[0]](value, only.condition[1]):
-            raise FormulaError(VALUE)
-        return only, True
-    if any(section.condition for section in sections):
-        for index, section in enumerate(sections[:3]):
-            last = index == len(sections) - 1 or index == 2
-            if section.condition is None and last:
-                return section, True
-            if section.condition and _COMPARE[section.condition[0]](value, section.condition[1]):
-                return section, section.condition not in (("<", 0), ("<=", 0))
+    """The section for a number, and whether it shows the minus sign itself. As in Excel, a
+    section that takes only negative numbers leaves the sign to its own text."""
+    has_text = len(sections) > 1 and ("num", "@") in sections[-1].items
+    if has_text:
+        sections = sections[:-1]
+    if not any(section.condition for section in sections):
+        if value < 0 and len(sections) > 1:
+            return sections[1], False
+        return sections[2 if value == 0 and len(sections) > 2 else 0], True
+    first, *others = sections
+    condition = first.condition or (">", 0)
+    alone = not others and (has_text or first.items == [("general", "")])
+    if _meets(value, condition):
+        return first, alone or not _only_negative(condition)
+    if alone:
         raise FormulaError(VALUE)
-    if value < 0:
-        return sections[1], False
-    if value == 0 and len(sections) >= 3:
-        return sections[2], True
-    return sections[0], True
+    second = others[0] if others else Section(items=[("general", "")])
+    if len(others) < 2 and second.condition is None:
+        operator, limit = condition
+        return second, operator == "=" or limit > 0
+    condition = second.condition or ("<", 0)
+    if _meets(value, condition):
+        return second, not _only_negative(condition)
+    if len(others) < 2:
+        raise FormulaError(VALUE)
+    return others[1], True
+
+
+def _meets(value: float, condition: tuple[str, float]) -> bool:
+    operator, limit = condition
+    return _COMPARE[operator](value, limit)
+
+
+def _only_negative(condition: tuple[str, float]) -> bool:
+    operator, limit = condition
+    return (limit < 0 and operator in ("<=", "=")) or (limit <= 0 and operator == "<")
 
 
 def format_text_value(text: str, fmt: str) -> str:
@@ -286,7 +343,7 @@ def format_text_value(text: str, fmt: str) -> str:
             return text
     section = _section(chosen)
     placeholder = ("num", "@")
-    return section.prefix + "".join(
+    return "".join(
         text if item == placeholder else item[1]
         for item in section.items
         if item == placeholder or item[0] == "lit"
@@ -466,6 +523,7 @@ def _fraction(magnitude: float, negative: bool, items: list[Item]) -> str:
             out.append(item)
     out.append("/" if shown else " ")
     out.append((str(denominator) if shown else "").ljust(bottom_width))
+    out.extend(item for kind, item in after if kind == "lit")
     return "".join(out)
 
 

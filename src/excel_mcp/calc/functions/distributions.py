@@ -69,6 +69,8 @@ def binomial_masses(first: int, last: int, n: int, p: float) -> Iterator[float]:
     for k in range(first, last + 1):
         if p in (0, 1):
             yield float(k == n * p)
+        elif k == 0:  # Excel's rounding, which decides ties in BINOM.INV
+            yield math.exp(n * math.log1p(-p))
         elif n <= _FLOAT_TRIALS:
             yield ways * p**k * (1 - p) ** (n - k)
         else:

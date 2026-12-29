@@ -97,8 +97,8 @@ def _days(start: dt.date, end: dt.date, basis: int) -> float:
     return float((end - start).days)
 
 
-def _period_length(start: dt.date, end: dt.date, basis: int, frequency: int, actual: bool) -> float:
-    if actual or basis == 1:
+def _period_length(start: dt.date, end: dt.date, basis: int, frequency: int) -> float:
+    if basis == 1:
         return float((end - start).days)
     return (365 if basis == 3 else 360) / frequency
 
@@ -118,7 +118,6 @@ def coupon_periods(
     end: dt.date,
     frequency: int,
     basis: int,
-    actual_lengths: bool = False,
     later_by_anchor_period: bool = False,
 ) -> float:
     """The coupon periods from start to end: whole ones count 1, parts the share of the
@@ -140,7 +139,7 @@ def coupon_periods(
             if later_by_anchor_period and period_start >= anchor:
                 period_start, period_end = grid_date(anchor, -1, frequency), anchor
             total += _days(covered_from, covered_to, basis) / _period_length(
-                period_start, period_end, basis, frequency, actual_lengths
+                period_start, period_end, basis, frequency
             )
         k += 1
     return total
