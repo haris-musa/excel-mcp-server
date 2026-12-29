@@ -212,8 +212,8 @@ def calculated_value(sheet: Worksheet, formula: str, first_row: int, row: int) -
 def _set_formula(
     sheet: Worksheet, table: Table, column: TableColumn, position: int, formula: str, max_cells: int
 ) -> None:
-    text = qualify_formula(f"={formula.removeprefix('=')}", table.displayName).removeprefix("=")
-    storable_formula(f"={text}", sheet_names(sheet))  # also when the table has no data rows
+    checked = storable_formula(f"={formula.removeprefix('=')}", sheet_names(sheet))
+    text = qualify_formula(checked, table.displayName).removeprefix("=")
     first, last = _data_rows(table)
     if last - first + 1 > max_cells:
         raise LimitExceededError(f"The column has more than {max_cells:,} rows.")
@@ -237,7 +237,8 @@ def _set_total(
         column.totalsRowLabel = options.total_label
         store_value(cell, options.total_label)
     elif total is not None and total.startswith("="):
-        text = qualify_formula(total, table.displayName)
+        checked = storable_formula(total, sheet_names(sheet))
+        text = qualify_formula(checked, table.displayName)
         column.totalsRowFunction = "custom"
         column.totalsRowFormula = TableFormula(attr_text=text.removeprefix("="))
         cell.value = to_cell(text, sheet_names(sheet))
