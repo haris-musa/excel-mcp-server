@@ -5,6 +5,7 @@ from collections.abc import Iterator
 
 from excel_mcp.calc.costs import magnitude, per_count
 from excel_mcp.calc.functions.continuous import require
+from excel_mcp.calc.functions.distributions import binomial_masses
 from excel_mcp.calc.functions.helpers import OMITTED, Omitted, as_grid
 from excel_mcp.calc.functions.math import naive_sum
 from excel_mcp.calc.registry import function
@@ -23,10 +24,6 @@ from excel_mcp.calc.values import (
 )
 
 MAX_POPULATION = 10_000
-
-
-def _binomial_mass(k: int, n: int, p: float) -> float:
-    return math.comb(n, k) * p**k * (1 - p) ** (n - k)
 
 
 @function("HYPGEOM.DIST", kind="scalar", cost=per_count(1, 4))
@@ -103,14 +100,14 @@ def binom_inv(trials: Scalar, p: Scalar, alpha: Scalar) -> float:
     require(n >= 0 and 0 < probability < 1 and 0 < target < 1)
     check_periods(n)
     total = 0.0
-    for k in range(n + 1):
-        total += _binomial_mass(k, n, probability)
+    for k, mass in enumerate(binomial_masses(0, n, n, probability)):
+        total += mass
         if total >= target:
             return float(k)
     return float(n)
 
 
-@function("BINOM.DIST.RANGE", kind="scalar", cost=per_count(0, 2))
+@function("BINOM.DIST.RANGE", kind="scalar", cost=per_count(0, 2), omitted={3: OMITTED})
 def binom_dist_range(
     trials: Scalar, p: Scalar, low: Scalar, high: Scalar | Omitted = OMITTED
 ) -> float:
@@ -118,10 +115,10 @@ def binom_dist_range(
     last = first if isinstance(high, Omitted) else to_int(high)
     require(n >= 0 and 0 <= probability <= 1 and 0 <= first <= last <= n)
     check_periods(n)
-    return naive_sum(_binomial_mass(k, n, probability) for k in range(first, last + 1))
+    return naive_sum(binomial_masses(first, last, n, probability))
 
 
-@function("PROB", array=(0, 1))
+@function("PROB", array=(0, 1), omitted={3: OMITTED})
 def prob(
     x_range: Value, probabilities: Value, lower: Scalar, upper: Scalar | Omitted = OMITTED
 ) -> float:

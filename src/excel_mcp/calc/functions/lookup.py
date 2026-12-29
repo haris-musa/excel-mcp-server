@@ -105,12 +105,12 @@ def match(lookup: Value, array: Value, kind: Value = 1) -> float:
 
 
 @function("INDEX", array=(0,))
-def index(array: Value, row: Value = None, column: Value = None) -> Value:
+def index(array: Value, row: Value = None, column: Value = ...) -> Value:  # pyright: ignore[reportArgumentType]
     grid = array if isinstance(array, Grid) else Grid([[array]])
-    r, c = to_int(scalar(row)), to_int(scalar(column))
-    if column is None and grid.height > 1 and grid.width > 1:
+    r, c = to_int(scalar(row)), 0 if column is ... else to_int(scalar(column))
+    if column is ... and grid.height > 1 and grid.width > 1:
         raise FormulaError(REF)
-    if column is None and grid.height == 1:
+    if column is ... and grid.height == 1:
         r, c = 0, r
     if r < 0 or c < 0:
         raise FormulaError(VALUE)
@@ -158,7 +158,7 @@ def _x_position(
     return search.nearest(lookup, values, match_mode, from_end=reverse)
 
 
-@function("XMATCH", array=(1,))
+@function("XMATCH", array=(1,), omitted={3: 1})
 def xmatch(lookup: Value, array: Value, match_mode: Value = 0, search_mode: Value = 1) -> float:
     found = _x_position(
         scalar(lookup),
@@ -171,7 +171,7 @@ def xmatch(lookup: Value, array: Value, match_mode: Value = 0, search_mode: Valu
     return float(found + 1)
 
 
-@function("XLOOKUP", kind="raw", array=(1, 2))
+@function("XLOOKUP", kind="raw", array=(1, 2), omitted={5: 1})
 def xlookup(
     lookup: Value,
     lookup_array: Value,
@@ -237,7 +237,7 @@ def offset_target(
     height: Node | None = None,
     width: Node | None = None,
 ) -> Ref:
-    """The range OFFSET moves to."""
+    """The range OFFSET moves to. A negative height or width counts up or to the left."""
     if not (
         isinstance(reference, Ref)
         and reference.top
@@ -258,7 +258,11 @@ def offset_target(
         else to_int(engine.scalar(width))
     )
     top, left = reference.top + shift_rows, reference.left + shift_cols
-    if tall < 1 or wide < 1 or top < 1 or left < 1:
+    if tall < 0:
+        top, tall = top + tall + 1, -tall
+    if wide < 0:
+        left, wide = left + wide + 1, -wide
+    if not tall or not wide or top < 1 or left < 1:
         raise FormulaError(REF)
     if top + tall - 1 > MAX_ROW or left + wide - 1 > MAX_COLUMN:
         raise FormulaError(REF)

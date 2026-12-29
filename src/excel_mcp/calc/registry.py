@@ -17,13 +17,17 @@ faster than the cells it takes and returns (those the engine counts itself), suc
 It is charged before the function runs. Lazy functions charge the engine themselves.
 
 ``omitted`` gives, by position, what an argument left out between commas stands for. Without it
-such an argument is a blank value, as a reference to a blank cell is.
+such an argument is a blank value, as a reference to a blank cell is, or #N/A where one of the
+`TOOLPAK` functions requires it.
 """
 
 import inspect
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
+
+from excel_mcp.calc.toolpak import TOOLPAK
+from excel_mcp.calc.values import NA
 
 Kind = Literal["scalar", "check", "eager", "raw", "lazy"]
 
@@ -63,8 +67,9 @@ def function(
         variadic = any(p.kind is p.VAR_POSITIONAL for p in parameters)
         maximum = float("inf") if variadic else len(parameters)
         for name in names:
+            missing = dict.fromkeys(range(max(required, 1)), NA) if name in TOOLPAK else {}
             FUNCTIONS[name] = Function(
-                name, call, kind, required, maximum, array, cost, omitted or {}
+                name, call, kind, required, maximum, array, cost, {**missing, **(omitted or {})}
             )
         return call
 

@@ -67,7 +67,7 @@ def _converter(source: int, target: int) -> None:
             return float(value)
         return _write(value, target, places)
 
-    function(f"{_NAMES[source]}2{_NAMES[target]}", kind="scalar")(convert)
+    function(f"{_NAMES[source]}2{_NAMES[target]}", kind="scalar", omitted={1: ...})(convert)
 
 
 for _source in (2, 8, 10, 16):

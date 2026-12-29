@@ -162,6 +162,8 @@ def _odd_last(
     freq, base = to_int(frequency), as_basis(basis)
     r, redeem = to_number(rate), to_number(redemption)
     require(dates[1] > dates[0] > dates[2] and r >= 0 and redeem > 0 and freq in (1, 2, 4))
+    if base == 0 and dates[1].day == 31:
+        raise UncalculableError("30/360 days to a maturity on the 31st")
     return OddLast(dates[0], dates[1], dates[2], r, redeem, freq, base)
 
 

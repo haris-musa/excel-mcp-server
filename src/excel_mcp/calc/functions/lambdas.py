@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from excel_mcp.calc.parser import MAX_NESTING, Call, Name, Node, size
+from excel_mcp.calc.parser import MAX_NESTING, Call, Literal, Name, Node, size
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
     CALC,
@@ -123,7 +123,7 @@ def _fold(engine: "Engine", args: tuple[Node, ...]) -> tuple[Value, list[Value],
     source = _grid(engine, head[-1])
     values = [v for row in source.rows for v in row]
     lam = lambda_of(engine, function_)
-    if len(head) == 2:
+    if len(head) == 2 and head[0] != Literal(None):
         return engine.eval(head[0], True), values, lam
     return values[0], values[1:], lam
 
@@ -140,7 +140,7 @@ def reduce_(engine: "Engine", *args: Node) -> Value:
 def scan(engine: "Engine", *args: Node) -> Value:
     total, values, lam = _fold(engine, args)
     shape = _grid(engine, args[-2])
-    steps = [_single(total)] if len(args) == 2 else []
+    steps = [_single(total)] if len(values) < shape.width * shape.height else []
     for value in values:
         total = _single(run(engine, lam, total, value))
         steps.append(total)
