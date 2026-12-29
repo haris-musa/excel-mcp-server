@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from openpyxl import Workbook, load_workbook
-from openpyxl.utils.datetime import CALENDAR_MAC_1904, to_excel
+from openpyxl.utils.datetime import CALENDAR_MAC_1904, WINDOWS_EPOCH, to_excel
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.operations.pivot_index import sheet_pivots
@@ -82,7 +82,11 @@ async def test_formulas(call: ToolCall, book: Path, formula: str, expected: Any)
         ("=43831", "yyyy-mm-dd", "2024-01-02"),
         ("=0", "yyyy-mm-dd", "1904-01-01"),
         ("=0.5", "yyyy-mm-dd hh:mm", "1904-01-01T12:00:00"),
+        ("=0", "YYYY-MM-DD", "1904-01-01"),
+        ("=0", "mmm", "1904-01-01"),
         ("=0.5", "hh:mm", "12:00:00"),
+        ("=0.5", 'hh:mm "day"', "12:00:00"),
+        ("=0.5", "[Red]mm:ss", "12:00:00"),
     ],
 )
 async def test_a_result_with_a_date_format_reads_as_its_date(
@@ -183,3 +187,17 @@ async def test_a_pivot_table_of_times_counts_them_from_1904(call: ToolCall, book
     cache = sheet_pivots(shown)[0].cache.cacheFields[2].sharedItems
     assert cache.minDate == dt.datetime(1904, 1, 1, 6)
     assert next(item.v for item in cache._fields) == dt.datetime(1904, 1, 1, 6)
+
+
+@pytest.mark.parametrize(
+    ("epoch", "serial", "day"),
+    [
+        (CALENDAR_MAC_1904, "0", dt.date(1904, 1, 1)),
+        (WINDOWS_EPOCH, "59", dt.date(1900, 2, 28)),
+        (WINDOWS_EPOCH, "61", dt.date(1900, 3, 1)),
+    ],
+)
+def test_the_stored_day_of_a_timeline(epoch: dt.datetime, serial: str, day: dt.date) -> None:
+    from excel_mcp.operations.pivot_rebuild import _date  # pyright: ignore[reportPrivateUsage]
+
+    assert _date(serial, epoch) == day

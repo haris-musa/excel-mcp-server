@@ -11,6 +11,7 @@ from openpyxl.pivot.cache import CacheDefinition, CacheField, RangePr
 from openpyxl.pivot.table import AutoSortScope, DataField, PivotFilter, TableDefinition
 from openpyxl.pivot.table import PivotField as PivotFieldDefinition
 from openpyxl.styles.numbers import BUILTIN_FORMATS, BUILTIN_FORMATS_MAX_SIZE
+from openpyxl.utils.datetime import WINDOWS_EPOCH
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -36,7 +37,7 @@ from excel_mcp.operations.pivot_options import (
     PivotValue,
     ShowAs,
 )
-from excel_mcp.operations.pivot_source import Results, Value, moment_of
+from excel_mcp.operations.pivot_source import Results, Value
 from excel_mcp.operations.pivot_specs import COMPARES_WITH_ITEM, NEEDS_BASE_FIELD
 from excel_mcp.package import state_of
 from excel_mcp.refs import cell_name
@@ -314,4 +315,7 @@ def _period(names: _Names, pivot_filter: PivotFilter, epoch: dt.datetime) -> Dat
 
 
 def _date(serial: str, epoch: dt.datetime) -> dt.date:
-    return moment_of(int(serial), epoch).date()
+    day = int(serial)
+    if epoch == WINDOWS_EPOCH and day < 60:
+        day += 1  # Excel's 1900 has a 29 February, serial number 60
+    return (epoch + dt.timedelta(days=day)).date()
