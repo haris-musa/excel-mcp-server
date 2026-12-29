@@ -1,7 +1,9 @@
+import datetime as dt
 from pathlib import Path
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.utils.datetime import CALENDAR_MAC_1904
 from openpyxl.comments import Comment
 from openpyxl.styles import Font
 from openpyxl.worksheet.formula import ArrayFormula
@@ -372,3 +374,31 @@ def test_find_column_unknown_non_ascii_name_is_refused(key: str, has_header: boo
     area = CellRange(1, 1, 2, 2)
     with pytest.raises(InvalidArgumentError, match="is not in A1:B2"):
         find_column(sheet, area, key, has_header)
+
+
+def test_sort_uses_workbook_date_system(files: Path) -> None:
+    """January 1, 2024 is serial 43830 in a 1904 workbook; 43831 is the next day."""
+    from excel_mcp.operations.sorting import SortKey, sort_range
+
+    workbook = Workbook()
+    workbook.epoch = CALENDAR_MAC_1904
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.title = "Data"
+    sheet.append(["Key", "ID"])
+    sheet.append([43831, "number"])
+    sheet.append([dt.datetime(2024, 1, 1), "date"])
+    path = files / "sort_1904.xlsx"
+    workbook.save(path)
+    workbook.close()
+
+    loaded = load_workbook(path)
+    sort_range(loaded.active, "A1:B3", [SortKey(column="Key")], True, 100)
+    loaded.save(path)
+    loaded.close()
+
+    labels = [
+        load_workbook(path).active[f"B{row}"].value  # type: ignore[union-attr]
+        for row in (2, 3)
+    ]
+    assert labels == ["date", "number"]

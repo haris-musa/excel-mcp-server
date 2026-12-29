@@ -1,5 +1,6 @@
 """Applying the criteria a file already stores, as Excel's Reapply does."""
 
+import datetime as dt
 import re
 
 from openpyxl.worksheet import filters as xl
@@ -34,16 +35,17 @@ def stored_test(
     sheet: Worksheet, area: CellRange, column: xl.FilterColumn, values: FormulaResults
 ) -> Test:
     """The test that shows the rows ``column``'s stored criteria show."""
+    epoch = sheet.parent.epoch
     numbers = [
         n
         for row in range(area.min_row + 1, area.max_row + 1)
-        if (n := as_number(cell_value(sheet.cell(row, area.min_col + column.colId), values)))
+        if (n := as_number(cell_value(sheet.cell(row, area.min_col + column.colId), values), epoch))
         is not None
     ]
     if column.filters is not None:
         return _values(column.filters)
     if column.customFilters is not None:
-        tests = [_custom(item) for item in column.customFilters.customFilter]
+        tests = [_custom(item, epoch) for item in column.customFilters.customFilter]
         combine = all if column.customFilters._and else any
         return lambda cell, value: combine(test(cell, value) for test in tests)
     if column.top10 is not None:
@@ -77,7 +79,7 @@ def _values(stored: xl.Filters) -> Test:
     return values_filter(wanted)[1]
 
 
-def _custom(item: xl.CustomFilter) -> Test:
+def _custom(item: xl.CustomFilter, epoch: dt.datetime | None = None) -> Test:
     """Excel's test for a stored criterion: ~ escapes and * ? wildcards count only in criteria
     that have * or ?, and an equality with them matches text cells against the whole pattern."""
     name, text = _NAMES[item.operator or "equal"], str(item.val)
@@ -95,7 +97,7 @@ def _custom(item: xl.CustomFilter) -> Test:
         condition = FilterCondition(operator=name, value=float(text))
     except ValueError:
         condition = FilterCondition(operator=name, value=text)
-    return compare_filter([condition], "and")[1]
+    return compare_filter([condition], "and", epoch)[1]
 
 
 def _color(sheet: Worksheet, stored: xl.ColorFilter) -> Test:

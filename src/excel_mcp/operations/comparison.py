@@ -26,10 +26,10 @@ def is_error(cell: Cell | MergedCell, results: FormulaResults) -> bool:
     return cell.data_type == "e"
 
 
-def as_number(value: object) -> float | None:
+def as_number(value: object, epoch: dt.datetime | None = None) -> float | None:
     """The number Excel compares for a number or date (as a serial number), else None."""
     if isinstance(value, dt.date | dt.time | dt.timedelta):
-        return float(to_excel(value))
+        return float(to_excel(value) if epoch is None else to_excel(value, epoch))
     if isinstance(value, int | float) and not isinstance(value, bool):
         return float(value)
     return None

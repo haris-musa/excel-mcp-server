@@ -3,9 +3,12 @@
 import datetime as dt
 from pathlib import Path
 from typing import Any, Literal
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.utils.datetime import CALENDAR_MAC_1904
 from openpyxl.styles import PatternFill
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -464,3 +467,50 @@ async def test_a_tilde_is_stored_as_is_without_wildcards(call: ToolCall, book: P
     await apply(call, [{"column": "Name", "type": "compare", "conditions": conditions}])
     custom = load_workbook(book)["Data"].auto_filter.filterColumn[0].customFilters
     assert [c.val for c in custom.customFilter] == ["~x", "a~*"]
+
+
+def test_compare_filter_uses_workbook_date_system(files: Path) -> None:
+    """January 2, 2024 is serial 43831 in a 1904 workbook, not 45293."""
+    from excel_mcp.operations.filter_criteria import FilterColumn, FilterCondition
+    from excel_mcp.operations.filters import AutoFilter, apply_auto_filter
+
+    workbook = Workbook()
+    workbook.epoch = CALENDAR_MAC_1904
+    sheet = workbook.active
+    assert sheet is not None
+    sheet.title = "Data"
+    sheet.append(["Key", "Label"])
+    for day in (1, 2, 3):
+        sheet.append([dt.datetime(2024, 1, day), f"Jan{day}"])
+    path = files / "filter_1904.xlsx"
+    workbook.save(path)
+    workbook.close()
+
+    loaded = load_workbook(path)
+    spec = AutoFilter(
+        range="A1:B4",
+        filters=[
+            FilterColumn(
+                column="Key",
+                type="compare",
+                conditions=[
+                    FilterCondition(operator="greater_or_equal", value="2024-01-02")
+                ],
+            )
+        ],
+    )
+    apply_auto_filter(loaded.active, spec, lambda area: {}, 100)
+    loaded.save(path)
+    loaded.close()
+
+    with ZipFile(path) as archive:
+        tree = ET.fromstring(archive.read("xl/worksheets/sheet1.xml"))
+    ns = {"s": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    custom = tree.find(".//s:customFilter", ns)
+    assert custom is not None
+    assert custom.attrib == {"val": "43831", "operator": "greaterThanOrEqual"}
+
+    sheet = load_workbook(path)["Data"]
+    assert sheet.row_dimensions[2].hidden
+    assert not sheet.row_dimensions[3].hidden
+    assert not sheet.row_dimensions[4].hidden
