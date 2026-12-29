@@ -505,6 +505,19 @@ def test_unsafe_links_are_removed_from_utf16_parts(sheet_encoding: str, rels_enc
     assert kept == encode_rels(_relationships(("rId2", "https://example.com/")).decode())
 
 
+def test_unsafe_link_with_undecodable_owner_raises_unsafe_formula_error() -> None:
+    rels = _relationships(("rId1", r"\\host\share\doc.pdf"))
+    owner = b'<?xml version="1.0" encoding="iso-8859-1"?><worksheet>\xe9</worksheet>'
+    content = _package(
+        [
+            ("xl/worksheets/sheet9.xml", owner),
+            ("xl/worksheets/_rels/sheet9.xml.rels", rels),
+        ]
+    )
+    with pytest.raises(UnsafeFormulaError, match="could not be decoded"):
+        upload_links.neutralise_links(content)
+
+
 def test_unsafe_shape_and_picture_links_are_removed_with_their_relationship() -> None:
     drawing = (
         f"<xdr:wsDr {_R} {_A} "

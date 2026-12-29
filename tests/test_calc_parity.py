@@ -69,6 +69,14 @@ def test_a_blank_key_and_whole_column_sizes() -> None:
     assert calculate("=ROWS(A:A)") == 1048576
     assert calculate("=COLUMNS(1:1)") == 16384
     assert calculate("=INDEX(A:A,2000)", {"A1": 1}) == 0
+    assert calculate("=SUM(5:2)", {"A2": 10, "A3": 20, "A5": 30}) == 60
+    assert calculate("=SUM(C:A)", {"A1": 10, "B1": 20, "C1": 30}) == 60
+    assert calculate("=ROWS(5:2)") == 4
+    assert calculate("=COLUMNS(C:A)") == 3
+    assert calculate("=ROW(5:2)") == 2
+    assert calculate("=COLUMN(C:A)") == 1
+    assert calculate('=SUM(INDIRECT("5:2"))', {"A2": 10, "A5": 30}) == 40
+    assert calculate('=SUM(INDIRECT("C:A"))', {"A1": 10, "C1": 30}) == 40
 
 
 def test_undefined_names_and_references() -> None:
