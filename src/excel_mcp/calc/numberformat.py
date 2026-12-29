@@ -172,7 +172,8 @@ def _items(text: str) -> list[Item]:
             items.append(("lit", character))
             index += 1
         elif character in "bBgG":
-            raise UncalculableError("era in a number format")
+            items.append(("era", character))
+            index += 1
         else:
             raise FormulaError(VALUE)
     return items
@@ -199,6 +200,8 @@ def format_value(value: float | str, fmt: str) -> str:
     if not section.items:
         return ""
     negative = value < 0 and minus
+    if "era" in kinds:
+        raise UncalculableError("era in a number format")
     if kinds & {"date", "elapsed"}:
         lone = _lone_elapsed(section.items)
         if value < 0 and not lone and not calendar_shift():  # 1904 shows a minus sign
@@ -235,14 +238,14 @@ def shows_date(value: float, fmt: str) -> bool:
         section, _ = _choose(value, sections)
     except FormulaError:  # no section for the value
         return False
-    except UncalculableError:  # the years of an era
-        return True
     return any(
-        kind == "date"
-        and (
-            item[0] in "dDyYe"
-            or len(item) > 2
-            or (item[0] in "mM" and not _is_minute(section.items, index))
+        kind == "era"
+        or (
+            kind == "date"
+            and (
+                item[0] in "dDyYe"
+                or (item[0] in "mM" and (len(item) > 2 or not _is_minute(section.items, index)))
+            )
         )
         for index, (kind, item) in enumerate(section.items)
     )
@@ -283,6 +286,9 @@ def _general(magnitude: float) -> str:
 def _choose(value: float, sections: list[Section]) -> tuple[Section, bool]:
     """The section for a number, and whether it shows the minus sign itself. As in Excel, a
     section that takes only negative numbers leaves the sign to its own text."""
+    has_text = len(sections) > 1 and ("num", "@") in sections[-1].items
+    if has_text:
+        sections = sections[:-1]
     if not any(section.condition for section in sections):
         if value < 0 and len(sections) > 1:
             return sections[1], False
@@ -291,6 +297,8 @@ def _choose(value: float, sections: list[Section]) -> tuple[Section, bool]:
     condition = first.condition or (">", 0)
     if _meets(value, condition):
         return first, not _only_negative(condition)
+    if not others and has_text:
+        raise FormulaError(VALUE)
     second = others[0] if others else Section(items=[("general", "")])
     if len(others) < 2 and second.condition is None:
         operator, limit = condition

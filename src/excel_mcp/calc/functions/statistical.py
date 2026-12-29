@@ -281,10 +281,12 @@ def _percent_rank(array: Value, x: Value, significance: Value, exclusive: bool) 
     n = len(values)
     if n == 1 and target == values[0]:
         return 1.0
-    if not n or (digits < 1 and n > 1):
+    if not n:
         raise FormulaError(NUM)
     if target < values[0] or target > values[-1]:
         raise FormulaError(NA)
+    if digits < 1:
+        raise FormulaError(NUM)
     below = sum(v < target for v in values)
     if target in values:
         position = float(below)

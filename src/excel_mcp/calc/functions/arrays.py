@@ -1,5 +1,6 @@
 """Functions that build arrays; a cell that is not array-entered shows the first element."""
 
+import math
 from typing import TYPE_CHECKING
 
 from excel_mcp.calc.functions.helpers import as_grid
@@ -120,7 +121,7 @@ def sort(
     index = 1 if sort_index is None else to_int(scalar(sort_index))
     if not 1 <= index <= (grid.height if columns else grid.width):
         raise FormulaError(VALUE)
-    direction = 1 if sort_order is None else to_int(scalar(sort_order))
+    direction = 1 if sort_order is None else math.floor(to_number(scalar(sort_order)))
     if direction not in (1, -1):
         raise FormulaError(VALUE)
     descending = direction == -1
@@ -141,7 +142,7 @@ def sortby(array: Value, *keys: Value) -> Grid:
         # An omitted order (absent, or a None literal between commas) defaults
         # to ascending, as in SORT; a blank cell is still 0 and rejected below.
         given = keys[position + 1] if position + 1 < len(keys) else None
-        order = 1 if given is None else to_int(scalar(given))
+        order = 1 if given is None else math.floor(to_number(scalar(given)))
         if order not in (1, -1):
             raise FormulaError(VALUE)
         specs.append((line.flat(), order == -1))  # pyright: ignore[reportArgumentType]

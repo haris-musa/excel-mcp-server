@@ -162,6 +162,10 @@ def test_text_formats() -> None:
         (-3, '0;[=-3]"b"0', "b3"),
         (-3, '[=1]0;"b"0;0', "b3"),
         (0, "0;[<0]0", "#VALUE!"),
+        (-3, "[=0]0;0;@", "-3"),  # a section for text takes no numbers
+        (3, "[<0]0;0;@", "3"),
+        (3, "[>5]0;@", "#VALUE!"),
+        (0.25, "h:mm;ggge", "6:00"),
         (2.5, "[<0]0", "2.5"),
     ],
 )
@@ -176,6 +180,13 @@ def test_sortby_sorts_columns_by_a_row() -> None:
     assert calculate('=TEXTJOIN(",",0,SORTBY({2;1},5))') == "2,1"
     assert calculate("=SORTBY({2,1;3,4},{2,1},1,{1;2},1)") == "#VALUE!"
     assert calculate("=SORTBY({2;1},{1;2;3})") == "#VALUE!"
+
+
+def test_a_sort_order_is_rounded_down() -> None:
+    assert calculate('=TEXTJOIN(",",0,SORTBY({2;1;3},{2;1;3},-0.5))') == "3,2,1"
+    assert calculate('=TEXTJOIN(",",0,SORT({2;1;3},1,1.5))') == "1,2,3"
+    assert calculate("=SORT({2;1;3},1,-1.5)") == "#VALUE!"
+    assert calculate("=SORT({2;1;3},1,0.5)") == "#VALUE!"
 
 
 def test_text_of_text_reads_only_the_text_section() -> None:
@@ -459,6 +470,8 @@ def test_financial_functions_at_unusual_rates_and_terms(formula: str, expected: 
         ("=RATE(10000,-200,100000,0,0,0.01)", 0.0019999999957945286),
         ("=ODDLPRICE(44801,44803,43890,0.05,0.06,105,4,3)", 105.02717391304348),
         ("=PERCENTRANK({5},5)", 1.0),
+        ("=PERCENTRANK({1,2},5,0)", "#N/A"),
+        ("=PERCENTRANK({1,2},1,0)", "#NUM!"),
         ("=PERCENTRANK.EXC({5},5)", 1.0),
         ("=Z.TEST({5,5},1)", "#DIV/0!"),
         (
