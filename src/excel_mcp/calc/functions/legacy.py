@@ -13,7 +13,7 @@ from excel_mcp.calc.functions.distributions import (
 )
 from excel_mcp.calc.functions.regression import covariance_p
 from excel_mcp.calc.registry import function
-from excel_mcp.calc.values import Scalar, to_number
+from excel_mcp.calc.values import VALUE, Scalar, to_number
 
 function("NORMDIST", kind="scalar")(norm_dist)
 function("NORMINV", kind="scalar")(norm_inv)
@@ -22,7 +22,7 @@ function("POISSON", kind="scalar")(poisson_dist)
 function("EXPONDIST", kind="scalar")(expon_dist)
 function("BINOMDIST", kind="scalar")(binom_dist)
 function("CONFIDENCE", kind="scalar")(confidence_norm)
-function("COVAR", array=True)(covariance_p)
+function("COVAR", array=True, omitted={0: VALUE, 1: VALUE})(covariance_p)
 
 
 @function("NORMSDIST", kind="scalar")

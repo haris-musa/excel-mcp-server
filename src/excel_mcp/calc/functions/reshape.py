@@ -46,12 +46,12 @@ def _flattened(array: Value, ignore: Value, by_column: Value) -> list[Scalar]:
     return [0.0 if item is None else item for item in kept]  # pyright: ignore[reportReturnType]
 
 
-@function("TOCOL", array=(0,))
+@function("TOCOL", array=(0,), omitted={0: VALUE})
 def tocol(array: Value, ignore: Value = 0, by_column: Value = False) -> Grid:
     return Grid([[item] for item in _flattened(array, ignore, by_column)])
 
 
-@function("TOROW", array=(0,))
+@function("TOROW", array=(0,), omitted={0: VALUE})
 def torow(array: Value, ignore: Value = 0, by_column: Value = False) -> Grid:
     return Grid([_flattened(array, ignore, by_column)])
 
@@ -75,12 +75,12 @@ def _wrapped(array: Value, count: Value, pad: Value) -> list[list[Scalar]]:
     return [line + [filler] * (size - len(line)) for line in lines]
 
 
-@function("WRAPROWS", array=(0,))
+@function("WRAPROWS", array=(0,), omitted={0: VALUE})
 def wraprows(array: Value, count: Value, pad: Value = None) -> Grid:
     return Grid(_wrapped(array, count, pad))
 
 
-@function("WRAPCOLS", array=(0,))
+@function("WRAPCOLS", array=(0,), omitted={0: VALUE})
 def wrapcols(array: Value, count: Value, pad: Value = None) -> Grid:
     return Grid([list(row) for row in zip(*_wrapped(array, count, pad), strict=True)])
 

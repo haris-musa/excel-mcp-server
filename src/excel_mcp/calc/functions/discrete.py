@@ -11,6 +11,7 @@ from excel_mcp.calc.functions.math import naive_sum
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
     NA,
+    VALUE,
     ExcelError,
     FormulaError,
     Scalar,
@@ -99,6 +100,9 @@ def binom_inv(trials: Scalar, p: Scalar, alpha: Scalar) -> float:
     n, probability, target = to_int(trials), to_number(p), to_number(alpha)
     require(n >= 0 and 0 < probability < 1 and 0 < target < 1)
     check_periods(n)
+    none = next(binomial_masses(0, 0, n, probability))
+    if none == target:  # Excel compares strictly at 0 successes only
+        return 1.0
     total = 0.0
     if target < 0.999:
         for k, mass in enumerate(binomial_masses(0, n, n, probability)):
@@ -125,7 +129,7 @@ def binom_dist_range(
     return naive_sum(binomial_masses(first, last, n, probability))
 
 
-@function("PROB", array=(0, 1), omitted={3: OMITTED})
+@function("PROB", array=(0, 1), omitted={0: VALUE, 1: VALUE, 3: OMITTED})
 def prob(
     x_range: Value, probabilities: Value, lower: Scalar, upper: Scalar | Omitted = OMITTED
 ) -> float:

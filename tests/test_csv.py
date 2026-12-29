@@ -517,8 +517,7 @@ async def test_export_formatted_reads_a_language_tag_in_a_currency_format(
     call: ToolCall, call_error: ToolCall, files: Path
 ) -> None:
     # Excel writes some currency formats with a language tag, not a hex LCID:
-    # [$$-en-US]#,##0.00 is English and formats; [$$-es-CO]#,##0 is another
-    # language, so it gets the same clear refusal as [$$-240A]#,##0.
+    # [$$-en-US]#,##0.00. Another language changes dates, not numbers.
     workbook = Workbook()
     sheet = workbook.active
     assert sheet is not None
@@ -528,6 +527,11 @@ async def test_export_formatted_reads_a_language_tag_in_a_currency_format(
     assert (files / "en.csv").read_bytes().decode("utf-8") == '"$85,000.00"\r\n'
 
     sheet.cell(1, 1, 85000).number_format = "[$$-es-CO]#,##0"
+    workbook.save(files / "co.xlsx")
+    await call("export_csv", path="co.xlsx", sheet="Sheet", csv_path="co.csv", formatted=True)
+    assert (files / "co.csv").read_bytes().decode("utf-8") == '"$85,000"\r\n'
+
+    sheet.cell(1, 1, 45000).number_format = "[$-es-CO]d mmmm"
     workbook.save(files / "es.xlsx")
     message = await call_error(
         "export_csv", path="es.xlsx", sheet="Sheet", csv_path="es.csv", formatted=True

@@ -7,7 +7,7 @@ from openpyxl.worksheet.filters import FilterColumn
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.calc.parser import Call, Node, Ref, children
+from excel_mcp.calc.parser import Call, Literal, Node, Ref, children
 from excel_mcp.calc.registry import FUNCTIONS, function
 from excel_mcp.calc.values import (
     VALUE,
@@ -61,6 +61,8 @@ def _cells(
     ``hidden`` is "skip" to leave out hidden rows, "keep" to include them and "manual" to
     leave out only the rows a filter hid, which is all of them on a sheet with an active filter.
     """
+    if node == Literal(None):
+        raise FormulaError(VALUE)
     if not isinstance(node, Ref):
         raise UncalculableError("SUBTOTAL or AGGREGATE of something other than a reference")
     found: list[Scalar] = []

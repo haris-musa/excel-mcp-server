@@ -2,11 +2,13 @@
 
 import datetime as dt
 from dataclasses import dataclass
+from functools import cached_property
 
 from excel_mcp.calc.costs import per_coupon
 from excel_mcp.calc.functions.accrual import coupon_periods, grid_date
+from excel_mcp.calc.functions.datetime import add_months, bond_days360, days360
 from excel_mcp.calc.functions.financial import newton
-from excel_mcp.calc.functions.securities import as_basis, as_date, require
+from excel_mcp.calc.functions.securities import as_basis, as_date, end_of_month, require
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import Scalar, UncalculableError, to_int, to_number
 
@@ -123,37 +125,75 @@ class OddLast:
     frequency: int
     basis: int
 
-    def periods(self, start: dt.date, end: dt.date) -> float:
-        return coupon_periods(
-            self.last_interest, start, end, self.frequency, self.basis, self.basis in (2, 3)
-        )
+    @cached_property
+    def schedule(self) -> list[tuple[dt.date, dt.date]]:
+        """The coupon periods, as many as Excel counts back from maturity. Each starts where the
+        one before ends, so after a short month they keep its day and may end before maturity."""
+        month_end = self.maturity == end_of_month(self.maturity)
+        periods, opening, counted = [], self.last_interest, self.maturity
+        while counted > self.last_interest:
+            closing = add_months(opening, 12 // self.frequency)
+            periods.append((opening, closing))
+            opening = closing
+            counted = add_months(self.maturity, -len(periods) * 12 // self.frequency)
+            if month_end:
+                counted = end_of_month(counted)
+        return periods
+
+    def _days(self, start: dt.date, end: dt.date) -> int:
+        if self.basis == 0:
+            return bond_days360(start, end)
+        if self.basis == 4:
+            return days360(start, end, european=True)
+        return (end - start).days
+
+    def _period_days(self, start: dt.date, end: dt.date) -> int:
+        if self.basis == 0:  # the last day of any month is the 30th
+            months = (end.year - start.year) * 12 + end.month - start.month
+            return months * 30 + _day_of_30(end) - _day_of_30(start)
+        return self._days(start, end)
+
+    def _owed(self) -> float:
+        """The redemption and the last coupon. Days left after the last period belong to it."""
+        opening, closing = self.schedule[-1]
+        last = self._period_days(opening, self.maturity) / self._period_days(opening, closing)
+        return self.redemption + (len(self.schedule) - 1 + last) * self.coupon
+
+    def _accrued(self) -> float:
+        past = sum(closing < self.settlement for _, closing in self.schedule[:-1])
+        opening, closing = self.schedule[past]
+        part = self._days(opening, self.settlement) / self._period_days(opening, closing)
+        return (past + part) * self.coupon
+
+    def _remaining(self) -> float:
+        """The coupon periods from settlement to maturity, by which the price is discounted."""
+        total = 0.0
+        for opening, closing in self.schedule:
+            first, last = max(self.settlement, opening), min(self.maturity, closing)
+            if first < last:
+                total += self._days(first, last) / self._period_days(opening, closing)
+        return total
 
     @property
     def coupon(self) -> float:
         return 100 * self.rate / self.frequency
 
-    def _owed(self) -> float:
-        """The redemption and the last coupon. Excel's 30/360 count of the days that earn the
-        coupon ends on the 30th for a maturity on the 31st; its other day counts do not."""
-        end = self.maturity
-        if self.basis == 0 and end.day == 31:
-            end = end.replace(day=30)
-        return self.redemption + self.periods(self.last_interest, end) * self.coupon
-
     def price(self, yld: float) -> float:
-        owed = self._owed()
-        discounted = owed / (
-            1 + self.periods(self.settlement, self.maturity) * yld / self.frequency
-        )
-        return discounted - self.periods(self.last_interest, self.settlement) * self.coupon
+        if self.settlement > self.schedule[-1][1]:
+            return self.redemption
+        growth = 1 + self._remaining() * yld / self.frequency
+        return self._owed() / growth - self._accrued()
 
     def yield_for(self, price: float) -> float:
-        owed = self._owed()
-        accrued = self.periods(self.last_interest, self.settlement) * self.coupon
-        remaining = self.periods(self.settlement, self.maturity)
-        if remaining == 0:  # from the 30th to the 31st in a 30/360 count
+        remaining = self._remaining()
+        if remaining == 0:  # settled after the last period, or from the 30th to the 31st in 30/360
             return 0.0
-        return (owed / (price + accrued) - 1) * self.frequency / remaining
+        growth = self._owed() / (price + self._accrued())
+        return (growth - 1) * self.frequency / remaining
+
+
+def _day_of_30(date: dt.date) -> int:
+    return 30 if date == end_of_month(date) else date.day
 
 
 def _odd_last(
