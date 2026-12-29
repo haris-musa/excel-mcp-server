@@ -39,10 +39,6 @@ def naive_sum(values: Iterable[float]) -> float:
     return reduce(operator.add, values, 0.0)
 
 
-def fail(error: ExcelError) -> FormulaError:
-    return FormulaError(error)
-
-
 def snap(quotient: float) -> float:
     """Round a quotient to the 15 significant digits Excel works on.
 
@@ -92,13 +88,13 @@ def sumproduct(*arrays: Value) -> float:
     grids = [as_grid(a) for a in arrays]
     first = grids[0]
     if any(g.height != first.height or g.width != first.width for g in grids):
-        raise fail(VALUE)
+        raise FormulaError(VALUE)
     total = 0.0
     for items in zip(*(g.flat() for g in grids), strict=True):
         for item in items:
             if isinstance(item, ExcelError):
-                raise fail(item)
-        total += flush(math.prod(float(i) if is_number(i) else 0.0 for i in items))  # pyright: ignore[reportArgumentType]
+                raise FormulaError(item)
+        total += flush(math.prod(float(i) if is_number(i) else 0.0 for i in items))
     return total
 
 
@@ -131,9 +127,9 @@ def int_(number: Scalar) -> float:
 def mod(number: Scalar, divisor: Scalar) -> float:
     n, d = to_number(number), to_number(divisor)
     if d == 0:
-        raise fail(DIV0)
+        raise FormulaError(DIV0)
     if abs(n / d) >= _MOD_RATIO_LIMIT:
-        raise fail(NUM)
+        raise FormulaError(NUM)
     remainder = math.fmod(n, d)
     return remainder + d if remainder and (remainder < 0) != (d < 0) else remainder
 
@@ -142,7 +138,7 @@ def mod(number: Scalar, divisor: Scalar) -> float:
 def quotient(number: Scalar, divisor: Scalar) -> float:
     n, d = to_number(number), to_number(divisor)
     if d == 0:
-        raise fail(DIV0)
+        raise FormulaError(DIV0)
     return float(math.trunc(n / d))
 
 
@@ -161,7 +157,7 @@ def sign(number: Scalar) -> float:
 def sqrt(number: Scalar) -> float:
     n = to_number(number)
     if n < 0:
-        raise fail(NUM)
+        raise FormulaError(NUM)
     return math.sqrt(n)
 
 
@@ -179,7 +175,7 @@ def exp(number: Scalar) -> float:
 def ln(number: Scalar) -> float:
     n = to_number(number)
     if n <= 0:
-        raise fail(NUM)
+        raise FormulaError(NUM)
     return math.log(n)
 
 
@@ -187,7 +183,7 @@ def ln(number: Scalar) -> float:
 def log10(number: Scalar) -> float:
     n = to_number(number)
     if n <= 0:
-        raise fail(NUM)
+        raise FormulaError(NUM)
     return math.log10(n)
 
 
@@ -195,9 +191,9 @@ def log10(number: Scalar) -> float:
 def log(number: Scalar, base: Scalar = 10) -> float:
     n, b = to_number(number), to_number(base)
     if n <= 0 or b <= 0:
-        raise fail(NUM)
+        raise FormulaError(NUM)
     if b == 1:
-        raise fail(DIV0)
+        raise FormulaError(DIV0)
     return math.log(n) / math.log(b)
 
 
@@ -212,7 +208,7 @@ def ceiling(number: Scalar, significance: Scalar) -> float:
     if s == 0:
         return 0.0
     if n > 0 > s:
-        raise fail(NUM)
+        raise FormulaError(NUM)
     return math.ceil(snap(n / s)) * s
 
 
@@ -220,9 +216,9 @@ def ceiling(number: Scalar, significance: Scalar) -> float:
 def floor(number: Scalar, significance: Scalar) -> float:
     n, s = to_number(number), to_number(significance)
     if s == 0:
-        raise fail(DIV0)
+        raise FormulaError(DIV0)
     if n > 0 > s:
-        raise fail(NUM)
+        raise FormulaError(NUM)
     return math.floor(snap(n / s)) * s
 
 
@@ -232,7 +228,7 @@ def mround(number: Scalar, multiple: Scalar) -> float:
     if m == 0:
         return 0.0
     if n * m < 0:
-        raise fail(NUM)
+        raise FormulaError(NUM)
     # Excel rounds the quotient to 14 decimal places before rounding half up, so 2.05/0.1
     # (20.499999999999996) goes up to 21 but 0.2835/0.003 (94.49999999999999) stays at 94.
     return math.copysign(math.floor(round(abs(n / m), 14) + 0.5), m) * abs(m)
@@ -254,7 +250,7 @@ def odd(number: Scalar) -> float:
 def fact(number: Scalar) -> float:
     n = to_int(number)
     if n < 0 or n > 170:
-        raise fail(NUM)
+        raise FormulaError(NUM)
     return float(math.factorial(n))
 
 
@@ -263,7 +259,7 @@ def combin(number: Scalar, chosen: Scalar) -> float:
     n, k = to_int(number), to_int(chosen)
     # Past 1030 chosen items the result exceeds the largest number, and computing it is slow.
     if n < 0 or k < 0 or k > n or n >= _COUNT_LIMIT or min(k, n - k) > 1030:
-        raise fail(NUM)
+        raise FormulaError(NUM)
     return float(math.comb(n, k))
 
 
@@ -271,14 +267,14 @@ def combin(number: Scalar, chosen: Scalar) -> float:
 def permut(number: Scalar, chosen: Scalar) -> float:
     n, k = to_int(number), to_int(chosen)
     if n < 0 or k < 0 or k > n or n >= _COUNT_LIMIT or k > 170:
-        raise fail(NUM)
+        raise FormulaError(NUM)
     return float(math.perm(n, k))
 
 
 def _integers(args: tuple[Value, ...]) -> list[int]:
     values = [int(v) for v in numbers(args)]
     if any(v < 0 or v > _WHOLE_LIMIT for v in values):
-        raise fail(NUM)
+        raise FormulaError(NUM)
     return values
 
 
@@ -297,44 +293,50 @@ def lcm(*args: Value) -> float:
         # Stopping at the limit keeps the result small; a huge product takes quadratic time.
         result = math.lcm(result, value)
         if result > _WHOLE_LIMIT:
-            raise fail(NUM)
+            raise FormulaError(NUM)
     return float(result)
 
 
-def _trig(
-    name: str, operation: Callable[[float], float], domain: Callable[[float], bool] | None = None
+def unary(
+    name: str,
+    operation: Callable[[float], float],
+    domain: Callable[[float], bool] = lambda n: True,
+    *,
+    zero_is_div0: bool = False,
 ) -> None:
     def calculate(number: Scalar) -> float:
         n = to_number(number)
-        if domain and not domain(n):
-            raise fail(NUM)
+        if zero_is_div0 and n == 0:
+            raise FormulaError(DIV0)
+        if not domain(n):
+            raise FormulaError(NUM)
         return operation(n)
 
     function(name, kind="scalar")(calculate)
 
 
-def _angle(n: float) -> bool:
+def inside_angle(n: float) -> bool:
     return abs(n) < _ANGLE_LIMIT
 
 
-_trig("SIN", math.sin, _angle)
-_trig("COS", math.cos, _angle)
-_trig("TAN", math.tan, _angle)
-_trig("ASIN", math.asin, lambda n: -1 <= n <= 1)
-_trig("ACOS", math.acos, lambda n: -1 <= n <= 1)
-_trig("ATAN", math.atan)
-_trig("SINH", math.sinh, lambda n: abs(n) <= _SINH_LIMIT)
-_trig("COSH", math.cosh, lambda n: abs(n) <= _SINH_LIMIT)
-_trig("TANH", math.tanh)
-_trig("DEGREES", lambda n: flush(math.degrees(n)))
-_trig("RADIANS", lambda n: flush(math.radians(n)))
+unary("SIN", math.sin, inside_angle)
+unary("COS", math.cos, inside_angle)
+unary("TAN", math.tan, inside_angle)
+unary("ASIN", math.asin, lambda n: -1 <= n <= 1)
+unary("ACOS", math.acos, lambda n: -1 <= n <= 1)
+unary("ATAN", math.atan)
+unary("SINH", math.sinh, lambda n: abs(n) <= _SINH_LIMIT)
+unary("COSH", math.cosh, lambda n: abs(n) <= _SINH_LIMIT)
+unary("TANH", math.tanh)
+unary("DEGREES", lambda n: flush(math.degrees(n)))
+unary("RADIANS", lambda n: flush(math.radians(n)))
 
 
 @function("ATAN2", kind="scalar")
 def atan2(x: Scalar, y: Scalar) -> float:
     a, b = to_number(x), to_number(y)
     if a == 0 and b == 0:
-        raise fail(DIV0)
+        raise FormulaError(DIV0)
     return math.atan2(b, a)
 
 
@@ -362,21 +364,21 @@ def floor_math(number: Scalar, significance: Scalar = 1, mode: Scalar = 0) -> fl
 def sqrtpi(number: Scalar) -> float:
     n = to_number(number)
     if n < 0:
-        raise fail(NUM)
+        raise FormulaError(NUM)
     return math.sqrt(n * math.pi)
 
 
 def _paired_sum(first: Value, second: Value, combine: Callable[[float, float], float]) -> float:
     xs, ys = as_grid(first), as_grid(second)
     if xs.height != ys.height or xs.width != ys.width:
-        raise fail(NA)
+        raise FormulaError(NA)
     total = 0.0
     for x, y in zip(xs.flat(), ys.flat(), strict=True):
         for item in (x, y):
             if isinstance(item, ExcelError):
-                raise fail(item)
+                raise FormulaError(item)
         if is_number(x) and is_number(y):
-            total += combine(x, y)  # pyright: ignore[reportArgumentType]
+            total += combine(x, y)
     return total
 
 

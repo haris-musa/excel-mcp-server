@@ -23,7 +23,6 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-import win32com.client  # pyright: ignore[reportMissingImports]
 from audit_cases import (
     DEPENDENTS,
     EVALUATE,
@@ -36,6 +35,7 @@ from audit_cases import (
     goal_sheet,
 )
 from audit_check import cell_set
+from excel_com import FORMULA_ERRORS, check_repairs, start_excel
 
 from excel_mcp.calc.steps import scalar_text
 from excel_mcp.calc.values import ExcelError
@@ -47,16 +47,6 @@ from excel_mcp.paths import PathPolicy
 from excel_mcp.workspace import Workspace
 
 FIXTURE = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "audit_golden.json"
-ERROR_CODES = {
-    -2146826281: "#DIV/0!",
-    -2146826246: "#N/A",
-    -2146826259: "#NAME?",
-    -2146826288: "#NULL!",
-    -2146826252: "#NUM!",
-    -2146826265: "#REF!",
-    -2146826273: "#VALUE!",
-    -2146826238: "#CALC!",
-}
 
 
 def excel_address(cell: Any, direction: str, all_levels: bool) -> str:
@@ -72,7 +62,7 @@ def excel_address(cell: Any, direction: str, all_levels: bool) -> str:
 def text_of(raw: Any) -> str:
     """A value from Excel as `trace_formula` shows values."""
     is_error = isinstance(raw, int) and not isinstance(raw, bool)
-    return scalar_text(ExcelError(ERROR_CODES[raw]) if is_error else raw)
+    return scalar_text(ExcelError(FORMULA_ERRORS[raw]) if is_error else raw)
 
 
 def evaluated(sheet: Any, expression: str) -> Any:
@@ -89,25 +79,18 @@ def main() -> None:
         path = root / FILE
         build_workbook(path)
         workspace = Workspace(PathPolicy([root]), Limits(), allow_macro_workbooks=False)
-        excel = win32com.client.DispatchEx("Excel.Application")
-        excel.Visible = False
-        excel.DisplayAlerts = False
+        excel = start_excel()
         temp = Path(os.environ["TEMP"])
         before = set(temp.glob("error*.xml"))
         try:
             book = excel.Workbooks.Open(Filename=str(path), UpdateLinks=0, CorruptLoad=0)
-            created = set(temp.glob("error*.xml")) - before
-            if created:
-                for log in created:
-                    print(log.read_text(errors="replace"))
-                raise SystemExit("Excel repaired the workbook; see the log above")
-            print("no repair log")
+            check_repairs(temp, before)
             excel.CalculateFull()
             sales = book.Worksheets("Sales")
             record: dict[str, Any] = {"excel": excel.Version}
             record["trace"] = trace_cases(workspace, sales, differing)
             record["evaluate"] = evaluate_cases(workspace, sales, differing)
-            record["goal_seek"] = goal_cases(excel, book, workspace, root, differing)
+            record["goal_seek"] = goal_cases(excel, book, workspace, root)
             book.Close(False)
         finally:
             excel.Quit()
@@ -174,9 +157,7 @@ def evaluate_cases(workspace: Workspace, sales: Any, differing: list[str]) -> li
     return cases
 
 
-def goal_cases(
-    excel: Any, book: Any, workspace: Workspace, root: Path, differing: list[str]
-) -> list[dict[str, Any]]:
+def goal_cases(excel: Any, book: Any, workspace: Workspace, root: Path) -> list[dict[str, Any]]:
     cases = []
     for index, case in enumerate(GOALS):
         sheet = book.Worksheets(goal_sheet(index))

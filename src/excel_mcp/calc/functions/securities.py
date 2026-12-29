@@ -12,6 +12,7 @@ from excel_mcp.calc.functions.datetime import (
     year_fraction,
 )
 from excel_mcp.calc.functions.financial import newton
+from excel_mcp.calc.functions.helpers import require
 from excel_mcp.calc.functions.math import naive_sum
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
@@ -38,11 +39,6 @@ def as_basis(value: Scalar) -> int:
     if not 0 <= basis <= 4:
         raise FormulaError(NUM)
     return basis
-
-
-def require(condition: bool) -> None:
-    if not condition:
-        raise FormulaError(NUM)
 
 
 @dataclass(frozen=True)

@@ -8,6 +8,7 @@ from openpyxl import Workbook, load_workbook
 from excel_mcp.config import Limits
 from excel_mcp.operations.pivot_index import sheet_pivots
 from tests.conftest import ToolCall
+from tests.package_support import write_parts
 
 pytestmark = pytest.mark.anyio
 
@@ -149,9 +150,7 @@ async def test_cache_records_are_kept_as_they_are_through_other_edits(
     with zipfile.ZipFile(sample) as archive:
         parts = {item.filename: archive.read(item) for item in archive.infolist()}
     parts[name] = parts[name].replace(b" />", b"/>")
-    with zipfile.ZipFile(sample, "w") as archive:
-        for part, data in parts.items():
-            archive.writestr(part, data)
+    write_parts(sample, parts)
     await call("write_range", path="sales.xlsx", sheet="Report", at="F1", rows=[[1]])
     await call("copy_sheet", path="sales.xlsx", sheet="Report", new_name="Copy")
     with zipfile.ZipFile(sample) as archive:

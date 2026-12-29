@@ -29,7 +29,6 @@ SOURCE: list[list[Any]] = [
     ["east", "Kiwis", "Shop", dt.datetime(2026, 1, 1), 20, 3.0, 24.5, 7],
     ["West", "Kiwis", "Web", dt.datetime(2024, 2, 29), 14, 3.5, 6.375, 13],
 ]
-SOURCE_RANGE = "A1:H15"
 SOURCES: dict[str, list[list[Any]]] = {"Data": SOURCE, **OTHER_SOURCES}
 UNITS = [{"field": "Units"}]
 TWO = [{"field": "Units"}, {"field": "Price", "function": "average"}]

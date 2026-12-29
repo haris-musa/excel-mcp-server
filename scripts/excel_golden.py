@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-import win32com.client  # pyright: ignore[reportMissingImports]
+from excel_com import FORMULA_ERRORS, check_repairs, start_excel
 from golden_cases import CASES, HIDDEN_ROWS, INPUTS, NAMES, TABLES
 from golden_workbook import build_workbook, calculate_cases, case_row, same
 
@@ -23,23 +23,6 @@ from excel_mcp.errors import InvalidFormulaError, UnsafeFormulaError
 from excel_mcp.formulas import check_formula
 
 FIXTURE = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "formula_golden.json"
-ERROR_CODES = {
-    -2146826281: "#DIV/0!",
-    -2146826246: "#N/A",
-    -2146826259: "#NAME?",
-    -2146826288: "#NULL!",
-    -2146826252: "#NUM!",
-    -2146826265: "#REF!",
-    -2146826273: "#VALUE!",
-    -2146826238: "#CALC!",
-}
-
-
-def start_excel() -> Any:
-    excel = win32com.client.DispatchEx("Excel.Application")
-    excel.Visible = False
-    excel.DisplayAlerts = False
-    return excel
 
 
 def excel_values(formulas: list[str], directory: Path) -> list[object] | None:
@@ -60,25 +43,19 @@ def _calculate(excel: Any, formulas: list[str], directory: Path) -> list[object]
     temp = Path(os.environ["TEMP"])
     before = set(temp.glob("error*.xml"))
     try:
-        workbook = excel.Workbooks.Open(  # pyright: ignore[reportAttributeAccessIssue]
+        workbook = excel.Workbooks.Open(
             Filename=str(path), UpdateLinks=0, ReadOnly=True, CorruptLoad=0
         )
     except Exception:
         return None
     try:
-        created = set(temp.glob("error*.xml")) - before
-        if not created:
-            print("no repair log")
-        if created:
-            for log in created:
-                print(log.read_text(errors="replace"))
-            raise SystemExit("Excel repaired the workbook; see the log above")
-        excel.CalculateFull()  # pyright: ignore[reportAttributeAccessIssue]
+        check_repairs(temp, before)
+        excel.CalculateFull()
         sheet = workbook.Worksheets("Cases")
         values = []
         for index in range(len(formulas)):
             value = sheet.Cells(case_row(index), 1).Value2
-            values.append(ERROR_CODES.get(value, value) if isinstance(value, int) else value)
+            values.append(FORMULA_ERRORS.get(value, value) if isinstance(value, int) else value)
         return values
     finally:
         workbook.Close(False)

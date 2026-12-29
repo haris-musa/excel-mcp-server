@@ -4,9 +4,8 @@ import math
 from collections.abc import Iterator
 
 from excel_mcp.calc.costs import magnitude, per_count
-from excel_mcp.calc.functions.continuous import require
 from excel_mcp.calc.functions.distributions import binomial_masses
-from excel_mcp.calc.functions.helpers import OMITTED, Omitted, as_grid
+from excel_mcp.calc.functions.helpers import OMITTED, Omitted, as_grid, require
 from excel_mcp.calc.functions.math import naive_sum
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
@@ -139,12 +138,10 @@ def prob(
     for value in (*xs, *ps):
         if isinstance(value, ExcelError):
             raise FormulaError(value)
-    weights = [float(w) if is_number(w) else 0.0 for w in ps]  # pyright: ignore[reportArgumentType]
+    weights = [float(w) if is_number(w) else 0.0 for w in ps]
     low = to_number(lower)
     high = low if isinstance(upper, Omitted) else to_number(upper)
     require(-5e-16 <= sum(weights) - 1 <= 5e-15)  # the slack Excel allows around a total of 1
     return naive_sum(
-        w
-        for x, w in zip(xs, weights, strict=True)
-        if is_number(x) and low <= x <= high  # pyright: ignore[reportOperatorIssue]
+        w for x, w in zip(xs, weights, strict=True) if is_number(x) and low <= x <= high
     )

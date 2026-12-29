@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from tests.package_support import read_parts, text
+from tests.package_support import read_parts, text, write_parts
 from tests.slicer_support import (
     PIVOT,
     TABLE,
@@ -296,9 +296,7 @@ def _without_refresh_mark(path: str) -> None:
     parts = read_parts(Path(path))
     name = "xl/pivotCache/pivotCacheDefinition1.xml"
     parts[name] = parts[name].replace(b'refreshedBy="excel-mcp-server"', b'refreshedBy="Someone"')
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for part, data in parts.items():
-            archive.writestr(part, data)
+    write_parts(Path(path), parts, zipfile.ZIP_DEFLATED)
 
 
 async def test_a_pivot_table_excel_made_is_filtered_for_excel_to_recalculate(

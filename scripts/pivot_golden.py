@@ -16,22 +16,13 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-import win32com.client  # pyright: ignore[reportMissingImports]
+from excel_com import ERROR_CODES, check_repairs, start_excel
 from pivot_cases import SOURCES, cases
 from pivot_workbook import LIMITS, build_workbook, same, stored_grids
 
 from excel_mcp.workspace import save_atomically
 
 FIXTURE = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "pivot_golden.json"
-ERROR_CODES = {
-    -2146826281: "#DIV/0!",
-    -2146826246: "#N/A",
-    -2146826259: "#NAME?",
-    -2146826288: "#NULL!",
-    -2146826252: "#NUM!",
-    -2146826265: "#REF!",
-    -2146826273: "#VALUE!",
-}
 
 
 def refreshed_grids(excel: Any, path: Path, names: list[str]) -> dict[str, list[list[Any]]]:
@@ -39,12 +30,7 @@ def refreshed_grids(excel: Any, path: Path, names: list[str]) -> dict[str, list[
     before = set(temp.glob("error*.xml"))
     workbook = excel.Workbooks.Open(Filename=str(path), UpdateLinks=0, ReadOnly=True, CorruptLoad=0)
     try:
-        created = set(temp.glob("error*.xml")) - before
-        if created:
-            for log in created:
-                print(log.read_text(errors="replace"))
-            raise SystemExit("Excel repaired the workbook; see the log above")
-        print("no repair log")
+        check_repairs(temp, before)
         grids = {}
         for name in names:
             table = workbook.Worksheets(name).PivotTables(name)
@@ -67,9 +53,7 @@ def main() -> None:
         workbook = build_workbook(chosen)
         ours = stored_grids(workbook)
         save_atomically(workbook, path, LIMITS)
-        excel = win32com.client.DispatchEx("Excel.Application")
-        excel.Visible = False
-        excel.DisplayAlerts = False
+        excel = start_excel()
         try:
             theirs = refreshed_grids(excel, path, names)
         finally:

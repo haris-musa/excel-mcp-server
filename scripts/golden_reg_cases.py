@@ -28,10 +28,6 @@ CASES: list[str | tuple[str, float]] = []
 TOL = 1e-9
 
 
-def rows(top: int, bottom: int, left: str, right: str | None = None) -> str:
-    return f"Reg!{left}{top}:{right or left}{bottom}"
-
-
 Y_ = "Reg!A1:A8"
 G_ = "Reg!J1:J8"
 K_ = "Reg!K1:K8"
@@ -45,15 +41,14 @@ def element_cases(
     columns: int,
     const: str,
     stats: str = "TRUE",
-    tolerance: float = TOL,
 ) -> None:
     args = f"{y},{x},{const},{stats}" if const else f"{y},{x}"
     last_row = 5 if stats == "TRUE" else 1
     for r in range(1, last_row + 1):
         for c in range(1, columns + 2):
-            CASES.append((f"=INDEX({function}({args}),{r},{c})", tolerance))
-    CASES.append((f"=ROWS({function}({args}))", tolerance))
-    CASES.append((f"=COLUMNS({function}({args}))", tolerance))
+            CASES.append((f"=INDEX({function}({args}),{r},{c})", TOL))
+    CASES.append((f"=ROWS({function}({args}))", TOL))
+    CASES.append((f"=COLUMNS({function}({args}))", TOL))
 
 
 X_SETS = [

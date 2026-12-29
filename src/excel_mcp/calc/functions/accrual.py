@@ -6,11 +6,11 @@ import math
 
 from excel_mcp.calc.costs import per_coupon
 from excel_mcp.calc.functions.datetime import actual_year_length, add_months, days360
+from excel_mcp.calc.functions.helpers import require
 from excel_mcp.calc.functions.securities import (
     as_basis,
     as_date,
     end_of_month,
-    require,
     years_between,
 )
 from excel_mcp.calc.registry import function

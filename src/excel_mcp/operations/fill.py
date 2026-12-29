@@ -45,7 +45,7 @@ def fill_range(
     count = area.rows if down else area.cols
     if count < 2:
         raise InvalidArgumentError(f"Select at least two {'rows' if down else 'columns'} to fill.")
-    limit = _limit(series, stop, unit)
+    limit = _limit(series, stop)
     for first_row, first_col in _seed_positions(area, down):
         seed = sheet.cell(first_row, first_col)
         for index, value in enumerate(_values(seed.value, series, step, unit, count, limit)):
@@ -105,7 +105,7 @@ def _extend(
     max_cells: int,
 ) -> CellRange:
     seed = sheet.cell(area.min_row, area.min_col)
-    limit = _limit(series, stop, unit)
+    limit = _limit(series, stop)
     count = len(_values(seed.value, series, step, unit, max_cells + 1, limit))
     if count > max_cells:
         raise InvalidArgumentError(f"The series would fill more than {max_cells:,} cells.")
@@ -114,7 +114,7 @@ def _extend(
     return CellRange(area.min_row, area.min_col, last_row, last_col)
 
 
-def _limit(series: Series, stop: str | float | None, unit: DateUnit) -> float | None:
+def _limit(series: Series, stop: str | float | None) -> float | None:
     if stop is None:
         return None
     if series == "date":

@@ -4,20 +4,18 @@ import math
 from dataclasses import dataclass
 
 from excel_mcp.calc.costs import STEPS_PER_UNIT, cells
-from excel_mcp.calc.functions.helpers import as_grid
+from excel_mcp.calc.functions.helpers import as_grid, numeric_matrix
 from excel_mcp.calc.leastsquares import Fit, least_squares
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
     NA,
     NUM,
     REF,
-    VALUE,
     FormulaError,
     Grid,
     Scalar,
     UncalculableError,
     Value,
-    is_number,
     to_bool,
 )
 
@@ -40,12 +38,6 @@ def _fit_steps(known_y: Value, known_x: Value = None, *_: Value) -> int:
     return (n + k) * k**3 // STEPS_PER_UNIT
 
 
-def _numbers(grid: Grid) -> list[list[float]]:
-    if not all(is_number(v) for v in grid.flat()):
-        raise FormulaError(VALUE)
-    return [[float(v) for v in row] for row in grid.rows]  # pyright: ignore[reportArgumentType]
-
-
 def read_data(known_y: Value, known_x: Value | None) -> Data:
     """The observations, checking shapes before values as Excel does."""
     ys = as_grid(known_y)
@@ -56,10 +48,10 @@ def read_data(known_y: Value, known_x: Value | None) -> Data:
     xs = None if known_x is None else as_grid(known_x)
     if xs is not None and (xs.width if by_row else xs.height) != n:
         raise FormulaError(REF)
-    y = [v for row in _numbers(ys) for v in row]
+    y = [v for row in numeric_matrix(ys) for v in row]
     if xs is None:
         return Data(y, [[float(i) for i in range(1, n + 1)]], by_row)
-    rows = _numbers(xs)
+    rows = numeric_matrix(xs)
     return Data(y, rows if by_row else [list(c) for c in zip(*rows, strict=True)], by_row)
 
 
@@ -170,7 +162,7 @@ def _predict(data: Data, new_x: Value | None, const: bool, grow: bool) -> Grid:
     target = data.columns
     shape: list[list[float]] | None = None
     if new_x is not None:
-        rows = _numbers(as_grid(new_x))
+        rows = numeric_matrix(new_x)
         if len(data.columns) == 1:
             shape = rows
             target = [[v for row in rows for v in row]]

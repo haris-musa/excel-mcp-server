@@ -4,14 +4,14 @@ import datetime as dt
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Literal, TypeGuard, cast
+from typing import Literal, cast
 
 from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.utils.datetime import MAC_EPOCH, WINDOWS_EPOCH, to_excel
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.calc.values import ExcelError
+from excel_mcp.calc.values import ExcelError, is_number
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.lazy_workbook import LazyCells
 from excel_mcp.operations.comparison import FormulaResults, date_epoch
@@ -25,10 +25,6 @@ Value = str | int | float | bool | dt.datetime | ExcelError | None
 the workbook counts from."""
 Kind = Literal["number", "date", "other"]
 Results = Callable[[Worksheet, CellRange], FormulaResults]
-
-
-def is_number(value: Value) -> TypeGuard[int | float]:
-    return isinstance(value, int | float) and not isinstance(value, bool)
 
 
 def kind_of(value: Value) -> Kind | None:

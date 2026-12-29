@@ -5,7 +5,6 @@ drawing, a link to the chart part and the hidden names the part's data refers to
 """
 
 import re
-import uuid
 from dataclasses import dataclass
 from html import escape, unescape
 from pathlib import Path
@@ -21,6 +20,7 @@ from excel_mcp.operations.charts_options import ChartOptions
 from excel_mcp.operations.sheet_refs import SheetCopyRefs
 from excel_mcp.package import Link, Part, state_of
 from excel_mcp.package.anchors import Geometry
+from excel_mcp.package.extensions import new_guid
 from excel_mcp.package.model import SheetPackage, cloned
 from excel_mcp.package.shape_names import anchored_name
 from excel_mcp.refs import parse_cell
@@ -236,7 +236,7 @@ def _anchor(
         f'<xdr:cNvPr id="{number + 1}" name="{escape(name)}"><a:extLst>'
         '<a:ext uri="{FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}"><a16:creationId '
         'xmlns:a16="http://schemas.microsoft.com/office/drawing/2014/main" '
-        f'id="{{{str(uuid.uuid4()).upper()}}}"/></a:ext></a:extLst></xdr:cNvPr>'
+        f'id="{new_guid()}"/></a:ext></a:extLst></xdr:cNvPr>'
         "<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>"
         '<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>'
         f'<a:graphic><a:graphicData uri="{_URI}"><cx:chart '

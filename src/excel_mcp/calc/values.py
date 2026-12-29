@@ -5,7 +5,7 @@ import re
 import sys
 from dataclasses import dataclass
 from decimal import ROUND_DOWN, Context, Decimal
-from typing import Any
+from typing import Any, TypeGuard
 
 from excel_mcp.calc.dateparts import calendar_shift, is_serial, serial_day
 from excel_mcp.calc.moment_text import read_date_time, read_time
@@ -155,7 +155,7 @@ def flush(number: float) -> float:
     return 0.0 if abs(number) < sys.float_info.min else number
 
 
-def is_number(value: object) -> bool:
+def is_number(value: object) -> TypeGuard[int | float]:
     return isinstance(value, int | float) and not isinstance(value, bool)
 
 

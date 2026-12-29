@@ -112,7 +112,7 @@ def _table_slicer(
     number = table_number(state_of(workbook), table)
     text = xml.table_cache(cache, column.name, number, column.id, options)
     entry = xml.slicer_entry(
-        name, cache, request.caption or column.name, request.columns, True, request.style
+        name, cache, request.caption or column.name, request.columns, request.style
     )
     _add(workbook, sheet, "table", request, (name, cache), (text, entry))
     return name
@@ -151,7 +151,7 @@ def _pivot_slicer(
         options,
     )
     entry = xml.slicer_entry(
-        name, cache_name, request.caption or field, request.columns, True, request.style
+        name, cache_name, request.caption or field, request.columns, request.style
     )
     _add(workbook, sheet, "pivot", request, (name, cache_name), (text, entry))
     return name, not recalculated and bool(request.selected)

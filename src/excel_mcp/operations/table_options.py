@@ -275,7 +275,7 @@ def _resize(sheet: Worksheet, table: Table, new: CellRange, max_cells: int) -> N
     if new.rows < 1 + (table.headerRowCount != 0) + totals:
         raise InvalidArgumentError("A table needs at least one data row.")
     if totals:
-        _move_totals_row(sheet, table, old, new)
+        _move_totals_row(sheet, old, new)
     columns = table.tableColumns
     del columns[new.cols :]
     for index in range(len(columns), new.cols):
@@ -295,7 +295,7 @@ def _resize(sheet: Worksheet, table: Table, new: CellRange, max_cells: int) -> N
                 )
 
 
-def _move_totals_row(sheet: Worksheet, table: Table, old: CellRange, new: CellRange) -> None:
+def _move_totals_row(sheet: Worksheet, old: CellRange, new: CellRange) -> None:
     columns = range(old.min_col, old.max_col + 1)
     kept = [(c, sheet.cell(old.max_row, c)) for c in columns if c <= new.max_col]
     saved = [(c, cell.value, cell.data_type, cell._style) for c, cell in kept]

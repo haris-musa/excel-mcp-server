@@ -4,6 +4,7 @@ import math
 import statistics
 
 from excel_mcp.calc.functions.distributions import probability
+from excel_mcp.calc.functions.helpers import require
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.specfun import (
     beta_i,
@@ -13,14 +14,9 @@ from excel_mcp.calc.specfun import (
     solve_increasing,
     solve_unbounded,
 )
-from excel_mcp.calc.values import NUM, FormulaError, Scalar, to_bool, to_int, to_number
+from excel_mcp.calc.values import Scalar, to_bool, to_int, to_number
 
 MAX_FREEDOM = 1e10
-
-
-def require(condition: bool) -> None:
-    if not condition:
-        raise FormulaError(NUM)
 
 
 def log_beta(a: float, b: float) -> float:

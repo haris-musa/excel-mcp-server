@@ -15,13 +15,13 @@ from openpyxl.pivot.cache import (
 from openpyxl.pivot.fields import Boolean, DateTimeField, Error, Missing, Number, Text
 from openpyxl.utils.datetime import to_excel
 
-from excel_mcp.calc.values import ExcelError
+from excel_mcp.calc.values import ExcelError, is_number
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.pivot_calc import CalcField
 from excel_mcp.operations.pivot_fields import FieldSetup, Shared
 from excel_mcp.operations.pivot_groups import Grouping
 from excel_mcp.operations.pivot_records import PivotRecords, SharedIndex
-from excel_mcp.operations.pivot_source import Column, Value, is_number
+from excel_mcp.operations.pivot_source import Column, Value
 
 REFRESHED_BY = "excel-mcp-server"
 CacheItem = Missing | Number | Text | Boolean | Error | DateTimeField
@@ -40,9 +40,9 @@ def build_cache(setup: FieldSetup, calculated: list[CalcField]) -> CacheDefiniti
         for position, column in enumerate(source.columns)
     ]
     for position, groups in setup.date_groups.items():
-        for index, grouping in groups:
+        for _, grouping in groups:
             name = f"{grouping.by.capitalize()} ({source.columns[position].name})"
-            fields.append(_derived(index, name, position, grouping))
+            fields.append(_derived(name, position, grouping))
     fields += [
         CacheField(name=item.name, numFmtId=0, formula=item.formula, databaseField=False)
         for item in calculated
@@ -85,7 +85,7 @@ def _base_group(setup: FieldSetup, position: int) -> FieldGroup | None:
     return None
 
 
-def _derived(index: int, name: str, base: int, grouping: Grouping) -> CacheField:
+def _derived(name: str, base: int, grouping: Grouping) -> CacheField:
     assert isinstance(grouping.start, dt.datetime) and isinstance(grouping.end, dt.datetime)
     return CacheField(
         name=name,

@@ -3,7 +3,6 @@
 import re
 from pathlib import Path
 from typing import BinaryIO
-from zipfile import ZipFile
 
 import pytest
 from openpyxl import Workbook
@@ -11,6 +10,7 @@ from openpyxl import Workbook
 from excel_mcp.cell_budget import CellBudget
 from excel_mcp.workspace import Workspace
 from tests.conftest import ToolCall
+from tests.package_support import read_parts, write_parts
 
 pytestmark = pytest.mark.anyio
 
@@ -25,8 +25,7 @@ def make_stored(path: Path) -> None:
         sheet.cell(row, 2, f"=A{row}+1")
         sheet.cell(row, 3, f'=IF(A{row}>9,"x","")')
     workbook.save(path)
-    with ZipFile(path) as archive:
-        parts = {name: archive.read(name) for name in archive.namelist()}
+    parts = read_parts(path)
     xml = parts["xl/worksheets/sheet1.xml"].decode()
     xml = re.sub(r'(<c r="B(\d)"[^>]*>)<f>(.*?)</f><v ?/?>(</v>)?', r"\1<f>\3</f><v>\2</v>", xml)
     xml = re.sub(
@@ -34,9 +33,7 @@ def make_stored(path: Path) -> None:
     )
     assert xml.count("<v>") >= 10 and xml.count('t="str"') == 5
     parts["xl/worksheets/sheet1.xml"] = xml.encode()
-    with ZipFile(path, "w") as archive:
-        for name, content in parts.items():
-            archive.writestr(name, content)
+    write_parts(path, parts)
 
 
 @pytest.fixture

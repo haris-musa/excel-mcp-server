@@ -1,7 +1,7 @@
 """Matrix functions: MMULT, MDETERM, MINVERSE, MUNIT."""
 
 from excel_mcp.calc.costs import STEPS_PER_UNIT, shape
-from excel_mcp.calc.functions.helpers import as_grid
+from excel_mcp.calc.functions.helpers import numeric_matrix
 from excel_mcp.calc.functions.math import naive_sum
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
@@ -11,22 +11,14 @@ from excel_mcp.calc.values import (
     Grid,
     Value,
     check_array_size,
-    is_number,
     to_int,
 )
 
 Matrix = list[list[float]]
 
 
-def _numbers(value: Value) -> Matrix:
-    grid = as_grid(value)
-    if not all(is_number(item) for item in grid.flat()):
-        raise FormulaError(VALUE)
-    return [[float(item) for item in row] for row in grid.rows]  # pyright: ignore[reportArgumentType]
-
-
 def _square(value: Value) -> Matrix:
-    matrix = _numbers(value)
+    matrix = numeric_matrix(value)
     if len(matrix) != len(matrix[0]):
         raise FormulaError(VALUE)
     return matrix
@@ -43,7 +35,7 @@ def _elimination_steps(array: Value) -> int:
 
 @function("MMULT", array=True, cost=_product_steps)
 def mmult(first: Value, second: Value) -> Grid:
-    left, right = _numbers(first), _numbers(second)
+    left, right = numeric_matrix(first), numeric_matrix(second)
     if len(left[0]) != len(right):
         raise FormulaError(VALUE)
     check_array_size(len(left), len(right[0]))

@@ -73,12 +73,7 @@ def stored_cells_in(sheet: Worksheet, area: CellRange) -> Iterator[Cell]:
     """The cells that hold a value inside ``area``; a large sheet parses only those rows."""
     cells = sheet._cells
     if not isinstance(cells, LazyCells):
-        yield from (
-            cell
-            for cell in stored_cells(sheet)
-            if area.min_row <= cell.row <= area.max_row
-            and area.min_col <= cell.column <= area.max_col
-        )
+        yield from (cell for cell in stored_cells(sheet) if area.contains(cell.row, cell.column))
         return
     for row in range(area.min_row, area.max_row + 1):
         for (_, column), cell in cells.in_row(row):
@@ -260,9 +255,7 @@ def write_range(
 
     for link in links:
         row, col = parse_cell(link.cell)
-        if not (
-            written.min_row <= row <= written.max_row and written.min_col <= col <= written.max_col
-        ):
+        if not written.contains(row, col):
             raise InvalidArgumentError(f"Link cell {link.cell} is outside the written {written}.")
     names = sheet_names(sheet)
     converted = [[to_cell(value, names) for value in row] for row in rows]

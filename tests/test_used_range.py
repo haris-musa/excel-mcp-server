@@ -13,6 +13,7 @@ from excel_mcp.operations import cells
 from excel_mcp.operations.used_range import used_range_in
 from excel_mcp.refs import CellRange
 from tests.conftest import ToolCall
+from tests.package_support import read_parts, write_parts
 
 pytestmark = pytest.mark.anyio
 
@@ -142,15 +143,12 @@ async def test_a_wrong_dimension_does_not_matter(call: ToolCall, files: Path) ->
     workbook.worksheets[0]["B2"] = 1
     workbook.worksheets[0]["D7"] = 2
     workbook.save(files / "book.xlsx")
-    with ZipFile(files / "book.xlsx") as archive:
-        parts = {name: archive.read(name) for name in archive.namelist()}
+    parts = read_parts(files / "book.xlsx")
     xml = parts["xl/worksheets/sheet1.xml"].decode()
     parts["xl/worksheets/sheet1.xml"] = re.sub(
         r'<dimension ref="[^"]*"', '<dimension ref="A1"', xml
     ).encode()
-    with ZipFile(files / "book.xlsx", "w") as archive:
-        for name, content in parts.items():
-            archive.writestr(name, content)
+    write_parts(files / "book.xlsx", parts)
 
     described = await call("describe_workbook", path="book.xlsx")
 

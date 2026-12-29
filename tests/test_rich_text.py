@@ -3,7 +3,6 @@
 from contextlib import closing
 from pathlib import Path
 from xml.etree import ElementTree
-from zipfile import ZipFile
 
 import pytest
 from openpyxl import Workbook, load_workbook
@@ -14,7 +13,7 @@ from openpyxl.styles import Color
 from excel_mcp import lazy_edit
 from excel_mcp.config import Limits
 from tests.conftest import ToolCall
-from tests.package_support import FIXTURES, read_parts
+from tests.package_support import FIXTURES, read_parts, write_parts
 from tests.test_text_limits import refused
 
 pytestmark = pytest.mark.anyio
@@ -56,9 +55,7 @@ async def test_edit_keeps_runs_from_the_shared_string_table(
     parts["xl/sharedStrings.xml"] = parts["xl/sharedStrings.xml"].replace(
         b"<t>East</t>", b"<r><rPr><b/></rPr><t>E</t></r><r><t>ast</t></r>"
     )
-    with ZipFile(path, "w") as archive:
-        for name, content in parts.items():
-            archive.writestr(name, content)
+    write_parts(path, parts)
 
     await call("replace_cells", path=path.name, query="Stout", replacement="Porter")
     data = await call("read_range", path=path.name, sheet="Data", range="A2:B2")

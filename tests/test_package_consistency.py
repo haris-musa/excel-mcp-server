@@ -22,6 +22,7 @@ from tests.package_support import (
     read_parts,
     sheet_part,
     text,
+    write_parts,
 )
 
 pytestmark = pytest.mark.anyio
@@ -108,17 +109,14 @@ async def test_a_rule_that_lost_its_main_rule_loses_its_extension(files: Path) -
 async def test_preserved_content_beyond_the_size_limit_is_refused(files: Path) -> None:
     path = files / "book.xlsx"
     Workbook().save(path)
-    with zipfile.ZipFile(path) as archive:
-        parts = {name: archive.read(name) for name in archive.namelist()}
+    parts = read_parts(path)
     parts["customXml/item1.xml"] = b"<a>" + b"x" * 5_000_000 + b"</a>"  # compresses to 5 KB
     parts["xl/_rels/workbook.xml.rels"] = parts["xl/_rels/workbook.xml.rels"].replace(
         b"</Relationships>",
         b'<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/'
         b'relationships/customXml" Target="../customXml/item1.xml"/></Relationships>',
     )
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, data in parts.items():
-            archive.writestr(name, data)
+    write_parts(path, parts, zipfile.ZIP_DEFLATED)
     assert path.stat().st_size < 100_000
     limits = Limits(max_file_bytes=1_000_000, max_compression_ratio=10**6)
     server = create_server(Settings(allowed_dirs=[files], limits=limits))
@@ -133,14 +131,11 @@ async def test_preserved_content_beyond_the_size_limit_is_refused(files: Path) -
 
 
 def _without_sparkline_location(source: Path) -> None:
-    with zipfile.ZipFile(source) as archive:
-        parts = {name: archive.read(name) for name in archive.namelist()}
+    parts = read_parts(source)
     name = sheet_part(parts, "Data")
     location = re.compile(rb"<xm:sqref>[^<]*</xm:sqref>(?=</x14:sparkline>)")
     parts[name] = location.sub(b"", parts[name], count=1)
-    with zipfile.ZipFile(source, "w") as archive:
-        for part, data in parts.items():
-            archive.writestr(part, data)
+    write_parts(source, parts)
 
 
 @pytest.mark.parametrize(

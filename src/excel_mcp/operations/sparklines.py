@@ -21,7 +21,6 @@ from excel_mcp.package.extensions import SPARKLINES, edit_sparklines, sparkline_
 from excel_mcp.refs import CellRange, cell_name, parse_range
 from excel_mcp.workspace import get_sheet
 
-_LOCATION = re.compile(r"<xm:sqref>([^<]*)</xm:sqref>")
 _GROUPS = re.compile(r"<x14:sparklineGroups\b[^>]*>")
 
 

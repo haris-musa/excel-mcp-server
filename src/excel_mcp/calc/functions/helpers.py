@@ -1,6 +1,6 @@
 """Argument handling shared by the function categories."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from excel_mcp.calc.values import (
     NA,
@@ -23,6 +23,11 @@ class Omitted:
 OMITTED = Omitted()
 
 
+def require(condition: bool) -> None:
+    if not condition:
+        raise FormulaError(NUM)
+
+
 def numbers(args: Iterable[Value]) -> list[float]:
     """Numbers as SUM reads them: text and booleans in ranges are skipped, typed-in ones count."""
     found: list[float] = []
@@ -32,7 +37,7 @@ def numbers(args: Iterable[Value]) -> list[float]:
                 if isinstance(value, ExcelError):
                     raise FormulaError(value)
                 if is_number(value):
-                    found.append(float(value))  # pyright: ignore[reportArgumentType]
+                    found.append(float(value))
         else:
             found.append(to_number(arg))
     return found
@@ -40,11 +45,14 @@ def numbers(args: Iterable[Value]) -> list[float]:
 
 def array_numbers(array: Value) -> list[float]:
     """Numbers of an array argument; text, booleans and blanks are skipped."""
-    values = array.flat() if isinstance(array, Grid) else [array]
+    return selected_numbers(array.flat() if isinstance(array, Grid) else [array])
+
+
+def selected_numbers(values: Sequence[Value]) -> list[float]:
     for value in values:
         if isinstance(value, ExcelError):
             raise FormulaError(value)
-    return [float(v) for v in values if is_number(v)]  # pyright: ignore[reportArgumentType]
+    return [float(v) for v in values if is_number(v)]
 
 
 def flat(args: Iterable[Value]) -> list[Scalar]:
@@ -58,15 +66,11 @@ def as_grid(value: Value) -> Grid:
     return value if isinstance(value, Grid) else Grid([[value]])
 
 
-def require_grid(value: Value) -> Grid:
-    if not isinstance(value, Grid):
+def numeric_matrix(value: Value) -> list[list[float]]:
+    grid = as_grid(value)
+    if not all(is_number(v) for v in grid.flat()):
         raise FormulaError(VALUE)
-    return value
-
-
-def same_shape(first: Grid, *others: Grid) -> None:
-    if any(g.height != first.height or g.width != first.width for g in others):
-        raise FormulaError(VALUE)
+    return [[float(v) for v in row] for row in grid.rows]  # pyright: ignore[reportArgumentType]
 
 
 def pairs(xs: Value, ys: Value) -> tuple[list[float], list[float]]:
@@ -80,13 +84,6 @@ def pairs(xs: Value, ys: Value) -> tuple[list[float], list[float]]:
             if isinstance(value, ExcelError):
                 raise FormulaError(value)
         if is_number(a) and is_number(b):
-            left.append(float(a))  # pyright: ignore[reportArgumentType]
-            right.append(float(b))  # pyright: ignore[reportArgumentType]
+            left.append(float(a))
+            right.append(float(b))
     return left, right
-
-
-def integer(value: Scalar, minimum: int | None = None) -> int:
-    number = int(to_number(value))
-    if minimum is not None and number < minimum:
-        raise FormulaError(NUM)
-    return number

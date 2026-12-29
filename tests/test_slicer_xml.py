@@ -61,7 +61,7 @@ def test_a_timeline_cache_is_what_excel_wrote() -> None:
 
 
 def test_slicer_and_timeline_entries_are_what_excel_wrote() -> None:
-    entry = xml.slicer_entry("Product", "Slicer_Product", "Product", 1, True, None)
+    entry = xml.slicer_entry("Product", "Slicer_Product", "Product", 1, None)
     assert _plain(xml.slicers_part(entry)) == _excel("xl/slicers/slicer1.xml")
     shown = xml.timeline_entry("Date", "NativeTimeline_Date", "Date", 2, dt.date(2025, 5, 19), None)
     assert _plain(xml.timelines_part(shown)) == _excel("xl/timelines/timeline1.xml")

@@ -6,12 +6,12 @@ from dataclasses import dataclass
 from openpyxl.utils.datetime import WINDOWS_EPOCH
 
 from excel_mcp.calc.textformat import format_number
-from excel_mcp.calc.values import ExcelError, FormulaError, UncalculableError
+from excel_mcp.calc.values import ExcelError, FormulaError, UncalculableError, is_number
 from excel_mcp.operations.pivot_axis import Axis, Line, axis_items
 from excel_mcp.operations.pivot_fields import AxisField, item_text
 from excel_mcp.operations.pivot_options import Layout
 from excel_mcp.operations.pivot_showas import PERCENT_FORMAT, PERCENTAGES, Figures
-from excel_mcp.operations.pivot_source import is_number, is_time, serial
+from excel_mcp.operations.pivot_source import is_time, serial
 from excel_mcp.operations.pivot_values import DataSpec
 
 CellValue = str | int | float | dt.datetime | ExcelError | None

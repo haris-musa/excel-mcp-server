@@ -19,6 +19,7 @@ from tests.package_support import (
     relationships,
     sheet_part,
     text,
+    write_parts,
 )
 
 pytestmark = pytest.mark.anyio
@@ -116,9 +117,7 @@ async def test_large_charts_do_not_stop_reads_and_edits(files: Path, book: Path)
     chart = _chart_parts(parts, "Data")[0]
     padding = b"<!--" + b"x" * 200_000 + b"--></c:chartSpace>"
     parts[chart] = parts[chart].replace(b"</c:chartSpace>", padding)
-    with zipfile.ZipFile(book, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, data in parts.items():
-            archive.writestr(name, data)
+    write_parts(book, parts, zipfile.ZIP_DEFLATED)
     limits = Limits(max_file_bytes=150_000)
 
     async with Client(create_server(Settings(allowed_dirs=[files], limits=limits))) as client:
@@ -161,9 +160,7 @@ def _change_part(book: Path, name: str, change: Callable[[bytes], bytes]) -> Non
     parts = read_parts(book)
     changed = change(parts[name])
     assert changed != parts[name]
-    with zipfile.ZipFile(book, "w", zipfile.ZIP_DEFLATED) as archive:
-        for part, data in {**parts, name: changed}.items():
-            archive.writestr(part, data)
+    write_parts(book, {**parts, name: changed}, zipfile.ZIP_DEFLATED)
 
 
 @pytest.mark.parametrize(

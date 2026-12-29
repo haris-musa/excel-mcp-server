@@ -1,7 +1,6 @@
 """Putting slicers and timelines into a workbook's package: parts, lists, shapes and names."""
 
 import re
-import uuid
 
 from openpyxl.workbook import Workbook
 from openpyxl.workbook.defined_name import DefinedName
@@ -12,6 +11,7 @@ from excel_mcp.operations import slicer_xml as xml
 from excel_mcp.package import Link, Part, SheetPackage, state_of
 from excel_mcp.package.anchors import Geometry
 from excel_mcp.package.consistency import SLICER_CACHE, TIMELINE_CACHE
+from excel_mcp.package.extensions import new_guid
 from excel_mcp.package.scan import (
     declare_in_root,
     relationship_ids,
@@ -164,7 +164,6 @@ def anchor(
         else f'<sle:slicer xmlns:sle="{_SLE}" name={shape_name}/>'
     )
     uri = _TSLE if timeline else _SLE
-    guid = "{" + str(uuid.uuid4()).upper() + "}"
     edit = "absolute" if kind == "table" else "oneCell"
     return (
         f'<xdr:twoCellAnchor xmlns:xdr="{_XDR}" xmlns:a="{_A}" editAs="{edit}">'
@@ -177,7 +176,7 @@ def anchor(
         f'<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr>'
         f'<xdr:cNvPr id="{shape_id}" name={shape_name}><a:extLst>'
         f'<a:ext uri="{{FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}}">'
-        f'<a16:creationId xmlns:a16="{_A16}" id="{guid}"/></a:ext></a:extLst></xdr:cNvPr>'
+        f'<a16:creationId xmlns:a16="{_A16}" id="{new_guid()}"/></a:ext></a:extLst></xdr:cNvPr>'
         f"<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr>"
         f'<xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>'
         f'<a:graphic><a:graphicData uri="{uri}">{graphic}</a:graphicData></a:graphic>'
