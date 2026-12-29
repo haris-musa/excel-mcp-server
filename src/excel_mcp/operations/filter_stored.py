@@ -3,6 +3,7 @@
 import datetime as dt
 import re
 
+from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.worksheet import filters as xl
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -73,10 +74,25 @@ def stored_test(
 
 
 def _values(stored: xl.Filters, epoch: dt.datetime) -> Test:
-    wanted = [""] if stored.blank else []
-    wanted += list(stored.filter)
-    wanted += [f"{d.year:04}-{d.month:02}-{d.day:02}" for d in stored.dateGroupItem if d.day]
-    return values_filter(wanted, epoch)[1]
+    wanted = ([""] if stored.blank else []) + list(stored.filter)
+    shows = values_filter(wanted, epoch)[1] if wanted else None
+    # A date group names a year, a month of it, a day of that, and so on. openpyxl reads floats.
+    groups = [
+        tuple(
+            int(part)
+            for part in (d.year, d.month, d.day, d.hour, d.minute, d.second)
+            if part is not None
+        )
+        for d in stored.dateGroupItem
+    ]
+
+    def test(cell: Cell | MergedCell, value: object) -> bool:
+        if isinstance(value, dt.date):
+            moment = value.timetuple()[:6]
+            return any(moment[: len(group)] == group for group in groups)
+        return shows is not None and shows(cell, value)
+
+    return test
 
 
 def _custom(item: xl.CustomFilter, epoch: dt.datetime) -> Test:

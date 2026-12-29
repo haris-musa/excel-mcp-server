@@ -73,6 +73,37 @@ async def test_remove_duplicates_matches_excel(call: ToolCall, book: Path) -> No
     assert sheet["B7"].comment is None
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "removed"),
+    [
+        # What Excel's Remove Duplicates does with two cells, each a value and a number format.
+        ((43830, "yyyy-mm-dd"), (43830, "General"), 0),
+        ((43830, "yyyy-mm-dd"), (43830, "d mmm yyyy"), 0),
+        ((1, "0"), (1, "0.00"), 0),
+        ((1, "0"), (1, "General"), 1),
+        ((0.5, "0%"), (0.5, "General"), 0),
+        ((1.234, "0.0"), (1.235, "0.0"), 0),
+        (("a", "@"), ("A", "General"), 1),
+        ((True, "General"), ("TRUE", "General"), 1),
+        ((1, "General"), ("1", "General"), 0),
+    ],
+)
+async def test_equal_numbers_are_duplicates_only_when_shown_the_same(
+    call: ToolCall,
+    book: Path,
+    first: tuple[object, str],
+    second: tuple[object, str],
+    removed: int,
+) -> None:
+    workbook = load_workbook(book)
+    for row, (value, number_format) in enumerate((first, second), start=1):
+        cell = workbook["Data"].cell(row, 1)
+        cell.value, cell.number_format = value, number_format  # type: ignore[assignment]
+    workbook.save(book)
+    await transform(call, "A1:A2", operation="remove_duplicates", has_header=False)
+    assert (data(book)["A2"].value is None) == bool(removed)
+
+
 async def test_remove_duplicates_compares_only_the_chosen_columns(
     call: ToolCall, book: Path
 ) -> None:
