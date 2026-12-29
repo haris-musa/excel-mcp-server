@@ -281,6 +281,27 @@ def test_a_bare_ordering_operator_matches_nothing() -> None:
     assert calculate("=DSUM(A1:B6,2,E1:E2)", database) == 0
 
 
+def test_conditional_aggregates_match_error_criteria_and_propagate_range_errors() -> None:
+    cells = {"A1": "=NA()", "A2": "=1/0", "A3": "=NA()", "B1": 10, "B2": 20, "B3": 30}
+    assert calculate("=COUNTIF(A1:A3,#N/A)", cells) == 2
+    assert calculate("=COUNTIF(A1:A3,NA())", cells) == 2
+    assert calculate("=COUNTIF(A1:A3,1/0)", cells) == 1
+    assert calculate('=COUNTIFS(A1:A3,#N/A,B1:B3,">15")', cells) == 1
+    assert calculate("=SUMIFS(B1:B3,A1:A3,#N/A)", cells) == 40
+    assert calculate("=AVERAGEIFS(B1:B3,A1:A3,#N/A)", cells) == 20
+    assert calculate("=MINIFS(B1:B3,A1:A3,#N/A)", cells) == 10
+    assert calculate("=MAXIFS(B1:B3,A1:A3,#N/A)", cells) == 30
+    # Range arguments that evaluate to errors still propagate their error code.
+    assert calculate("=COUNTIF(#REF!,1)", cells) == "#REF!"
+    assert calculate("=COUNTIF(#REF!,#N/A)", cells) == "#REF!"
+    assert calculate("=COUNTIFS(A1:A3,#N/A,#REF!,1)", cells) == "#REF!"
+    assert calculate("=SUMIFS(#REF!,A1:A3,#N/A)", cells) == "#REF!"
+    assert calculate("=SUMIFS(B1:B3,#REF!,#N/A)", cells) == "#REF!"
+    assert calculate("=SUMIF(#REF!,1,B1:B3)", cells) == "#REF!"
+    assert calculate("=SUMIF(A1:A3,1,#REF!)", cells) == "#REF!"
+    assert calculate("=AVERAGEIF(#REF!,1,B1:B3)", cells) == "#REF!"
+
+
 def test_dcount_passes_over_errors_the_other_database_functions_return() -> None:
     cells = {"A1": "V", "A2": 1, "A3": "=NA()", "A4": 3, "C1": "V"}
     assert calculate('=DCOUNT(A1:A4,"V",C1:C2)', cells) == 2

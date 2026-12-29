@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 
 
 def _reference(value: Value) -> RefGrid:
+    if isinstance(value, ExcelError):
+        raise FormulaError(value)
     if not isinstance(value, RefGrid):
         raise FormulaError(VALUE)
     return value
@@ -56,19 +58,19 @@ def _selected_numbers(values: list[Scalar]) -> list[float]:
     return [float(v) for v in values if is_number(v)]  # pyright: ignore[reportArgumentType]
 
 
-@function("COUNTIF")
+@function("COUNTIF", kind="raw")
 def countif(cells: Value, crit: Value) -> float:
     return float(len(_matches((cells, crit))))
 
 
-@function("COUNTIFS")
+@function("COUNTIFS", kind="raw")
 def countifs(*conditions: Value) -> float:
     if len(conditions) % 2:
         raise UncalculableError("COUNTIFS: wrong number of arguments")
     return float(len(_matches(conditions)))
 
 
-@function("SUMIFS")
+@function("SUMIFS", kind="raw")
 def sumifs(total: Value, *conditions: Value) -> float:
     if len(conditions) % 2 or not conditions:
         raise UncalculableError("SUMIFS: wrong number of arguments")
@@ -76,7 +78,7 @@ def sumifs(total: Value, *conditions: Value) -> float:
     return naive_sum(values)
 
 
-@function("AVERAGEIFS")
+@function("AVERAGEIFS", kind="raw")
 def averageifs(total: Value, *conditions: Value) -> float:
     if len(conditions) % 2 or not conditions:
         raise UncalculableError("AVERAGEIFS: wrong number of arguments")
@@ -86,7 +88,7 @@ def averageifs(total: Value, *conditions: Value) -> float:
     return naive_sum(values) / len(values)
 
 
-@function("MINIFS")
+@function("MINIFS", kind="raw")
 def minifs(total: Value, *conditions: Value) -> float:
     if len(conditions) % 2 or not conditions:
         raise UncalculableError("MINIFS: wrong number of arguments")
@@ -94,7 +96,7 @@ def minifs(total: Value, *conditions: Value) -> float:
     return min(values, default=0.0)
 
 
-@function("MAXIFS")
+@function("MAXIFS", kind="raw")
 def maxifs(total: Value, *conditions: Value) -> float:
     if len(conditions) % 2 or not conditions:
         raise UncalculableError("MAXIFS: wrong number of arguments")
