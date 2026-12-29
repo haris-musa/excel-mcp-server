@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format follows
 - `NETWORKDAYS.INTL` and `WORKDAY.INTL` read weekend text such as `"0000011"` from a cell; it was
   taken for the number 11. An error as the weekend gives the error it gives in Excel (#441 by
   @xqnode).
+- `WORKDAY`, `NETWORKDAYS` and their `.INTL` forms accept holidays given as text, such as
+  `"2025-01-02"`, and give `#NUM!` for a holiday that is not a date.
 
 ## [2.6.4] - 2026-12-29
 

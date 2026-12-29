@@ -24,7 +24,6 @@ from excel_mcp.calc.values import (
     UncalculableError,
     Value,
     date_to_serial,
-    is_number,
     parse_moment,
     scalar,
     serial_to_date,
@@ -378,13 +377,14 @@ def _weekend_mask(weekend: Value, error: ExcelError) -> str:
 def _holidays(value: Value) -> set[int]:
     found: set[int] = set()
     for item in flat([value]):
-        if isinstance(item, ExcelError):
-            raise FormulaError(item)
         if item is None:
             continue
-        if not is_number(item):
+        if isinstance(item, bool):
             raise FormulaError(VALUE)
-        found.add(int(item))  # pyright: ignore[reportArgumentType]
+        day = math.floor(to_number(item))
+        if not is_serial(day):
+            raise FormulaError(NUM)
+        found.add(day)
     return found
 
 
