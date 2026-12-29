@@ -21,8 +21,9 @@ All notable changes to this project are documented here. The format follows
 - Numbers in a format with another language, such as `[$-407]0` or `[$€-407]#,##0.00`, are shown,
   exported and compared by Remove Duplicates. Only dates in another language are still refused.
 - Results in the first day of 1904 read as a date in formats such as `mm h:mm` too.
-- A workbook part in an encoding that cannot be read is reported as such, not as an unexpected
-  error.
+- A damaged workbook is reported as such, not as an unexpected error, when its main part is not
+  declared (#440), or a part is in an encoding that cannot be read (#439), both by
+  @mannansainicyber, or in one that does not exist.
 
 ## [2.6.4] - 2026-12-29
 
