@@ -18,7 +18,12 @@ from excel_mcp import lazy_edit
 from excel_mcp.cell_budget import CellBudget
 from excel_mcp.xml_quotes import double_quoted
 from tests.conftest import ToolCall, lazily
-from tests.package_support import assert_package_is_consistent, copy_fixture, read_parts
+from tests.package_support import (
+    assert_package_is_consistent,
+    copy_fixture,
+    read_parts,
+    write_parts,
+)
 from tests.test_lazy_edit import STEPS, make_book, snapshot
 
 pytestmark = pytest.mark.anyio
@@ -125,9 +130,7 @@ def test_a_single_quoted_array_formula_loads_the_sheet_whole(
     parts = read_parts(files / "book.xlsx")
     sheet = parts["xl/worksheets/sheet1.xml"]
     parts["xl/worksheets/sheet1.xml"] = sheet.replace(b'<c r="B2"', b"<c t='array' r=\"B2\"", 1)
-    with zipfile.ZipFile(files / "book.xlsx", "w") as archive:
-        for name, content in parts.items():
-            archive.writestr(name, content)
+    write_parts(files / "book.xlsx", parts)
 
     with lazily(monkeypatch):
         _, edit = lazy_edit.load(files / "book.xlsx", CellBudget(3_000_000))

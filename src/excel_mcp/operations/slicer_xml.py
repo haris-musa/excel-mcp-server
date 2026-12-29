@@ -133,9 +133,7 @@ def timeline_cache(
     )
 
 
-def slicer_entry(
-    name: str, cache: str, caption: str, columns: int, header: bool, style: str | None
-) -> str:
+def slicer_entry(name: str, cache: str, caption: str, columns: int, style: str | None) -> str:
     return (
         "<slicer"
         + _attrs(
@@ -143,7 +141,6 @@ def slicer_entry(
             cache=cache,
             caption=caption,
             columnCount=columns if columns > 1 else None,
-            showCaption=None if header else 0,
             style=style,
             rowHeight=DEFAULT_ROW_HEIGHT,
         )

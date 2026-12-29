@@ -3,11 +3,12 @@
 from typing import TYPE_CHECKING
 
 from excel_mcp.calc.criteria import criterion
+from excel_mcp.calc.functions.helpers import selected_numbers
 from excel_mcp.calc.functions.math import naive_sum
+from excel_mcp.calc.functions.statistical import mean
 from excel_mcp.calc.parser import Node, Ref
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
-    DIV0,
     VALUE,
     ExcelError,
     FormulaError,
@@ -15,7 +16,6 @@ from excel_mcp.calc.values import (
     Scalar,
     UncalculableError,
     Value,
-    is_number,
     scalar,
 )
 
@@ -48,16 +48,12 @@ def _matches(conditions: tuple[Value, ...], *totals: Value) -> list[tuple[int, i
     ]
 
 
-def _selected(grid: Value, positions: list[tuple[int, int]]) -> list[Scalar]:
-    cells = _reference(grid)
-    return [cells.rows[row][col] for row, col in positions]  # pyright: ignore[reportReturnType]
-
-
-def _selected_numbers(values: list[Scalar]) -> list[float]:
-    for value in values:
-        if isinstance(value, ExcelError):
-            raise FormulaError(value)
-    return [float(v) for v in values if is_number(v)]  # pyright: ignore[reportArgumentType]
+def _selected(name: str, total: Value, conditions: tuple[Value, ...]) -> list[float]:
+    if len(conditions) % 2 or not conditions:
+        raise UncalculableError(f"{name}: wrong number of arguments")
+    positions = _matches(conditions, total)
+    cells = _reference(total)
+    return selected_numbers([cells.rows[row][col] for row, col in positions])
 
 
 @function("COUNTIF", kind="raw")
@@ -74,36 +70,22 @@ def countifs(*conditions: Value) -> float:
 
 @function("SUMIFS", kind="raw")
 def sumifs(total: Value, *conditions: Value) -> float:
-    if len(conditions) % 2 or not conditions:
-        raise UncalculableError("SUMIFS: wrong number of arguments")
-    values = _selected_numbers(_selected(total, _matches(conditions, total)))
-    return naive_sum(values)
+    return naive_sum(_selected("SUMIFS", total, conditions))
 
 
 @function("AVERAGEIFS", kind="raw")
 def averageifs(total: Value, *conditions: Value) -> float:
-    if len(conditions) % 2 or not conditions:
-        raise UncalculableError("AVERAGEIFS: wrong number of arguments")
-    values = _selected_numbers(_selected(total, _matches(conditions, total)))
-    if not values:
-        raise FormulaError(DIV0)
-    return naive_sum(values) / len(values)
+    return mean(_selected("AVERAGEIFS", total, conditions))
 
 
 @function("MINIFS", kind="raw")
 def minifs(total: Value, *conditions: Value) -> float:
-    if len(conditions) % 2 or not conditions:
-        raise UncalculableError("MINIFS: wrong number of arguments")
-    values = _selected_numbers(_selected(total, _matches(conditions, total)))
-    return min(values, default=0.0)
+    return min(_selected("MINIFS", total, conditions), default=0.0)
 
 
 @function("MAXIFS", kind="raw")
 def maxifs(total: Value, *conditions: Value) -> float:
-    if len(conditions) % 2 or not conditions:
-        raise UncalculableError("MAXIFS: wrong number of arguments")
-    values = _selected_numbers(_selected(total, _matches(conditions, total)))
-    return max(values, default=0.0)
+    return max(_selected("MAXIFS", total, conditions), default=0.0)
 
 
 def _resized(engine: "Engine", node: Node | None, cells: RefGrid) -> RefGrid:
@@ -140,12 +122,9 @@ def _conditional(engine: "Engine", cells: Node, crit: Node, total: Node | None) 
 
 @function("SUMIF", kind="lazy")
 def sumif(engine: "Engine", cells: Node, crit: Node, total: Node | None = None) -> float:
-    return naive_sum(_selected_numbers(_conditional(engine, cells, crit, total)))
+    return naive_sum(selected_numbers(_conditional(engine, cells, crit, total)))
 
 
 @function("AVERAGEIF", kind="lazy")
 def averageif(engine: "Engine", cells: Node, crit: Node, total: Node | None = None) -> float:
-    values = _selected_numbers(_conditional(engine, cells, crit, total))
-    if not values:
-        raise FormulaError(DIV0)
-    return naive_sum(values) / len(values)
+    return mean(selected_numbers(_conditional(engine, cells, crit, total)))

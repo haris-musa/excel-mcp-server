@@ -4,11 +4,11 @@ import datetime as dt
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from excel_mcp.calc.values import DIV0, ExcelError
+from excel_mcp.calc.values import DIV0, ExcelError, is_number
 from excel_mcp.operations.pivot_axis import Path
 from excel_mcp.operations.pivot_calc import CalcField, Evaluator, FieldKey, Number
 from excel_mcp.operations.pivot_options import Function, ShowAs
-from excel_mcp.operations.pivot_source import Column, Source, Value, is_number, serial
+from excel_mcp.operations.pivot_source import Column, Source, Value, serial
 
 GroupKey = tuple[Path, Path]
 

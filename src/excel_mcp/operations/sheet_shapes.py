@@ -2,7 +2,6 @@
 connectors, groups and form controls."""
 
 import re
-import uuid
 from collections.abc import Callable
 from html import unescape
 from xml.sax.saxutils import escape, quoteattr
@@ -14,7 +13,7 @@ from excel_mcp.operations.sheet_refs import SheetCopyRefs
 from excel_mcp.operations.slicer_xml import PIVOT_SLICERS, TABLE_SLICERS, TIMELINES
 from excel_mcp.package import PackageState, Part, SheetPackage, state_of
 from excel_mcp.package.consistency import THREADED_COMMENTS
-from excel_mcp.package.extensions import CONDITIONAL_FORMATS, SPARKLINES
+from excel_mcp.package.extensions import CONDITIONAL_FORMATS, SPARKLINES, new_guid
 from excel_mcp.package.model import cloned
 from excel_mcp.package.scan import relationship_ids
 
@@ -133,7 +132,7 @@ def _copy_controls(
 
 
 def _new_id(match: re.Match[str]) -> str:
-    return f"{match[1]}{{{str(uuid.uuid4()).upper()}}}{match[2]}"
+    return f"{match[1]}{new_guid()}{match[2]}"
 
 
 _HANDLED_EXTENSIONS = {SPARKLINES, CONDITIONAL_FORMATS, PIVOT_SLICERS, TABLE_SLICERS, TIMELINES}

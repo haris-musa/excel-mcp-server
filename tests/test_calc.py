@@ -11,6 +11,7 @@ from openpyxl.workbook.defined_name import DefinedName
 
 from excel_mcp.xlfn import add_prefixes
 from tests.conftest import ToolCall
+from tests.package_support import read_parts, write_parts
 
 pytestmark = pytest.mark.anyio
 
@@ -43,16 +44,13 @@ async def test_formulas_without_a_stored_result_are_calculated(call: ToolCall, f
 async def test_stored_results_are_kept(call: ToolCall, files: Path) -> None:
     source = files / "calc.xlsx"
     make_workbook(source, {"A1": 1, "B1": "=A1+1"})
-    with ZipFile(source) as archive:
-        parts = {name: archive.read(name) for name in archive.namelist()}
+    parts = read_parts(source)
     sheet = parts["xl/worksheets/sheet1.xml"]
     assert b"<v></v>" in sheet or b"<v />" in sheet
     parts["xl/worksheets/sheet1.xml"] = sheet.replace(b"<v></v>", b"<v>99</v>").replace(
         b"<v />", b"<v>99</v>"
     )
-    with ZipFile(source, "w") as archive:
-        for name, content in parts.items():
-            archive.writestr(name, content)
+    write_parts(source, parts)
 
     data = await read_values(call, "B1")
 
@@ -337,14 +335,11 @@ async def test_a_whole_number_cell_beyond_a_double_is_uncalculated(
 ) -> None:
     source = files / "calc.xlsx"
     make_workbook(source, {"A1": 12345, "B1": "=A1+1"})
-    with ZipFile(source) as archive:
-        parts = {name: archive.read(name) for name in archive.namelist()}
+    parts = read_parts(source)
     parts["xl/worksheets/sheet1.xml"] = parts["xl/worksheets/sheet1.xml"].replace(
         b"<v>12345</v>", b"<v>1" + b"0" * 400 + b"</v>"
     )
-    with ZipFile(source, "w") as archive:
-        for name, content in parts.items():
-            archive.writestr(name, content)
+    write_parts(source, parts)
 
     data = await read_values(call, "B1")
 

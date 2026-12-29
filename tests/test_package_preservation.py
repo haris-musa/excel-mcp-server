@@ -4,7 +4,6 @@ The fixtures were saved by Microsoft Excel; see tests/fixtures/README.md.
 """
 
 import re
-import zipfile
 from pathlib import Path
 
 import pytest
@@ -26,6 +25,7 @@ from tests.package_support import (
     sheet_ids,
     sheet_part,
     text,
+    write_parts,
 )
 
 pytestmark = pytest.mark.anyio
@@ -272,8 +272,7 @@ async def test_query_table_part_and_table_rels_survive_edits(call: ToolCall, fil
     book_path = files / "book.xlsx"
     wb.save(book_path)
 
-    with zipfile.ZipFile(book_path, "r") as src:
-        entries = {name: src.read(name) for name in src.namelist()}
+    entries = read_parts(book_path)
 
     entries["xl/tables/table1.xml"] = entries["xl/tables/table1.xml"].replace(
         b'displayName="qBig"', b'displayName="qBig" tableType="queryTable"'
@@ -297,9 +296,7 @@ async def test_query_table_part_and_table_rels_survive_edits(call: ToolCall, fil
         b'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.queryTable+xml"/>'
         b"</Types>",
     )
-    with zipfile.ZipFile(book_path, "w") as dst:
-        for name, data in entries.items():
-            dst.writestr(name, data)
+    write_parts(book_path, entries)
 
     await call("write_range", **BOOK, sheet="Query", at="D1", rows=[["x"]])
     parts = read_parts(book_path)
@@ -327,9 +324,8 @@ async def test_paired_pivottable_tag_blocks_pivot_deletion(
         original,
     )
     assert "</pivotTable>" in rewritten
-    with zipfile.ZipFile(book_path, "w") as dst:
-        for name, data in parts.items():
-            dst.writestr(name, rewritten.encode("utf-8") if name == cache_part else data)
+    parts[cache_part] = rewritten.encode("utf-8")
+    write_parts(book_path, parts)
 
     error = await call_error("delete_pivot_table", **BOOK, sheet="Pivot", name="PivotSales")
     assert "Slicer_Product" in error
@@ -345,9 +341,8 @@ async def test_single_quoted_slicer_cache_survives_unrelated_edit(
     original = parts[slicer_part].decode("utf-8")
     rewritten = original.replace('cache="Slicer_Product"', "cache='Slicer_Product'")
     assert "cache='Slicer_Product'" in rewritten
-    with zipfile.ZipFile(book_path, "w") as dst:
-        for name, data in parts.items():
-            dst.writestr(name, rewritten.encode("utf-8") if name == slicer_part else data)
+    parts[slicer_part] = rewritten.encode("utf-8")
+    write_parts(book_path, parts)
 
     await call("write_range", **BOOK, sheet="Data", at="F1", rows=[["note"]])
     after = read_parts(book_path)

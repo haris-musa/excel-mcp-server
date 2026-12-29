@@ -36,10 +36,7 @@ def remove_duplicates(
     numbers differ, and equal numbers also have to look the same, as in Excel. Other columns
     do not matter. Like Excel, only the range's cells move.
     """
-    if any(
-        area.overlaps(CellRange(m.min_row, m.min_col, m.max_row, m.max_col))
-        for m in sheet.merged_cells.ranges
-    ):
+    if any(area.overlaps(CellRange.of(m)) for m in sheet.merged_cells.ranges):
         raise InvalidArgumentError(
             f"{area} contains merged cells, which cannot be processed. Unmerge them first."
         )

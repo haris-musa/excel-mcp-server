@@ -15,6 +15,7 @@ from excel_mcp.ovba_compress import compress
 from excel_mcp.ovba_write import Project
 from excel_mcp.server import create_server
 from tests.conftest import ToolCall, error_text
+from tests.package_support import read_parts, write_parts
 
 pytestmark = pytest.mark.anyio
 
@@ -340,13 +341,10 @@ async def test_signed_projects_are_refused_and_left_untouched(
 
 def _damage_project(workbook: Path) -> bytes:
     """Flip bytes in the project's directory so its text decodes to unstorable characters."""
-    with zipfile.ZipFile(workbook) as source:
-        parts = {name: source.read(name) for name in source.namelist()}
+    parts = read_parts(workbook)
     good = parts["xl/vbaProject.bin"]
     parts["xl/vbaProject.bin"] = bytes(b ^ 0xFF if 600 < i < 700 else b for i, b in enumerate(good))
-    with zipfile.ZipFile(workbook, "w", zipfile.ZIP_DEFLATED) as target:
-        for name, data in parts.items():
-            target.writestr(name, data)
+    write_parts(workbook, parts, zipfile.ZIP_DEFLATED)
     return parts["xl/vbaProject.bin"]
 
 

@@ -75,7 +75,7 @@ def parse_complex(value: Scalar) -> Complex:
     if isinstance(value, bool):
         raise FormulaError(VALUE)
     if is_number(value):
-        return Complex(complex(value, 0))  # pyright: ignore[reportArgumentType]
+        return Complex(complex(value, 0))
     text = ascii_digits("".join("" if value is None else str(value).split()))
     if isinstance(value, str) and not text:
         raise FormulaError(NUM)

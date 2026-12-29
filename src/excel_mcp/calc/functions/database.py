@@ -9,11 +9,12 @@ from openpyxl.formula.tokenizer import Token
 from openpyxl.utils import column_index_from_string
 
 from excel_mcp.calc.criteria import Test, criterion
+from excel_mcp.calc.functions.helpers import selected_numbers
 from excel_mcp.calc.functions.math import naive_sum
+from excel_mcp.calc.functions.statistical import mean, variance
 from excel_mcp.calc.parser import Literal, Node, Ref
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
-    DIV0,
     NUM,
     VALUE,
     ExcelError,
@@ -38,9 +39,9 @@ _CELL = re.compile(
 )
 
 
-def _range(engine: "Engine", node: Node, rows: int) -> RefGrid:
+def _range(engine: "Engine", node: Node) -> RefGrid:
     value = engine.eval(node)
-    if not isinstance(value, RefGrid) or value.height < rows:
+    if not isinstance(value, RefGrid) or value.height < 2:
         raise FormulaError(VALUE)
     return value
 
@@ -160,7 +161,7 @@ def _field(engine: "Engine", node: Node) -> Scalar:
 
 
 def _open(engine: "Engine", database: Node, criteria: Node) -> Database:
-    return Database(engine, _range(engine, database, 2), _range(engine, criteria, 2))
+    return Database(engine, _range(engine, database), _range(engine, criteria))
 
 
 def _column(engine: "Engine", database: Node, field: Node, criteria: Node) -> list[Scalar]:
@@ -169,46 +170,22 @@ def _column(engine: "Engine", database: Node, field: Node, criteria: Node) -> li
     return [record[index] for record in source.selected()]
 
 
-def _numbers(values: list[Scalar]) -> list[float]:
-    for value in values:
-        if isinstance(value, ExcelError):
-            raise FormulaError(value)
-    return [float(v) for v in values if is_number(v)]  # pyright: ignore[reportArgumentType]
-
-
 def _aggregate(name: str, reducer: Callable[[list[float]], float]) -> None:
     def call(engine: "Engine", database: Node, field: Node, criteria: Node) -> float:
-        return reducer(_numbers(_column(engine, database, field, criteria)))
+        return reducer(selected_numbers(_column(engine, database, field, criteria)))
 
     function(name, kind="lazy")(call)
 
 
-def _variance(sample: bool) -> Callable[[list[float]], float]:
-    def variance(values: list[float]) -> float:
-        n = len(values)
-        if n < (2 if sample else 1):
-            raise FormulaError(DIV0)
-        mean = naive_sum(values) / n
-        return naive_sum((v - mean) ** 2 for v in values) / (n - 1 if sample else n)
-
-    return variance
-
-
-def _average(values: list[float]) -> float:
-    if not values:
-        raise FormulaError(DIV0)
-    return naive_sum(values) / len(values)
-
-
 _aggregate("DSUM", naive_sum)
-_aggregate("DAVERAGE", _average)
+_aggregate("DAVERAGE", mean)
 _aggregate("DMAX", lambda v: max(v, default=0.0))
 _aggregate("DMIN", lambda v: min(v, default=0.0))
 _aggregate("DPRODUCT", lambda v: math.prod(v) if v else 0.0)
-_aggregate("DVAR", _variance(sample=True))
-_aggregate("DVARP", _variance(sample=False))
-_aggregate("DSTDEV", lambda v: math.sqrt(_variance(sample=True)(v)))
-_aggregate("DSTDEVP", lambda v: math.sqrt(_variance(sample=False)(v)))
+_aggregate("DVAR", lambda v: variance(v, sample=True))
+_aggregate("DVARP", lambda v: variance(v, sample=False))
+_aggregate("DSTDEV", lambda v: math.sqrt(variance(v, sample=True)))
+_aggregate("DSTDEVP", lambda v: math.sqrt(variance(v, sample=False)))
 
 
 def _counted(engine: "Engine", database: Node, field: Node, criteria: Node, numeric: bool) -> float:

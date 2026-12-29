@@ -17,7 +17,7 @@ import json
 from itertools import pairwise
 from pathlib import Path
 
-import win32com.client
+from excel_com import start_excel
 from openpyxl.utils import FORMULAE
 
 from excel_mcp.calc import engine  # noqa: F401  (registers the calculator's functions)
@@ -60,9 +60,7 @@ def probe(
 
 def main() -> None:
     names = sorted({*FORMULAE, *FUTURE_FUNCTIONS, *FUNCTIONS, *EXTRA} - SPECIAL_SYNTAX)
-    excel = win32com.client.DispatchEx("Excel.Application")
-    excel.Visible = False
-    excel.DisplayAlerts = False
+    excel = start_excel()
     try:
         sheet = excel.Workbooks.Add().Worksheets(1)
         table = {name: found for name in names if (found := probe(sheet, name))}

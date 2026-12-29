@@ -8,7 +8,8 @@ from excel_mcp.calc.costs import per_coupon
 from excel_mcp.calc.functions.accrual import coupon_periods, grid_date
 from excel_mcp.calc.functions.datetime import add_months, bond_days360, days360
 from excel_mcp.calc.functions.financial import newton
-from excel_mcp.calc.functions.securities import as_basis, as_date, end_of_month, require
+from excel_mcp.calc.functions.helpers import require
+from excel_mcp.calc.functions.securities import as_basis, as_date, end_of_month
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import Scalar, UncalculableError, to_int, to_number
 

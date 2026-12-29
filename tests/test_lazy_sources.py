@@ -7,7 +7,6 @@ import datetime as dt
 import re
 import shutil
 from pathlib import Path
-from zipfile import ZipFile
 
 import pytest
 from openpyxl import Workbook
@@ -16,7 +15,7 @@ from excel_mcp import lazy_edit
 from excel_mcp.cell_budget import CellBudget
 from excel_mcp.operations import sheet_copy
 from tests.conftest import ToolCall, lazily
-from tests.package_support import read_parts
+from tests.package_support import read_parts, write_parts
 from tests.test_lazy_edit import snapshot
 from tests.test_lazy_lines import make_linked_book
 
@@ -49,8 +48,7 @@ def make_sales(path: Path, *, stored: bool) -> None:
     workbook.create_sheet("Report")
     workbook.save(path)
     if stored:
-        with ZipFile(path) as archive:
-            parts = {name: archive.read(name) for name in archive.namelist()}
+        parts = read_parts(path)
         xml = parts["xl/worksheets/sheet1.xml"].decode()
         xml = re.sub(
             r'(<c r="F(\d+)"[^>]*>)<f>D\d+\*E\d+</f><v(?: ?/>|></v>)',
@@ -66,9 +64,7 @@ def make_sales(path: Path, *, stored: bool) -> None:
             xml,
         )
         parts["xl/worksheets/sheet1.xml"] = xml.encode()
-        with ZipFile(path, "w") as archive:
-            for name, content in parts.items():
-                archive.writestr(name, content)
+        write_parts(path, parts)
 
 
 PIVOT = {

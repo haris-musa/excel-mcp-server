@@ -9,7 +9,6 @@ Blocks are four rows here, so every group of shared formulas and every edit cros
 import re
 import shutil
 from pathlib import Path
-from zipfile import ZipFile
 
 import pytest
 from openpyxl import Workbook, load_workbook
@@ -19,7 +18,7 @@ from excel_mcp import lazy_edit
 from excel_mcp.cell_budget import CellBudget
 from excel_mcp.operations import line_edits
 from tests.conftest import ToolCall, lazily
-from tests.package_support import read_parts, sheet_part
+from tests.package_support import read_parts, sheet_part, write_parts
 from tests.test_lazy_edit import snapshot
 from tests.test_lazy_shared import assert_groups_are_whole, groups, share
 
@@ -236,9 +235,7 @@ async def test_a_sheet_whose_cells_have_no_address_is_loaded_whole(
     parts = read_parts(files / "lazy.xlsx")
     name = sheet_part(parts, "Sheet")
     parts[name] = re.sub(rb'(<c) r="[A-Z]+\d+"', rb"\1", parts[name])
-    with ZipFile(files / "lazy.xlsx", "w") as archive:
-        for part, content in parts.items():
-            archive.writestr(part, content)
+    write_parts(files / "lazy.xlsx", parts)
     shutil.copy(files / "lazy.xlsx", files / "full.xlsx")
 
     with lazily(monkeypatch):

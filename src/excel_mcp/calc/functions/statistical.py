@@ -27,7 +27,10 @@ from excel_mcp.calc.values import (
 
 @function("AVERAGE")
 def average(*args: Value) -> float:
-    values = numbers(args)
+    return mean(numbers(args))
+
+
+def mean(values: list[float]) -> float:
     if not values:
         raise FormulaError(DIV0)
     return naive_sum(values) / len(values)
@@ -81,7 +84,7 @@ def a_values(args: tuple[Value, ...], text_in_arrays: bool = False) -> list[floa
                 if isinstance(v, ExcelError):
                     raise FormulaError(v)
                 if is_number(v):
-                    found.append(float(v))  # pyright: ignore[reportArgumentType]
+                    found.append(float(v))
                 elif text_in_arrays and isinstance(v, str):
                     found.append(0.0)
         else:
@@ -91,10 +94,7 @@ def a_values(args: tuple[Value, ...], text_in_arrays: bool = False) -> list[floa
 
 @function("AVERAGEA")
 def averagea(*args: Value) -> float:
-    values = a_values(args, text_in_arrays=True)
-    if not values:
-        raise FormulaError(DIV0)
-    return naive_sum(values) / len(values)
+    return mean(a_values(args, text_in_arrays=True))
 
 
 @function("MAXA")
@@ -127,7 +127,7 @@ def mode(*args: Value) -> float:
     return next(v for v in values if counts[v] == best)
 
 
-def _variance(values: list[float], sample: bool) -> float:
+def variance(values: list[float], sample: bool) -> float:
     n = len(values)
     if n < (2 if sample else 1):
         raise FormulaError(DIV0)
@@ -137,22 +137,22 @@ def _variance(values: list[float], sample: bool) -> float:
 
 @function("VAR.S", "VAR")
 def var_s(*args: Value) -> float:
-    return _variance(numbers(args), sample=True)
+    return variance(numbers(args), sample=True)
 
 
 @function("VAR.P", "VARP")
 def var_p(*args: Value) -> float:
-    return _variance(numbers(args), sample=False)
+    return variance(numbers(args), sample=False)
 
 
 @function("STDEV.S", "STDEV")
 def stdev_s(*args: Value) -> float:
-    return math.sqrt(_variance(numbers(args), sample=True))
+    return math.sqrt(variance(numbers(args), sample=True))
 
 
 @function("STDEV.P", "STDEVP")
 def stdev_p(*args: Value) -> float:
-    return math.sqrt(_variance(numbers(args), sample=False))
+    return math.sqrt(variance(numbers(args), sample=False))
 
 
 @function("DEVSQ")
@@ -160,7 +160,7 @@ def devsq(*args: Value) -> float:
     values = numbers(args)
     if not values:
         raise FormulaError(NUM)
-    return _variance(values, sample=False) * len(values)
+    return variance(values, sample=False) * len(values)
 
 
 @function("AVEDEV")
@@ -190,17 +190,16 @@ def harmean(*args: Value) -> float:
 
 @function("LARGE", omitted={0: 0})
 def large(array: Value, k: Value) -> float:
-    values = sorted(array_numbers(array), reverse=True)
-    rank = to_number(scalar(k))
-    position = math.ceil(rank)
-    if rank < 1 or position > len(values):
-        raise FormulaError(NUM)
-    return values[position - 1]
+    return _kth(array, k, reverse=True)
 
 
 @function("SMALL", omitted={0: 0})
 def small(array: Value, k: Value) -> float:
-    values = sorted(array_numbers(array))
+    return _kth(array, k, reverse=False)
+
+
+def _kth(array: Value, k: Value, reverse: bool) -> float:
+    values = sorted(array_numbers(array), reverse=reverse)
     rank = to_number(scalar(k))
     position = math.ceil(rank)
     if rank < 1 or position > len(values):

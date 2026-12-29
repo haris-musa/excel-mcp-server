@@ -12,7 +12,6 @@ import re
 import shutil
 from pathlib import Path
 from typing import Any
-from zipfile import ZipFile
 
 import pytest
 from openpyxl import Workbook, load_workbook
@@ -33,6 +32,7 @@ from tests.package_support import (
     assert_package_is_consistent,
     read_parts,
     sheet_part,
+    write_parts,
 )
 
 pytestmark = pytest.mark.anyio
@@ -339,9 +339,7 @@ async def test_rows_that_are_not_parsed_are_kept_with_their_results_dropped(
     )
     assert len(re.findall(r"</f><v>\d", stored)) == ROWS - 1
     parts["xl/worksheets/sheet1.xml"] = stored.encode()
-    with ZipFile(files / "book.xlsx", "w") as archive:
-        for name, content in parts.items():
-            archive.writestr(name, content)
+    write_parts(files / "book.xlsx", parts)
 
     with lazily(monkeypatch):
         await call("write_range", path="book.xlsx", sheet="Data", at="A2", rows=[[500]])
@@ -384,9 +382,7 @@ async def test_prefixes_that_the_kept_rows_use_are_declared(
     )
     sheet = re.sub(r'<row r="(\d+)"', r'<row r="\1" spans="1:10" x14ac:dyDescent="0.25"', sheet)
     parts["xl/worksheets/sheet1.xml"] = sheet.encode()
-    with ZipFile(files / "book.xlsx", "w") as archive:
-        for name, content in parts.items():
-            archive.writestr(name, content)
+    write_parts(files / "book.xlsx", parts)
 
     with lazily(monkeypatch):
         await call("write_range", path="book.xlsx", sheet="Data", at="D40", rows=[[1]])
@@ -423,9 +419,7 @@ def test_sheets_whose_cells_depend_on_each_other_are_loaded_whole(
     parts["xl/worksheets/sheet1.xml"] = parts["xl/worksheets/sheet1.xml"].replace(
         b'<c r="B2"', b'<c r="B2" ' + marker.encode(), 1
     )
-    with ZipFile(files / "book.xlsx", "w") as archive:
-        for name, content in parts.items():
-            archive.writestr(name, content)
+    write_parts(files / "book.xlsx", parts)
 
     with lazily(monkeypatch):
         _, edit = lazy_edit.load(files / "book.xlsx", CellBudget(3_000_000))

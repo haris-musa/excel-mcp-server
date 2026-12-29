@@ -1,7 +1,6 @@
 """Listing and deleting the slicers and timelines of a sheet."""
 
 import re
-import uuid
 
 from openpyxl.pivot.table import TableDefinition
 from openpyxl.workbook import Workbook
@@ -28,6 +27,7 @@ from excel_mcp.operations.slicer_index import (
 from excel_mcp.operations.slicer_place import add_cache, add_entry, next_shape_id
 from excel_mcp.package import state_of
 from excel_mcp.package.anchors import Corner
+from excel_mcp.package.extensions import new_guid
 from excel_mcp.package.scan import attributes
 from excel_mcp.text import quoted
 from excel_mcp.xml_text import attribute
@@ -268,7 +268,7 @@ def _copy_cache(
     new = f"{stem}{number}"
     text = link.target.data.decode("utf-8")  # pyright: ignore[reportAttributeAccessIssue]
     text = re.sub(r'\bname="[^"]*"', lambda _: f"name={attribute(new)}", text, count=1)
-    text = _UID.sub(lambda m: m[1] + _new_guid() + m[2], text, count=1)
+    text = _UID.sub(lambda m: m[1] + new_guid() + m[2], text, count=1)
     if tab_id is not None:
         text = re.sub(r'(<pivotTable\b[^>]*?\btabId=")\d+', rf"\g<1>{tab_id}", text)
     if table_id is not None:
@@ -285,7 +285,7 @@ def _copy_entry(workbook: Workbook, entry: Entry, target: Worksheet, cache: str,
     while f"{stem} {number}".casefold() in taken:
         number += 1
     name = f"{stem} {number}"
-    values = {k: _new_guid() if k.endswith(":uid") else v for k, v in entry.values.items()} | {
+    values = {k: new_guid() if k.endswith(":uid") else v for k, v in entry.values.items()} | {
         "name": name,
         "cache": cache,
     }
@@ -297,9 +297,5 @@ def _copy_entry(workbook: Workbook, entry: Entry, target: Worksheet, cache: str,
     shape = _SHAPE_ID.sub(
         rf"\g<1>{next_shape_id(state_of(workbook).sheet(target))}\g<2>", shape, count=1
     )
-    shape = _GUID.sub(rf"\g<1>{_new_guid()}\g<2>", shape)
+    shape = _GUID.sub(rf"\g<1>{new_guid()}\g<2>", shape)
     add_entry(workbook, target, kind, "<" + tag, shape, entry.part.data.decode("utf-8"))
-
-
-def _new_guid() -> str:
-    return "{" + str(uuid.uuid4()).upper() + "}"

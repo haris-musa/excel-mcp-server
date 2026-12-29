@@ -8,6 +8,7 @@ import pytest
 from PIL import Image
 
 from tests.conftest import ToolCall
+from tests.package_support import read_parts, write_parts
 
 pytestmark = pytest.mark.anyio
 
@@ -34,14 +35,11 @@ def drawing(path: Path) -> str:
 
 def rename_in_drawing(path: Path, old: str, new: str) -> None:
     """What Excel does when a chart or picture is renamed in its Name Box."""
-    with zipfile.ZipFile(path) as archive:
-        parts = {name: archive.read(name) for name in archive.namelist()}
+    parts = read_parts(path)
     parts["xl/drawings/drawing1.xml"] = (
         parts["xl/drawings/drawing1.xml"].decode("utf-8").replace(f'name="{old}"', f'name="{new}"')
     ).encode("utf-8")
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for name, data in parts.items():
-            archive.writestr(name, data)
+    write_parts(path, parts, zipfile.ZIP_DEFLATED)
 
 
 async def test_new_charts_are_named_like_excel_names_them(call: ToolCall, sample: Path) -> None:

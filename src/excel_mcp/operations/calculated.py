@@ -150,7 +150,7 @@ def _formulas(
         for col_number, cell in enumerate(row[: area.max_col], start=1):
             if cell.data_type != "f":
                 continue
-            if _inside(area, row_number, col_number):
+            if area.contains(row_number, col_number):
                 inside.append((row_number, col_number))
             elif isinstance(cell.value, ArrayFormula) and parse_range(cell.value.ref).size == 1:
                 before.append((row_number, col_number))
@@ -277,7 +277,7 @@ def _fill_spill(
     if spilled.max_row < area.min_row or spilled.max_col < area.min_col:
         return  # an outside formula whose spill stops short of the page
     if not is_free(sheet, spilled, anchor):
-        if _inside(area, anchor.row, anchor.column):
+        if area.contains(anchor.row, anchor.column):
             at, spill = (anchor.row, anchor.column), ExcelError("#SPILL!")
             _put_result(data, area, at, spill, anchor, errors)
         return
@@ -285,12 +285,8 @@ def _fill_spill(
         for col_offset, item in enumerate(line):
             row, col = anchor.row + row_offset, anchor.column + col_offset
             first_cell = row_offset == col_offset == 0
-            if _inside(area, row, col) and (first_cell or _stored(data, area, row, col) is None):
+            if area.contains(row, col) and (first_cell or _stored(data, area, row, col) is None):
                 _put_result(data, area, (row, col), item, anchor, errors)
-
-
-def _inside(area: CellRange, row: int, col: int) -> bool:
-    return area.min_row <= row <= area.max_row and area.min_col <= col <= area.max_col
 
 
 def _put_result(

@@ -2,7 +2,6 @@
 
 import re
 from pathlib import Path
-from zipfile import ZipFile
 
 import pytest
 from openpyxl import Workbook
@@ -12,6 +11,7 @@ from excel_mcp.cell_budget import CellBudget
 from excel_mcp.lazy_source import split_sheet
 from excel_mcp.lazy_workbook import LazyCells, load_lazy
 from tests.conftest import ToolCall
+from tests.package_support import read_parts, write_parts
 
 pytestmark = pytest.mark.anyio
 
@@ -74,15 +74,12 @@ async def test_shared_formulas_are_read_from_their_masters(call: ToolCall, files
         sheet.cell(row, 1, row)
         sheet.cell(row, 2, f"=A{row}*2")
     workbook.save(files / "shared.xlsx")
-    with ZipFile(files / "shared.xlsx") as archive:
-        parts = {name: archive.read(name) for name in archive.namelist()}
+    parts = read_parts(files / "shared.xlsx")
     xml = parts["xl/worksheets/sheet1.xml"].decode()
     xml = xml.replace("<f>A1*2</f>", '<f t="shared" ref="B1:B6" si="0">A1*2</f>')
     xml = re.sub(r"<f>A\d\*2</f>", '<f t="shared" si="0"/>', xml)
     parts["xl/worksheets/sheet1.xml"] = xml.encode()
-    with ZipFile(files / "shared.xlsx", "w") as archive:
-        for name, content in parts.items():
-            archive.writestr(name, content)
+    write_parts(files / "shared.xlsx", parts)
 
     data = await call("read_range", path="shared.xlsx", sheet="Data")
 

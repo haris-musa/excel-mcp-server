@@ -14,6 +14,8 @@ from openpyxl.workbook.defined_name import DefinedName
 
 from excel_mcp.operations.charts_data import Plot, split_sheet
 from excel_mcp.operations.charts_options import Axis, ChartOptions, DataLabels, default_legend
+from excel_mcp.operations.x14_xml import number_text
+from excel_mcp.package.extensions import new_guid
 from excel_mcp.package.opc import XML_DECLARATION
 
 _NAMESPACES = (
@@ -113,9 +115,8 @@ def chart_xml(workbook: Workbook, chart_type: str, plots: list[Plot], options: C
         ]  # fmt: skip
         series.append(_series(kind.layout, f"{{{number + 1:08X}{tail}}}", "".join(parts)))
     if chart_type == "pareto":
-        line_id = f"{{{str(uuid.uuid4()).upper()}}}"
         series.append(
-            f'<cx:series layoutId="paretoLine" ownerIdx="0" uniqueId="{line_id}">'
+            f'<cx:series layoutId="paretoLine" ownerIdx="0" uniqueId="{new_guid()}">'
             '<cx:axisId val="2"/></cx:series>'
         )
     body = (
@@ -203,13 +204,13 @@ def _layout(chart_type: str, options: ChartOptions, categorised: bool) -> str:
 def _binning(options: ChartOptions) -> str:
     bins = options.bins
     edges = "".join(
-        f' {name}="{_number(value)}"'
+        f' {name}="{number_text(value)}"'
         for name, value in (("underflow", bins.underflow), ("overflow", bins.overflow))
         if value is not None
     )
     size = ""
     if bins.width is not None:
-        size = f'<cx:binSize val="{_number(bins.width)}"/>'
+        size = f'<cx:binSize val="{number_text(bins.width)}"/>'
     elif bins.count is not None:
         size = f'<cx:binCount val="{bins.count}"/>'
     return f'<cx:binning intervalClosed="r"{edges}>{size}</cx:binning>'
@@ -257,7 +258,7 @@ def _axes(chart_type: str, options: ChartOptions) -> str:
 
 def _value_axis(number: int, axis: Axis, units: str, grid: str) -> str:
     limits = "".join(
-        f' {name}="{_number(value)}"'
+        f' {name}="{number_text(value)}"'
         for name, value in (("max", axis.max), ("min", axis.min), ("majorUnit", axis.major_unit))
         if value is not None
     )
@@ -277,7 +278,3 @@ def _axis_title(text: str | None) -> str:
     if text is None:
         return ""
     return f"<cx:title><cx:tx><cx:txData><cx:v>{escape(text)}</cx:v></cx:txData></cx:tx></cx:title>"
-
-
-def _number(value: float) -> str:
-    return str(int(value)) if value == int(value) else repr(value)

@@ -10,7 +10,6 @@ import re
 import shutil
 from pathlib import Path
 from typing import Any
-from zipfile import ZipFile
 
 import pytest
 from openpyxl import Workbook, load_workbook
@@ -18,7 +17,7 @@ from openpyxl import Workbook, load_workbook
 from excel_mcp import lazy_edit
 from excel_mcp.cell_budget import CellBudget
 from tests.conftest import ToolCall, lazily
-from tests.package_support import read_parts, sheet_part
+from tests.package_support import read_parts, sheet_part, write_parts
 from tests.test_lazy_edit import snapshot
 
 pytestmark = pytest.mark.anyio
@@ -74,9 +73,7 @@ def share(path: Path, group: int, columns: str, first: int, last: int, sheet: st
     xml = _CELL.sub(convert, xml)
     xml = re.sub(r"(</f>|<f[^>]*/>)<v(?: ?/>|></v>)", r"\1<v>1</v>", xml)
     parts[name] = xml.encode()
-    with ZipFile(path, "w") as archive:
-        for part, content in parts.items():
-            archive.writestr(part, content)
+    write_parts(path, parts)
 
 
 def groups(path: Path, sheet: str = "Data") -> dict[str, dict[str, Any]]:

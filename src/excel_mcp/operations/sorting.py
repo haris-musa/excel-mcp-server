@@ -67,10 +67,7 @@ def sort_range(
     Returns the number of hidden rows left in place.
     """
     area = parse_range(ref).within(max_cells)
-    if any(
-        area.overlaps(CellRange(m.min_row, m.min_col, m.max_row, m.max_col))
-        for m in sheet.merged_cells.ranges
-    ):
+    if any(area.overlaps(CellRange.of(m)) for m in sheet.merged_cells.ranges):
         raise InvalidArgumentError(
             f"{area} contains merged cells, which cannot be sorted. Unmerge them first."
         )

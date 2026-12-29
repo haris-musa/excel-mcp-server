@@ -2,14 +2,12 @@
 
 import math
 import re
-from collections.abc import Callable
 
 from excel_mcp.calc.functions.helpers import numbers
-from excel_mcp.calc.functions.math import naive_sum, snap
+from excel_mcp.calc.functions.math import inside_angle, naive_sum, snap, unary
 from excel_mcp.calc.operators import apply_binary
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
-    DIV0,
     NA,
     NUM,
     VALUE,
@@ -23,49 +21,26 @@ from excel_mcp.calc.values import (
     to_text,
 )
 
-_ANGLE_LIMIT = 2**27
 _MAX_WHOLE = 2**53
 _EXP_LIMIT = 709.78  # beyond it EXP overflows and the reciprocal of SINH or COSH is 0
 _COMB_OVERFLOW = 712  # the log of a coefficient clearly beyond the largest double
 
 
-def _unary(
-    name: str,
-    operation: Callable[[float], float],
-    domain: Callable[[float], bool] = lambda n: True,
-    *,
-    zero_is_div0: bool = False,
-) -> None:
-    def calculate(number: Scalar) -> float:
-        n = to_number(number)
-        if zero_is_div0 and n == 0:
-            raise FormulaError(DIV0)
-        if not domain(n):
-            raise FormulaError(NUM)
-        return operation(n)
-
-    function(name, kind="scalar")(calculate)
-
-
-def _inside_angle(n: float) -> bool:
-    return abs(n) < _ANGLE_LIMIT
-
-
-_unary("ASINH", math.asinh)
-_unary("ACOSH", math.acosh, lambda n: n >= 1)
-_unary("ATANH", math.atanh, lambda n: abs(n) < 1)
-_unary("ACOT", lambda n: math.pi / 2 - math.atan(n))
-_unary("ACOTH", lambda n: math.atanh(1 / n), lambda n: abs(n) > 1)
-_unary("COT", lambda n: 1 / math.tan(n), _inside_angle, zero_is_div0=True)
-_unary("COTH", lambda n: 1 / math.tanh(n), zero_is_div0=True)
-_unary("CSC", lambda n: 1 / math.sin(n), _inside_angle, zero_is_div0=True)
-_unary("CSCH", lambda n: 1 / math.sinh(n) if abs(n) < _EXP_LIMIT else 0.0, zero_is_div0=True)
-_unary("SEC", lambda n: 1 / math.cos(n), _inside_angle)
-_unary("SECH", lambda n: 1 / math.cosh(n) if abs(n) < _EXP_LIMIT else 0.0)
-_unary("GAUSS", lambda n: 0.5 * math.erf(n / math.sqrt(2)))
-_unary("PHI", lambda n: math.exp(-n * n / 2) / math.sqrt(2 * math.pi))
-_unary("FISHER", math.atanh, lambda n: abs(n) < 1)
-_unary("FISHERINV", math.tanh)
+unary("ASINH", math.asinh)
+unary("ACOSH", math.acosh, lambda n: n >= 1)
+unary("ATANH", math.atanh, lambda n: abs(n) < 1)
+unary("ACOT", lambda n: math.pi / 2 - math.atan(n))
+unary("ACOTH", lambda n: math.atanh(1 / n), lambda n: abs(n) > 1)
+unary("COT", lambda n: 1 / math.tan(n), inside_angle, zero_is_div0=True)
+unary("COTH", lambda n: 1 / math.tanh(n), zero_is_div0=True)
+unary("CSC", lambda n: 1 / math.sin(n), inside_angle, zero_is_div0=True)
+unary("CSCH", lambda n: 1 / math.sinh(n) if abs(n) < _EXP_LIMIT else 0.0, zero_is_div0=True)
+unary("SEC", lambda n: 1 / math.cos(n), inside_angle)
+unary("SECH", lambda n: 1 / math.cosh(n) if abs(n) < _EXP_LIMIT else 0.0)
+unary("GAUSS", lambda n: 0.5 * math.erf(n / math.sqrt(2)))
+unary("PHI", lambda n: math.exp(-n * n / 2) / math.sqrt(2 * math.pi))
+unary("FISHER", math.atanh, lambda n: abs(n) < 1)
+unary("FISHERINV", math.tanh)
 
 
 @function("GAMMA", kind="scalar")
