@@ -344,19 +344,18 @@ def _cells(sheets: tuple[str, ...], body: str) -> Ref | None:
         last = match.groups()[5:9] if match[5] else first
         return _ref(sheets, first, last)
     if match := _COLUMNS.fullmatch(body):
-        left, right = match[2], match[4]
-        relative = not (match[1] and match[3])
-        return Ref(
-            sheets,
-            None,
-            column_index_from_string(left.upper()),
-            None,
-            column_index_from_string(right.upper()),
-            relative,
+        left, right = sorted(
+            (
+                column_index_from_string(match[2].upper()),
+                column_index_from_string(match[4].upper()),
+            )
         )
-    if match := _ROWS.fullmatch(body):
         relative = not (match[1] and match[3])
-        return Ref(sheets, int(match[2]), None, int(match[4]), None, relative)
+        return Ref(sheets, None, left, None, right, relative)
+    if match := _ROWS.fullmatch(body):
+        top, bottom = sorted((int(match[2]), int(match[4])))
+        relative = not (match[1] and match[3])
+        return Ref(sheets, top, None, bottom, None, relative)
     return None
 
 
