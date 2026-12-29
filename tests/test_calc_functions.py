@@ -541,3 +541,11 @@ def test_char_and_code_use_the_windows_1252_gaps_excel_uses() -> None:
         assert calculate(f"=CODE(CHAR({code}))") == code
     assert calculate('=CODE("€")') == 128
     assert calculate('=CODE("中")') == 63
+
+
+def test_unichar_gives_na_for_surrogates_and_noncharacters() -> None:
+    for code in (0xD800, 0xDFFF, 0xFDD0, 0xFDEF, 0xFFFE, 0xFFFF, 0x1FFFE, 0x10FFFF):
+        assert calculate(f"=UNICHAR({code})") == "#N/A"
+    for code in (0xD7FF, 0xE000, 0xFDCF, 0xFDF0, 0xFFFD, 0x10000, 0x10FFFD):
+        assert calculate(f"=UNICODE(UNICHAR({code}))") == code
+    assert calculate("=UNICHAR(0)") == calculate("=UNICHAR(1114112)") == "#VALUE!"

@@ -10,6 +10,7 @@ from excel_mcp.calc.registry import function
 from excel_mcp.calc.textformat import format_fixed, format_number
 from excel_mcp.calc.values import (
     MAX_TEXT,
+    NA,
     VALUE,
     FormulaError,
     Scalar,
@@ -252,11 +253,10 @@ def char(number: Scalar) -> str:
     code = to_int(number)
     if not 1 <= code <= 255:
         raise FormulaError(VALUE)
-    # Windows Excel maps the five codes cp1252 leaves undefined (129, 141,
-    # 143, 144, 157) to the C1 controls of the same number.
+    # Excel gives the control character for the five codes Windows-1252 leaves undefined.
     if code in {129, 141, 143, 144, 157}:
         return chr(code)
-    return bytes([code]).decode("cp1252", errors="strict")
+    return bytes([code]).decode("cp1252")
 
 
 @function("CODE", kind="scalar")
@@ -266,18 +266,18 @@ def code(text: Scalar) -> float:
         raise FormulaError(VALUE)
     if 0x80 <= ord(first) <= 0x9F:
         return float(ord(first))
-    try:
-        return float(first.encode("cp1252")[0])
-    except UnicodeEncodeError:
-        # A character with no Windows-1252 code reports as "?" (63), as in Excel.
-        return 63.0
+    return float(first.encode("cp1252", errors="replace")[0])
 
 
 @function("UNICHAR", kind="scalar")
 def unichar(number: Scalar) -> str:
     code = to_int(number)
-    if not 1 <= code <= 0x10FFFF or 0xD800 <= code <= 0xDFFF:
+    if not 1 <= code <= 0x10FFFF:
         raise FormulaError(VALUE)
+    surrogate = 0xD800 <= code <= 0xDFFF
+    noncharacter = 0xFDD0 <= code <= 0xFDEF or code & 0xFFFE == 0xFFFE
+    if surrogate or noncharacter:
+        raise FormulaError(NA)
     return chr(code)
 
 
