@@ -20,6 +20,7 @@ from excel_mcp.calc.values import (
     VALUE,
     ExcelError,
     FormulaError,
+    Grid,
     Scalar,
     UncalculableError,
     Value,
@@ -400,7 +401,13 @@ def _networkdays(start: Scalar, end: Scalar, mask: str, holidays: Value) -> floa
         first, last, sign = last, first, -1
     if last - first > _MAX_STEPS:
         raise UncalculableError("date range too long")
-    return float(sign * sum(_working(n, mask, skipped) for n in range(first, last + 1)))
+    if isinstance(holidays, Grid):
+        return float(sign * sum(_working(n, mask, skipped) for n in range(first, last + 1)))
+    # Excel takes off a single holiday, unlike a list, when it is not on a Saturday or Sunday,
+    # whatever days the weekend has.
+    days = sum(_working(n, mask, set()) for n in range(first, last + 1))
+    taken = sum(_working(n, _WEEKENDS[1], set()) for n in skipped if first <= n <= last)
+    return float(sign * (days - taken))
 
 
 def _workday(start: float, count: int, mask: str, skipped: set[int]) -> float:
@@ -428,15 +435,27 @@ def networkdays_intl(
     return _networkdays(start, end, _weekend_mask(weekend, VALUE), holidays)
 
 
-@function("WORKDAY", cost=per_count(1, 0.5))
+def _unmoved(start: float) -> float:
+    """The start of a WORKDAY of no days, for which Excel does not look at the other arguments."""
+    serial_to_date(start)
+    return float(int(start))
+
+
+@function("WORKDAY", kind="raw", cost=per_count(1, 0.5))
 def workday(start: Scalar, count: Scalar, holidays: Value = None) -> float:
-    return _workday(to_number(start), to_int(count), _WEEKENDS[1], _holidays(holidays))
+    first, days = to_number(start), to_int(count)
+    if days == 0:
+        return _unmoved(first)
+    return _workday(first, days, _WEEKENDS[1], _holidays(holidays))
 
 
 @function("WORKDAY.INTL", kind="raw", cost=per_count(1, 0.5), omitted={2: 1})
 def workday_intl(start: Scalar, count: Scalar, weekend: Value = 1, holidays: Value = None) -> float:
     # Excel looks at the other arguments first; NETWORKDAYS.INTL at the weekend.
-    first, days, skipped = to_number(start), to_int(count), _holidays(holidays)
+    first, days = to_number(start), to_int(count)
+    if days == 0:
+        return _unmoved(first)
+    skipped = _holidays(holidays)
     mask = _weekend_mask(weekend, NUM)
     if mask == "1111111":
         raise FormulaError(VALUE)
