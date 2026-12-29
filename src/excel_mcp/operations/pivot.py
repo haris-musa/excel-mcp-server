@@ -12,6 +12,7 @@ from excel_mcp.calc.values import ExcelError
 from excel_mcp.config import Limits
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.cells import stored_cells_in, writable_cell
+from excel_mcp.operations.comparison import date_epoch
 from excel_mcp.operations.pivot_axis import Axis, Path, Ranker, build_axis
 from excel_mcp.operations.pivot_cache import build_cache
 from excel_mcp.operations.pivot_calc import CalcField, compile_calculated
@@ -132,7 +133,7 @@ def create_pivot(
         pages=page_filters,
         hidden=hidden,
         filters=[
-            date_filter(source.field_index(period.field), period, number)
+            date_filter(source.field_index(period.field), period, number, source.epoch)
             for number, period in enumerate(request.periods, 1)
         ],
         specs=specs,
@@ -327,7 +328,7 @@ def _write(sheet: Worksheet, row: int, column: int, shown: Shown) -> None:
         cell.value = value.code
         cell.data_type = "e"
     elif isinstance(value, dt.datetime):
-        cell.value = serial(value)
+        cell.value = serial(value, date_epoch(sheet))
     else:
         cell.value = value
         if isinstance(value, str):

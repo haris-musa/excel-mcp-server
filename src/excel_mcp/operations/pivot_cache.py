@@ -54,7 +54,7 @@ def build_cache(setup: FieldSetup, calculated: list[CalcField]) -> CacheDefiniti
         ),
         cacheFields=fields,
         refreshedBy=REFRESHED_BY,
-        refreshedDate=to_excel(dt.datetime.now(dt.UTC).replace(tzinfo=None)),
+        refreshedDate=to_excel(dt.datetime.now(dt.UTC).replace(tzinfo=None), source.epoch),
         createdVersion=6,
         refreshedVersion=6,
         minRefreshableVersion=3,

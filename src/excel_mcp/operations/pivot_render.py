@@ -3,13 +3,15 @@
 import datetime as dt
 from dataclasses import dataclass
 
+from openpyxl.utils.datetime import WINDOWS_EPOCH
+
 from excel_mcp.calc.textformat import format_number
 from excel_mcp.calc.values import ExcelError, FormulaError, UncalculableError
 from excel_mcp.operations.pivot_axis import Axis, Line, axis_items
 from excel_mcp.operations.pivot_fields import AxisField, item_text
 from excel_mcp.operations.pivot_options import Layout
 from excel_mcp.operations.pivot_showas import PERCENT_FORMAT, PERCENTAGES, Figures
-from excel_mcp.operations.pivot_source import EPOCH, is_number, serial
+from excel_mcp.operations.pivot_source import is_number, is_time, serial
 from excel_mcp.operations.pivot_values import DataSpec
 
 CellValue = str | int | float | dt.datetime | ExcelError | None
@@ -189,7 +191,7 @@ def _caption(field: AxisField, position: int) -> str:
     """An item as the caption of its subtotal writes it: in the field's number format."""
     value = field.labels[position]
     if field.number_format and (is_number(value) or isinstance(value, dt.datetime)):
-        figure = serial(value) if isinstance(value, dt.datetime) else value
+        figure = serial(value, WINDOWS_EPOCH) if isinstance(value, dt.datetime) else value
         try:
             return format_number(figure, field.number_format)
         except FormulaError:  # a number the format cannot show, such as a negative date
@@ -202,7 +204,7 @@ def _caption(field: AxisField, position: int) -> str:
 def _date_format(moment: dt.datetime) -> str:
     """How Excel shows a date or time in a field whose cells have different formats: with the
     host's short date and time formats, which these built-in formats follow."""
-    if moment.date() == EPOCH.date():
+    if is_time(moment):
         return "h:mm:ss AM/PM"
     return "m/d/yy h:mm" if moment.time() != dt.time() else "mm-dd-yy"
 

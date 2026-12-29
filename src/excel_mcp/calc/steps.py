@@ -7,6 +7,7 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
+from excel_mcp.calc.dateparts import date_system
 from excel_mcp.calc.dependencies import formula_text, formula_tree
 from excel_mcp.calc.engine import Engine, Position
 from excel_mcp.calc.parser import (
@@ -69,9 +70,10 @@ def evaluate(engine: Engine, sheet: Worksheet, row: int, col: int, limit: int) -
     array = isinstance(cell.value, ArrayFormula)
     outer, engine.here = engine.here, Position(sheet, row, col, array)
     try:
-        engine.scheduler.calculate_precedents(tree, sheet)
         walk = _Walk(engine, limit)
-        walk.visit(tree, parse(formula_text(cell)), array, final=True)
+        with date_system(engine.epoch):
+            engine.scheduler.calculate_precedents(tree, sheet)
+            walk.visit(tree, parse(formula_text(cell)), array, final=True)
         return Steps(walk.shown, walk.skipped)
     finally:
         engine.here = outer
