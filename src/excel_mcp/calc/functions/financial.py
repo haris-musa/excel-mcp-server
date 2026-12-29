@@ -152,7 +152,7 @@ def _rate_search(
     through rates below -100% but does not end there, nor on the false root at -100%."""
     before, rate = guess, guess + 0.001
     balance_before, left = balance(before), balance(rate)
-    for _ in range(200):
+    for _ in range(203):  # where Excel gives up
         if abs(rate - before) < 1e-7 and abs(left) < tolerance(rate):
             if rate < -1 + 1e-7:
                 break
