@@ -520,3 +520,16 @@ def test_subtotal_and_aggregate_do_not_skip_string_literals_mentioning_subtotal(
 def test_subtotal_skips_an_array_formula_that_calls_subtotal() -> None:
     cells = {"A1": 5, "A2": ArrayFormula("A2", "=SUM(SUBTOTAL(9,A1:A1)*{1,1})")}
     assert calculate("=SUBTOTAL(9,A1:A2)", cells) == 5
+
+
+def test_offset_omitted_height_and_width_preserve_reference_size() -> None:
+    cells = {"A1": 1, "B1": 2, "A2": 3, "B2": 4, "A3": 5, "B3": 6}
+    # Omitted height (,,1) keeps reference height (3 rows -> A2:A4 = 3 + 5 + 0).
+    assert calculate("=SUM(OFFSET(A1:B3,1,0,,1))", cells) == 8
+    # Omitted width (2,) keeps reference width (2 cols -> B1:C2 = 2 + 4).
+    assert calculate("=SUM(OFFSET(A1:B3,0,1,2,))", cells) == 6
+    # Both height and width omitted (,,) keep full reference dimensions (3x2 -> B2:C4 = 4 + 6).
+    assert calculate("=SUM(OFFSET(A1:B3,1,1,,))", cells) == 10
+    # A blank cell reference is NOT an omitted argument: it evaluates to 0 -> #REF!.
+    assert calculate("=SUM(OFFSET(A1:B3,1,0,C1,1))", cells) == "#REF!"
+    assert calculate("=SUM(OFFSET(A1:B3,0,1,2,C1))", cells) == "#REF!"
