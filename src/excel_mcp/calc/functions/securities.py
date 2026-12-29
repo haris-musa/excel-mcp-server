@@ -20,6 +20,7 @@ from excel_mcp.calc.values import (
     FormulaError,
     Scalar,
     UncalculableError,
+    date_to_serial,
     serial_to_date,
     to_int,
     to_number,
@@ -125,15 +126,13 @@ def coupons(settlement: Scalar, maturity: Scalar, frequency: Scalar, basis: Scal
 
 @function("COUPNCD", kind="scalar", cost=per_coupon((0, 1), 2, 1))
 def coupncd(settlement: Scalar, maturity: Scalar, frequency: Scalar, basis: Scalar = 0) -> float:
-    return float(
-        (coupons(settlement, maturity, frequency, basis).next - dt.date(1899, 12, 30)).days
-    )
+    return float(date_to_serial(coupons(settlement, maturity, frequency, basis).next))
 
 
 @function("COUPPCD", kind="scalar", cost=per_coupon((0, 1), 2, 1))
 def couppcd(settlement: Scalar, maturity: Scalar, frequency: Scalar, basis: Scalar = 0) -> float:
     schedule = coupons(settlement, maturity, frequency, basis)
-    return float((schedule.previous - dt.date(1899, 12, 30)).days)
+    return float(date_to_serial(schedule.previous))
 
 
 @function("COUPNUM", kind="scalar", cost=per_coupon((0, 1), 2, 1))

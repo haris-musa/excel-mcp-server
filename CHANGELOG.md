@@ -10,6 +10,9 @@ All notable changes to this project are documented here. The format follows
 
 - Sorting and AutoFilters compare dates with numbers as Excel does in a workbook with the 1904 date
   system (#428). Dates were taken for 1,462 days later, also in the date criteria of a filter.
+- Every other tool uses a workbook's 1904 date system as well. Results of formulas with dates were
+  saved four years off, as were dates pasted as values, date validation limits, and the labels,
+  figures and date filters of PivotTables. Excel could not open a PivotTable with times as items.
 - Calculated formulas read times in text as Excel does: `24:00` and `25:30`, `1:2:3`, `12:60`,
   `18:00:30.5`, `6:30 PM`, `2024/3/5 6 PM` and a time before its date. They were `#VALUE!` or were
   left without a result.

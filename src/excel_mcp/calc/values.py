@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from decimal import ROUND_DOWN, Context, Decimal
 from typing import Any
 
-from excel_mcp.calc.dateparts import LAST_SERIAL, serial_day
+from excel_mcp.calc.dateparts import calendar_shift, is_serial, serial_day
 from excel_mcp.calc.moment_text import read_date_time, read_time
 from excel_mcp.digits import ascii_digits
 from excel_mcp.number_text import read_number
@@ -177,8 +177,9 @@ def single_cell(value: Value) -> Value:
 
 def serial_to_date(serial: float) -> dt.date:
     days = serial_day(serial)
-    if days < 0 or days > LAST_SERIAL:
+    if not is_serial(days):
         raise FormulaError(NUM)
+    days += calendar_shift()
     if days < 61:
         # Excel's 1900 leap-year bug: serial 0 is "January 0" and 60 the non-existent 29 February.
         raise UncalculableError("dates before 1900-03-01")
@@ -188,7 +189,7 @@ def serial_to_date(serial: float) -> dt.date:
 def date_to_serial(date: dt.date) -> int:
     if date < dt.date(1900, 3, 1):
         raise UncalculableError("dates before 1900-03-01")
-    return (date - DATE_ORIGIN).days
+    return (date - DATE_ORIGIN).days - calendar_shift()
 
 
 # Each pattern reads a run of digits one way only, so a failed match takes linear time.
@@ -253,7 +254,8 @@ def _parse_moment(text: str) -> float | None:
         return time
     if (moment := read_date_time(body)) is not None:
         date, time = moment
-        return date_to_serial(date) + time
+        day = date_to_serial(date)
+        return day + time if day >= 0 else None
     if (
         _DATE_TEXT.search(text)
         or _JOINED_DATE.fullmatch(text.strip())

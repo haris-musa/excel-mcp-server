@@ -11,13 +11,13 @@ from openpyxl.pivot.cache import CacheDefinition, CacheField, RangePr
 from openpyxl.pivot.table import AutoSortScope, DataField, PivotFilter, TableDefinition
 from openpyxl.pivot.table import PivotField as PivotFieldDefinition
 from openpyxl.styles.numbers import BUILTIN_FORMATS, BUILTIN_FORMATS_MAX_SIZE
-from openpyxl.utils.datetime import from_excel
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.config import Limits
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.cells import clear_range
+from excel_mcp.operations.comparison import date_epoch
 from excel_mcp.operations.pivot import PivotRequest, create_pivot
 from excel_mcp.operations.pivot_cache import REFRESHED_BY, cache_value
 from excel_mcp.operations.pivot_definition import (
@@ -36,7 +36,7 @@ from excel_mcp.operations.pivot_options import (
     PivotValue,
     ShowAs,
 )
-from excel_mcp.operations.pivot_source import Results, Value
+from excel_mcp.operations.pivot_source import Results, Value, moment_of
 from excel_mcp.operations.pivot_specs import COMPARES_WITH_ITEM, NEEDS_BASE_FIELD
 from excel_mcp.package import state_of
 from excel_mcp.refs import cell_name
@@ -137,7 +137,7 @@ def request_of(
         values_in="rows" if pivot.dataOnRows else "columns",
         name=pivot.name,
         filtered=filtered,
-        periods=[_period(names, f) for f in pivot.filters],
+        periods=[_period(names, f, date_epoch(sheet)) for f in pivot.filters],
         shown=_shown_groups(cache, pivot),
     )
     return request, (source.sheet, source.ref)
@@ -305,16 +305,13 @@ def _number_format(workbook: Workbook, number_format_id: int | None) -> str | No
     return workbook._number_formats[number_format_id - BUILTIN_FORMATS_MAX_SIZE]  # pyright: ignore[reportAttributeAccessIssue]
 
 
-def _period(names: _Names, pivot_filter: PivotFilter) -> DatePeriod:
+def _period(names: _Names, pivot_filter: PivotFilter, epoch: dt.datetime) -> DatePeriod:
     return DatePeriod(
         names.name(pivot_filter.fld),
-        _date(pivot_filter.stringValue1 or ""),
-        _date(pivot_filter.stringValue2 or ""),
+        _date(pivot_filter.stringValue1 or "", epoch),
+        _date(pivot_filter.stringValue2 or "", epoch),
     )
 
 
-def _date(serial: str) -> dt.date:
-    moment = from_excel(int(serial))
-    if not isinstance(moment, dt.datetime):
-        raise InvalidArgumentError(f"{serial!r} is not a date.")
-    return moment.date()
+def _date(serial: str, epoch: dt.datetime) -> dt.date:
+    return moment_of(int(serial), epoch).date()
