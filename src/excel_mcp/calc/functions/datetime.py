@@ -394,11 +394,13 @@ def _working(serial: int, mask: str, holidays: set[int]) -> bool:
 
 
 def _networkdays(start: Scalar, end: Scalar, mask: str, holidays: Value) -> float:
-    first, last = int(to_number(start)), int(to_number(end))
+    first, last = math.floor(to_number(start)), math.floor(to_number(end))
     skipped = _holidays(holidays)
     sign = 1
     if first > last:
         first, last, sign = last, first, -1
+    if first < 0:
+        raise FormulaError(NUM)
     if last - first > _MAX_STEPS:
         raise UncalculableError("date range too long")
     if isinstance(holidays, Grid):
@@ -410,8 +412,8 @@ def _networkdays(start: Scalar, end: Scalar, mask: str, holidays: Value) -> floa
     return float(sign * (days - taken))
 
 
-def _workday(start: float, count: int, mask: str, skipped: set[int]) -> float:
-    current, remaining = int(start), count
+def _workday(start: int, count: int, mask: str, skipped: set[int]) -> float:
+    current, remaining = start, count
     step = 1 if remaining >= 0 else -1
     if abs(remaining) > _MAX_STEPS:
         raise UncalculableError("date range too long")
@@ -435,15 +437,15 @@ def networkdays_intl(
     return _networkdays(start, end, _weekend_mask(weekend, VALUE), holidays)
 
 
-def _unmoved(start: float) -> float:
+def _unmoved(start: int) -> float:
     """The start of a WORKDAY of no days, for which Excel does not look at the other arguments."""
     serial_to_date(start)
-    return float(int(start))
+    return float(start)
 
 
 @function("WORKDAY", kind="raw", cost=per_count(1, 0.5))
 def workday(start: Scalar, count: Scalar, holidays: Value = None) -> float:
-    first, days = to_number(start), to_int(count)
+    first, days = math.floor(to_number(start)), math.floor(to_number(count))
     if days == 0:
         return _unmoved(first)
     return _workday(first, days, _WEEKENDS[1], _holidays(holidays))
@@ -452,7 +454,7 @@ def workday(start: Scalar, count: Scalar, holidays: Value = None) -> float:
 @function("WORKDAY.INTL", kind="raw", cost=per_count(1, 0.5), omitted={2: 1})
 def workday_intl(start: Scalar, count: Scalar, weekend: Value = 1, holidays: Value = None) -> float:
     # Excel looks at the other arguments first; NETWORKDAYS.INTL at the weekend.
-    first, days = to_number(start), to_int(count)
+    first, days = math.floor(to_number(start)), math.floor(to_number(count))
     if days == 0:
         return _unmoved(first)
     skipped = _holidays(holidays)
