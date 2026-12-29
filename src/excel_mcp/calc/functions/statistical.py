@@ -39,7 +39,7 @@ def count(*args: Value) -> float:
     for arg in args:
         if isinstance(arg, Grid):
             total += sum(is_number(v) for v in arg.flat())
-        elif is_number(arg) or isinstance(arg, bool):
+        elif arg is None or is_number(arg) or isinstance(arg, bool):  # None was left out
             total += 1
         elif isinstance(arg, str):
             total += parse_number(arg) is not None
@@ -299,12 +299,12 @@ def _percent_rank(array: Value, x: Value, significance: Value, exclusive: bool) 
     return math.floor(rank * scale + 1e-9) / scale
 
 
-@function("PERCENTRANK.INC", "PERCENTRANK")
+@function("PERCENTRANK.INC", "PERCENTRANK", omitted={2: 3})
 def percentrank_inc(array: Value, x: Value, significance: Value = 3) -> float:
     return _percent_rank(array, x, significance, exclusive=False)
 
 
-@function("PERCENTRANK.EXC")
+@function("PERCENTRANK.EXC", omitted={2: 3})
 def percentrank_exc(array: Value, x: Value, significance: Value = 3) -> float:
     return _percent_rank(array, x, significance, exclusive=True)
 

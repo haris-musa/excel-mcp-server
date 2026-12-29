@@ -174,7 +174,7 @@ def unique(array: Value, by_column: Value = False, exactly_once: Value = False) 
     return Grid([list(c) for c in zip(*chosen, strict=True)]) if columns else Grid(chosen)
 
 
-@function("FILTER", kind="raw", array=(0, 1))
+@function("FILTER", kind="raw", array=(0, 1), omitted={2: ...})
 def filter_(array: Value, include: Value, if_empty: Value = ...) -> Value:  # pyright: ignore[reportArgumentType]
     for argument in (array, include):
         if isinstance(argument, ExcelError):

@@ -1,0 +1,16 @@
+"""The functions Excel took over from its Analysis ToolPak. They answer #N/A when a required
+argument is left out between commas; Excel's other functions take a blank value for it."""
+
+TOOLPAK = frozenset({
+    "ACCRINT", "ACCRINTM", "AMORDEGRC", "AMORLINC", "BESSELI", "BESSELJ", "BESSELK",
+    "BESSELY", "BIN2DEC", "BIN2HEX", "BIN2OCT", "COMPLEX", "CONVERT", "COUPDAYBS", "COUPDAYS",
+    "COUPDAYSNC", "COUPNCD", "COUPNUM", "COUPPCD", "CUMIPMT", "CUMPRINC", "DEC2BIN",
+    "DEC2HEX", "DEC2OCT", "DELTA", "DISC", "DOLLARDE", "DOLLARFR", "DURATION", "EDATE",
+    "EFFECT", "EOMONTH", "ERF", "FVSCHEDULE", "GCD", "GESTEP", "HEX2BIN", "HEX2DEC",
+    "HEX2OCT", "IMDIV", "IMPOWER", "IMPRODUCT", "IMSUB", "IMSUM", "INTRATE", "LCM",
+    "MDURATION", "MROUND", "MULTINOMIAL", "NETWORKDAYS", "NETWORKDAYS.INTL", "NOMINAL",
+    "OCT2BIN", "OCT2DEC", "OCT2HEX", "ODDFPRICE", "ODDFYIELD", "ODDLPRICE", "ODDLYIELD",
+    "PRICE", "PRICEDISC", "PRICEMAT", "QUOTIENT", "RECEIVED", "SERIESSUM", "TBILLEQ",
+    "TBILLPRICE", "TBILLYIELD", "WEEKNUM", "WORKDAY", "WORKDAY.INTL", "XIRR", "XNPV",
+    "YEARFRAC", "YIELD", "YIELDDISC", "YIELDMAT",
+})  # fmt: skip

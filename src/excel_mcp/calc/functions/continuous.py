@@ -33,7 +33,7 @@ def _bounds(low: Scalar, high: Scalar) -> tuple[float, float]:
     return a, b
 
 
-@function("BETA.DIST", kind="scalar")
+@function("BETA.DIST", kind="scalar", omitted={5: 1})
 def beta_dist(
     x: Scalar,
     alpha: Scalar,
@@ -56,7 +56,7 @@ def beta_dist(
     return math.exp(log_density) / (upper - lower)
 
 
-@function("BETA.INV", "BETAINV", kind="scalar")
+@function("BETA.INV", "BETAINV", kind="scalar", omitted={4: 1})
 def beta_inv(p: Scalar, alpha: Scalar, beta: Scalar, low: Scalar = 0, high: Scalar = 1) -> float:
     target, a, b = to_number(p), to_number(alpha), to_number(beta)
     lower, upper = _bounds(low, high)
@@ -66,7 +66,7 @@ def beta_inv(p: Scalar, alpha: Scalar, beta: Scalar, low: Scalar = 0, high: Scal
     return lower + scaled * (upper - lower)
 
 
-@function("BETADIST", kind="scalar")
+@function("BETADIST", kind="scalar", omitted={4: 1})
 def betadist(x: Scalar, alpha: Scalar, beta: Scalar, low: Scalar = 0, high: Scalar = 1) -> float:
     return beta_dist(x, alpha, beta, True, low, high)
 

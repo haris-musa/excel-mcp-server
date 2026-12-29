@@ -329,7 +329,7 @@ def weekday(serial: Scalar, kind: Scalar = 1) -> float:
     raise FormulaError(NUM)
 
 
-@function("WEEKNUM", kind="scalar")
+@function("WEEKNUM", kind="scalar", omitted={1: 1})
 def weeknum(serial: Scalar, kind: Scalar = 1) -> float:
     date = _date(serial)
     if date.year == 1900:
@@ -417,7 +417,7 @@ def networkdays(start: Scalar, end: Scalar, holidays: Value = None) -> float:
     return _networkdays(start, end, _WEEKENDS[1], holidays)
 
 
-@function("NETWORKDAYS.INTL", cost=per_day(0, 1, 0.5))
+@function("NETWORKDAYS.INTL", cost=per_day(0, 1, 0.5), omitted={2: 1})
 def networkdays_intl(
     start: Scalar, end: Scalar, weekend: Scalar = 1, holidays: Value = None
 ) -> float:
@@ -429,7 +429,7 @@ def workday(start: Scalar, count: Scalar, holidays: Value = None) -> float:
     return _workday(start, count, _WEEKENDS[1], holidays)
 
 
-@function("WORKDAY.INTL", cost=per_count(1, 0.5))
+@function("WORKDAY.INTL", cost=per_count(1, 0.5), omitted={2: 1})
 def workday_intl(
     start: Scalar, count: Scalar, weekend: Scalar = 1, holidays: Value = None
 ) -> float:
