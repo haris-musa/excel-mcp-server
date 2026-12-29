@@ -74,8 +74,8 @@ def test_a_required_argument_of_a_toolpak_function_left_out_is_na(formula: str) 
         *(("=LCM(4,6,)", 12), ('=IMPRODUCT("1+i",)', "1+i")),
         *(('=SUBSTITUTE("aaa","a","b",)', "#VALUE!"), ('=TEXT("Cafe",)', "Cafe")),
         *(("=SUM(INDEX(A1:C4,2,))", 8), ("=COLUMNS(INDEX(A1:C4,2,))", 3)),
-        ("=REDUCE(,A1:A4,LAMBDA(a,b,a*10+b))", 1235),
-        ("=SUM(SCAN(,A1:A4,LAMBDA(a,b,a*10+b)))", 1371),
+        ("=REDUCE(,{2,3},LAMBDA(a,b,a*b))", 6),
+        ("=SUM(SCAN(,{2,3},LAMBDA(a,b,a*b)))", 8),
     ],
 )
 def test_other_arguments_left_out(formula: str, expected: object) -> None:
@@ -100,6 +100,15 @@ def test_offset_counts_a_negative_size_backwards(formula: str, expected: object)
     [
         ("=BINOM.DIST(500,1030,0.5,FALSE)", 0.0160632369828689),
         ("=BINOM.DIST(500,1030,0,TRUE)", 1),
+        ("=BINOM.INV(1500,0.5,0.99999999999999)", 898),
+        ("=BINOM.INV(10000,0.3,0.99999999999999)", 3354),
+        ("=BINOM.INV(300,0.1,BINOM.DIST(30,300,0.1,TRUE))", 30),
+        ("=BINOM.INV(1,0.5,0.5)", 1),
+        ("=BINOM.INV(1,0.5,0.4)", 0),
+        ("=BINOM.DIST.RANGE(1500,0.5,740,760)", 0.41231676574819676),
+        ("=ODDLPRICE(44166,44196,44100,0,0,100,2,0)", 100),
+        ("=ODDLPRICE(44166,44196,44100,0.05,0.04,100,2,0)", 100.06621447028424),
+        ("=ODDLYIELD(44166,44196,44100,0.05,98,100,2,0)", 0.291532088189862),
         ("=VDB(1000,100,5,0,1,0,TRUE)", 0),
         ("=AMORDEGRC(94029,40184,40420,0,0,0.45,1)", 41038),
         ("=AMORDEGRC(41528,40014,40180,4153,0,0.25,3)", 7083),

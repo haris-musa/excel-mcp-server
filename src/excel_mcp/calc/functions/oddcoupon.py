@@ -132,15 +132,23 @@ class OddLast:
     def coupon(self) -> float:
         return 100 * self.rate / self.frequency
 
+    def _owed(self) -> float:
+        """The redemption and the last coupon. Excel's 30/360 count of the days that earn the
+        coupon ends on the 30th for a maturity on the 31st; its other day counts do not."""
+        end = self.maturity
+        if self.basis == 0 and end.day == 31:
+            end = end.replace(day=30)
+        return self.redemption + self.periods(self.last_interest, end) * self.coupon
+
     def price(self, yld: float) -> float:
-        owed = self.redemption + self.periods(self.last_interest, self.maturity) * self.coupon
+        owed = self._owed()
         discounted = owed / (
             1 + self.periods(self.settlement, self.maturity) * yld / self.frequency
         )
         return discounted - self.periods(self.last_interest, self.settlement) * self.coupon
 
     def yield_for(self, price: float) -> float:
-        owed = self.redemption + self.periods(self.last_interest, self.maturity) * self.coupon
+        owed = self._owed()
         accrued = self.periods(self.last_interest, self.settlement) * self.coupon
         return (
             (owed / (price + accrued) - 1)
@@ -162,8 +170,6 @@ def _odd_last(
     freq, base = to_int(frequency), as_basis(basis)
     r, redeem = to_number(rate), to_number(redemption)
     require(dates[1] > dates[0] > dates[2] and r >= 0 and redeem > 0 and freq in (1, 2, 4))
-    if base == 0 and dates[1].day == 31:
-        raise UncalculableError("30/360 days to a maturity on the 31st")
     return OddLast(dates[0], dates[1], dates[2], r, redeem, freq, base)
 
 
