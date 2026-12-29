@@ -26,6 +26,7 @@ from excel_mcp.calc.values import (
     date_to_serial,
     is_number,
     parse_moment,
+    scalar,
     serial_to_date,
     to_int,
     to_number,
@@ -359,12 +360,13 @@ _WEEKENDS = {
 }  # fmt: skip
 
 
-def _weekend_mask(weekend: Scalar) -> str:
-    if isinstance(weekend, str):
-        if len(weekend) != 7 or set(weekend) - {"0", "1"}:
+def _weekend_mask(weekend: Value) -> str:
+    value = scalar(weekend)
+    if isinstance(value, str):
+        if len(value) != 7 or set(value) - {"0", "1"}:
             raise FormulaError(VALUE)
-        return weekend
-    code = to_int(weekend)
+        return value
+    code = to_int(value)
     if code not in _WEEKENDS:
         raise FormulaError(NUM)
     return _WEEKENDS[code]
@@ -419,7 +421,7 @@ def networkdays(start: Scalar, end: Scalar, holidays: Value = None) -> float:
 
 @function("NETWORKDAYS.INTL", cost=per_day(0, 1, 0.5), omitted={2: 1})
 def networkdays_intl(
-    start: Scalar, end: Scalar, weekend: Scalar = 1, holidays: Value = None
+    start: Scalar, end: Scalar, weekend: Value = 1, holidays: Value = None
 ) -> float:
     return _networkdays(start, end, _weekend_mask(weekend), holidays)
 
@@ -430,9 +432,7 @@ def workday(start: Scalar, count: Scalar, holidays: Value = None) -> float:
 
 
 @function("WORKDAY.INTL", cost=per_count(1, 0.5), omitted={2: 1})
-def workday_intl(
-    start: Scalar, count: Scalar, weekend: Scalar = 1, holidays: Value = None
-) -> float:
+def workday_intl(start: Scalar, count: Scalar, weekend: Value = 1, holidays: Value = None) -> float:
     mask = _weekend_mask(weekend)
     if mask == "1111111":
         raise FormulaError(VALUE)

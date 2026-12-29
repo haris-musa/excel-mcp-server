@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `NETWORKDAYS.INTL` and `WORKDAY.INTL` now unwrap 1x1 cell references before checking for a
+  7-character weekend mask string, instead of parsing cell-referenced masks such as `"0000011"` or
+  `"1000000"` as numeric weekend codes (`11` or `#NUM!`).
+
 ## [2.6.4] - 2026-12-29
 
 ### Security

@@ -383,3 +383,22 @@ def test_financial_functions_return_errors_instead_of_complex_or_zero_division()
 )
 def test_financial_functions_at_unusual_rates_and_terms(formula: str, expected: float) -> None:
     assert calculate(formula) == pytest.approx(expected, rel=1e-9)
+
+
+def test_intl_workday_functions_read_weekend_mask_strings_from_cells() -> None:
+    assert calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": "0000011"}) == 8
+    assert calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": "0000001"}) == 9
+    assert calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": "1000000"}) == 9
+    assert calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": "1111111"}) == 0
+    assert calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": 11}) == 9
+    assert (
+        calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": "00001"})
+        == "#VALUE!"
+    )
+    assert (
+        calculate("=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),A1)", {"A1": "=NA()"}) == "#N/A"
+    )
+    assert calculate("=WORKDAY.INTL(DATE(2025,1,1),5,A1)", {"A1": "0000011"}) == calculate(
+        '=WORKDAY.INTL(DATE(2025,1,1),5,"0000011")'
+    )
+    assert calculate("=WORKDAY.INTL(DATE(2025,1,1),5,A1)", {"A1": "1111111"}) == "#VALUE!"
