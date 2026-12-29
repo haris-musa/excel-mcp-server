@@ -104,10 +104,13 @@ def bitxor(first: Scalar, second: Scalar) -> float:
 
 def _shifted(number: Scalar, shift: Scalar, left: bool) -> float:
     n, amount = _bit_operand(number), to_int(shift)
+    if n == 0:
+        return 0.0
     if abs(amount) > 53:
         raise FormulaError(NUM)
+    if abs(amount) > 48:  # Excel shifts every bit out, also to the left
+        return 0.0
     result = n << abs(amount) if left == (amount >= 0) else n >> abs(amount)
-    result &= 2**53 - 1
     if result >= _BIT_LIMIT:
         raise FormulaError(NUM)
     return float(result)

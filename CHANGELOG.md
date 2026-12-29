@@ -20,6 +20,9 @@ All notable changes to this project are documented here. The format follows
 - `OFFSET` preserves the reference's height or width when the optional `height` or `width` argument
   is omitted between commas (such as `OFFSET(A1:B3,1,0,,1)`), instead of evaluating the omitted
   argument as `0` and returning `#REF!`.
+- `BITLSHIFT`, and `BITRSHIFT` with a negative shift, overflow as in Excel: a result of 2^48 or more
+  is `#NUM!`, and a shift of 49 to 53 bits, or of 0, gives 0. Some gave a wrapped number, or the
+  other of the two.
 
 ## [2.6.3] - 2026-12-28
 
