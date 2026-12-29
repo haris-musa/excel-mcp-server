@@ -19,6 +19,7 @@ from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.formulas import storable_formula
 from excel_mcp.inputs import InputModel
 from excel_mcp.operations.columns import find_column
+from excel_mcp.operations.comparison import date_epoch
 from excel_mcp.refs import CellRange, parse_range
 from excel_mcp.shared_translator import SharedTranslator
 from excel_mcp.text_budget import TextBudget
@@ -102,7 +103,7 @@ def sort_range(
         "Sorting would compare more than {limit} characters of text. Sort fewer rows, or raise "
         "--max-cells.",
     )
-    epoch = sheet.parent.epoch
+    epoch = date_epoch(sheet)
     rows = [
         _snapshot(cells, key_offsets, budget, epoch)
         for row in visible

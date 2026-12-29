@@ -8,8 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- `sort_range` and comparison AutoFilter criteria in a 1904-date-system workbook now convert
-  dates with that workbook's epoch, so sort order and stored `customFilter` values match Excel.
+- Sorting and AutoFilters compare dates with numbers as Excel does in a workbook with the 1904 date
+  system (#428). Dates were taken for 1,462 days later, also in the date criteria of a filter.
 - Calculated formulas read times in text as Excel does: `24:00` and `25:30`, `1:2:3`, `12:60`,
   `18:00:30.5`, `6:30 PM`, `2024/3/5 6 PM` and a time before its date. They were `#VALUE!` or were
   left without a result.

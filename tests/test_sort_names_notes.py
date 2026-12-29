@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 from openpyxl import Workbook, load_workbook
-from openpyxl.utils.datetime import CALENDAR_MAC_1904
 from openpyxl.comments import Comment
 from openpyxl.styles import Font
+from openpyxl.utils.datetime import CALENDAR_MAC_1904
 from openpyxl.worksheet.formula import ArrayFormula
 
 from excel_mcp.errors import InvalidArgumentError
@@ -376,29 +376,22 @@ def test_find_column_unknown_non_ascii_name_is_refused(key: str, has_header: boo
         find_column(sheet, area, key, has_header)
 
 
-def test_sort_uses_workbook_date_system(files: Path) -> None:
-    """January 1, 2024 is serial 43830 in a 1904 workbook; 43831 is the next day."""
-    from excel_mcp.operations.sorting import SortKey, sort_range
-
+@pytest.fixture
+def dates_1904(files: Path) -> Path:
+    """43831 is 2 January 2024 in the 1904 date system."""
     workbook = Workbook()
     workbook.epoch = CALENDAR_MAC_1904
-    sheet = workbook.active
-    assert sheet is not None
+    sheet = workbook.worksheets[0]
     sheet.title = "Data"
-    sheet.append(["Key", "ID"])
-    sheet.append([43831, "number"])
-    sheet.append([dt.datetime(2024, 1, 1), "date"])
-    path = files / "sort_1904.xlsx"
+    for value in ("Key", 43831, dt.datetime(2024, 1, 1), dt.datetime(2024, 1, 2)):
+        sheet.append([value])
+    path = files / "dates.xlsx"
     workbook.save(path)
-    workbook.close()
+    return path
 
-    loaded = load_workbook(path)
-    sort_range(loaded.active, "A1:B3", [SortKey(column="Key")], True, 100)
-    loaded.save(path)
-    loaded.close()
 
-    labels = [
-        load_workbook(path).active[f"B{row}"].value  # type: ignore[union-attr]
-        for row in (2, 3)
-    ]
-    assert labels == ["date", "number"]
+async def test_sort_uses_the_workbooks_date_system(call: ToolCall, dates_1904: Path) -> None:
+    where = {"path": "dates.xlsx", "sheet": "Data", "range": "A1:A4"}
+    await call("sort_range", **where, sort_by=[{"column": "Key"}])
+    first, second = dt.datetime(2024, 1, 1), dt.datetime(2024, 1, 2)
+    assert column(dates_1904, "Data", "A", 4) == ["Key", first, 43831, second]
