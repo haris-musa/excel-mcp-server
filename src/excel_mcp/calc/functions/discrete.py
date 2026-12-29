@@ -103,17 +103,15 @@ def binom_inv(trials: Scalar, p: Scalar, alpha: Scalar) -> float:
     if target < 0.999:
         for k, mass in enumerate(binomial_masses(0, n, n, probability)):
             total += mass
-            # Excel answers 0 only when its probability is more than alpha.
-            if total > target or (total == target and k > 0):
+            if total >= target:
                 return float(k)
     # Near 1 a sum from below loses the small probabilities that decide the answer.
     total = 0.0
-    none, *some = binomial_masses(0, n, n, probability)
-    for above, mass in enumerate(reversed(some)):
+    for above, mass in enumerate(reversed([*binomial_masses(0, n, n, probability)])):
         total += mass
         if total > 1 - target:
             return float(n - above)
-    return 0.0 if none > target else 1.0
+    return 0.0
 
 
 @function("BINOM.DIST.RANGE", kind="scalar", cost=per_count(0, 2), omitted={3: OMITTED})

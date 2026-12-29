@@ -56,8 +56,7 @@ All notable changes to this project are documented here. The format follows
 - `OFFSET` takes a negative height or width, which counts up or to the left.
 - `AMORDEGRC` uses Excel's coefficient of 1.5 for rates of 25% and of more than 33%.
 - `BINOM.DIST`, `BINOM.DIST.RANGE` and `BINOM.INV` calculate more than 1,029 trials, and `VDB` takes
-  a factor of 0. `BINOM.INV` with a probability equal to one of its cumulative ones gives the same
-  number as Excel.
+  a factor of 0. `BINOM.INV` is also right for probabilities very close to 1.
 - `ODDLPRICE` and `ODDLYIELD` count 30/360 days to a maturity on the 31st as Excel does.
 - `BITLSHIFT`, and `BITRSHIFT` with a negative shift, overflow as in Excel: a result of 2^48 or more
   is `#NUM!`, and a shift of 49 to 53 bits, or of 0, gives 0. Some gave a wrapped number, or the
