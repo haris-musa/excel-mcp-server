@@ -297,6 +297,8 @@ def test_conditional_aggregates_match_error_criteria_and_propagate_range_errors(
     assert calculate("=COUNTIFS(A1:A3,#N/A,#REF!,1)", cells) == "#REF!"
     assert calculate("=SUMIFS(#REF!,A1:A3,#N/A)", cells) == "#REF!"
     assert calculate("=SUMIFS(B1:B3,#REF!,#N/A)", cells) == "#REF!"
+    assert calculate("=SUMIFS(B1:B2,A1:A3,1,#REF!,1)", cells) == "#REF!"
+    assert calculate("=SUMIFS(B1:B2,A1:A3,1)", cells) == "#VALUE!"
     assert calculate("=SUMIF(#REF!,1,B1:B3)", cells) == "#REF!"
     assert calculate("=SUMIF(A1:A3,1,#REF!)", cells) == "#REF!"
     assert calculate("=AVERAGEIF(#REF!,1,B1:B3)", cells) == "#REF!"
