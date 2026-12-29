@@ -1,9 +1,11 @@
+import datetime as dt
 from pathlib import Path
 
 import pytest
 from openpyxl import Workbook, load_workbook
 from openpyxl.comments import Comment
 from openpyxl.styles import Font
+from openpyxl.utils.datetime import CALENDAR_MAC_1904
 from openpyxl.worksheet.formula import ArrayFormula
 
 from excel_mcp.errors import InvalidArgumentError
@@ -372,3 +374,24 @@ def test_find_column_unknown_non_ascii_name_is_refused(key: str, has_header: boo
     area = CellRange(1, 1, 2, 2)
     with pytest.raises(InvalidArgumentError, match="is not in A1:B2"):
         find_column(sheet, area, key, has_header)
+
+
+@pytest.fixture
+def dates_1904(files: Path) -> Path:
+    """43831 is 2 January 2024 in the 1904 date system."""
+    workbook = Workbook()
+    workbook.epoch = CALENDAR_MAC_1904
+    sheet = workbook.worksheets[0]
+    sheet.title = "Data"
+    for value in ("Key", 43831, dt.datetime(2024, 1, 1), dt.datetime(2024, 1, 2)):
+        sheet.append([value])
+    path = files / "dates.xlsx"
+    workbook.save(path)
+    return path
+
+
+async def test_sort_uses_the_workbooks_date_system(call: ToolCall, dates_1904: Path) -> None:
+    where = {"path": "dates.xlsx", "sheet": "Data", "range": "A1:A4"}
+    await call("sort_range", **where, sort_by=[{"column": "Key"}])
+    first, second = dt.datetime(2024, 1, 1), dt.datetime(2024, 1, 2)
+    assert column(dates_1904, "Data", "A", 4) == ["Key", first, 43831, second]

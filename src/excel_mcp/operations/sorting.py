@@ -19,6 +19,7 @@ from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.formulas import storable_formula
 from excel_mcp.inputs import InputModel
 from excel_mcp.operations.columns import find_column
+from excel_mcp.operations.comparison import date_epoch
 from excel_mcp.refs import CellRange, parse_range
 from excel_mcp.shared_translator import SharedTranslator
 from excel_mcp.text_budget import TextBudget
@@ -102,8 +103,9 @@ def sort_range(
         "Sorting would compare more than {limit} characters of text. Sort fewer rows, or raise "
         "--max-cells.",
     )
+    epoch = date_epoch(sheet)
     rows = [
-        _snapshot(cells, key_offsets, budget)
+        _snapshot(cells, key_offsets, budget, epoch)
         for row in visible
         for cells in sheet.iter_rows(
             min_row=row, max_row=row, min_col=area.min_col, max_col=area.max_col
@@ -136,12 +138,17 @@ def save_cells(row: tuple[Cell | MergedCell, ...]) -> list[Saved]:
 
 
 def _snapshot(
-    row: tuple[Cell | MergedCell, ...], key_offsets: list[int], budget: TextBudget
+    row: tuple[Cell | MergedCell, ...],
+    key_offsets: list[int],
+    budget: TextBudget,
+    epoch: dt.datetime,
 ) -> _Row:
-    return _Row(save_cells(row), [_sort_value(row[offset], budget) for offset in key_offsets])
+    return _Row(
+        save_cells(row), [_sort_value(row[offset], budget, epoch) for offset in key_offsets]
+    )
 
 
-def _sort_value(cell: Cell | MergedCell, budget: TextBudget) -> SortValue:
+def _sort_value(cell: Cell | MergedCell, budget: TextBudget, epoch: dt.datetime) -> SortValue:
     if cell.data_type == "f":
         raise InvalidArgumentError(
             f"{cell.coordinate} is a formula, and its result is unknown until Excel "
@@ -155,7 +162,7 @@ def _sort_value(cell: Cell | MergedCell, budget: TextBudget) -> SortValue:
     if isinstance(value, bool):
         return _BOOLEAN, value
     if isinstance(value, dt.datetime | dt.date | dt.time | dt.timedelta):
-        return _NUMBER, float(to_excel(value))
+        return _NUMBER, float(to_excel(value, epoch))
     if isinstance(value, int | float):
         return _NUMBER, value
     text = str(value)

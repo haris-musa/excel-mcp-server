@@ -1,11 +1,19 @@
 """Remove Duplicates: keep the first of each set of rows that agree on the chosen columns."""
 
+import datetime as dt
+
 from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.columns import find_column
-from excel_mcp.operations.comparison import FormulaResults, as_number, cell_value, is_error
+from excel_mcp.operations.comparison import (
+    FormulaResults,
+    as_number,
+    cell_value,
+    date_epoch,
+    is_error,
+)
 from excel_mcp.operations.sorting import save_cells, write_rows
 from excel_mcp.refs import CellRange
 from excel_mcp.text_budget import TextBudget
@@ -42,12 +50,15 @@ def remove_duplicates(
         "Comparing rows would read more than {limit} characters of text. Use fewer rows, or "
         "raise --max-cells.",
     )
+    epoch = date_epoch(sheet)
     seen: set[tuple[object, ...]] = set()
     kept = []
     for cells in sheet.iter_rows(
         min_row=first_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
     ):
-        key = tuple(_comparable(cells[col - area.min_col], results, budget) for col in chosen)
+        key = tuple(
+            _comparable(cells[col - area.min_col], results, budget, epoch) for col in chosen
+        )
         if key not in seen:
             seen.add(key)
             kept.append(save_cells(cells))
@@ -68,14 +79,14 @@ def remove_duplicates(
 
 
 def _comparable(
-    cell: Cell | MergedCell, results: FormulaResults, budget: TextBudget
+    cell: Cell | MergedCell, results: FormulaResults, budget: TextBudget, epoch: dt.datetime
 ) -> tuple[str, object]:
     value = cell_value(cell, results)
     if is_error(cell, results):
         return "error", value
     if isinstance(value, bool):
         return "boolean", value
-    if (number := as_number(value)) is not None:
+    if (number := as_number(value, epoch)) is not None:
         return "number", number
     if isinstance(value, str):
         budget.spend(len(value))

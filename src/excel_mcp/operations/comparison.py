@@ -1,9 +1,12 @@
 """Cell values as filters and Remove Duplicates compare them."""
 
 import datetime as dt
+from typing import cast
 
+from openpyxl import Workbook
 from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.utils.datetime import to_excel
+from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.calc.values import ExcelError
 from excel_mcp.values import CellValue, plain_value
@@ -26,10 +29,16 @@ def is_error(cell: Cell | MergedCell, results: FormulaResults) -> bool:
     return cell.data_type == "e"
 
 
-def as_number(value: object) -> float | None:
-    """The number Excel compares for a number or date (as a serial number), else None."""
+def date_epoch(sheet: Worksheet) -> dt.datetime:
+    """The day the workbook counts dates from: Excel has a 1900 and a 1904 date system."""
+    return cast(Workbook, sheet.parent).epoch
+
+
+def as_number(value: object, epoch: dt.datetime) -> float | None:
+    """The number Excel compares for a number or a date (as a serial number counted from the
+    workbook's ``epoch``), else None."""
     if isinstance(value, dt.date | dt.time | dt.timedelta):
-        return float(to_excel(value))
+        return float(to_excel(value, epoch))
     if isinstance(value, int | float) and not isinstance(value, bool):
         return float(value)
     return None

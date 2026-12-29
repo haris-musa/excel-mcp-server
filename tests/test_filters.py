@@ -7,6 +7,7 @@ from typing import Any, Literal
 import pytest
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import PatternFill
+from openpyxl.utils.datetime import CALENDAR_MAC_1904, WINDOWS_EPOCH
 from openpyxl.worksheet.worksheet import Worksheet
 
 from tests.conftest import ToolCall
@@ -446,7 +447,7 @@ def test_stored_criteria_show_what_excel_shows(
 
     from excel_mcp.operations.filter_stored import _custom  # pyright: ignore[reportPrivateUsage]
 
-    test = _custom(CustomFilter(operator=operator, val=val))
+    test = _custom(CustomFilter(operator=operator, val=val), WINDOWS_EPOCH)
     shown = [value for value in _TEXTS + _MORE if test(None, value)]  # type: ignore[arg-type]
     expected = _EXCEL_SHOWS[operator, val]
     assert sorted(map(repr, shown)) == sorted(map(repr, expected))
@@ -464,3 +465,56 @@ async def test_a_tilde_is_stored_as_is_without_wildcards(call: ToolCall, book: P
     await apply(call, [{"column": "Name", "type": "compare", "conditions": conditions}])
     custom = load_workbook(book)["Data"].auto_filter.filterColumn[0].customFilters
     assert [c.val for c in custom.customFilter] == ["~x", "a~*"]
+
+
+@pytest.fixture
+def book_1904(files: Path) -> Path:
+    """Three days in January 2024 and the numbers 43830 and 43832, which are the serial numbers
+    of 1 and 3 January in the 1904 date system."""
+    workbook = Workbook()
+    workbook.epoch = CALENDAR_MAC_1904
+    sheet = workbook.worksheets[0]
+    sheet.title = "Data"
+    for value in ("Key", *(dt.datetime(2024, 1, day) for day in (1, 2, 3)), 43830, 43832):
+        sheet.append([value, "Group" if value == "Key" else "a"])
+    path = files / "filter.xlsx"
+    workbook.save(path)
+    return path
+
+
+@pytest.mark.parametrize(
+    ("column", "hidden"),
+    [
+        (
+            {
+                "type": "compare",
+                "conditions": [{"operator": "greater_or_equal", "value": "2024-01-02"}],
+            },
+            {2, 5},
+        ),
+        ({"type": "top", "count": 2}, {2, 3, 5}),
+        ({"type": "bottom", "count": 2}, {3, 4, 6}),
+        ({"type": "above_average"}, {2, 3, 5}),
+        ({"type": "below_average"}, {3, 4, 6}),
+    ],
+)
+async def test_filters_use_the_workbooks_date_system(
+    call: ToolCall, book_1904: Path, column: dict[str, Any], hidden: set[int]
+) -> None:
+    group = {"column": "Group", "type": "values", "values": ["a"]}
+    await apply(call, [{"column": "Key", **column}, group], "A1:B6")
+    assert hidden_rows(book_1904) == hidden
+    # Deleting a filtered column applies the stored criteria of the others again.
+    where = {"path": "filter.xlsx", "sheet": "Data", "axis": "columns", "start": 2}
+    await call("delete_rows_or_columns", **where)
+    assert hidden_rows(book_1904) == hidden
+
+
+async def test_a_date_criterion_is_stored_in_the_workbooks_date_system(
+    call: ToolCall, book_1904: Path
+) -> None:
+    conditions = [{"operator": "equals", "value": "2024-01-02"}]
+    column = {"column": "Key", "type": "compare", "conditions": conditions}
+    await apply(call, [column], "A1:B6")
+    stored = load_workbook(book_1904)["Data"].auto_filter.filterColumn[0].customFilters
+    assert [criterion.val for criterion in stored.customFilter] == ["43831"]

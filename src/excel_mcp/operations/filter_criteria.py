@@ -15,7 +15,7 @@ from pydantic import Field
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.inputs import InputModel
 from excel_mcp.operations.columns import find_column
-from excel_mcp.operations.comparison import FormulaResults, as_number, cell_value
+from excel_mcp.operations.comparison import FormulaResults, as_number, cell_value, date_epoch
 from excel_mcp.operations.formatting import parse_color
 from excel_mcp.refs import CellRange
 from excel_mcp.values import parse_iso_date, typed_value
@@ -94,22 +94,24 @@ def column_filter(
     item.reject_unused(_USED[item.type] | {"column", "type"}, f"A {item.type} filter")
     index = find_column(sheet, area, item.column, has_header=True) - area.min_col
     xml = xl.FilterColumn(colId=index)
+    epoch = date_epoch(sheet)
     numbers = [
         n
         for row in range(area.min_row + 1, area.max_row + 1)
-        if (n := as_number(cell_value(sheet.cell(row, area.min_col + index), values))) is not None
+        if (n := as_number(cell_value(sheet.cell(row, area.min_col + index), values), epoch))
+        is not None
     ]
     match item.type:
         case "values":
-            xml.filters, test = values_filter(item.values)
+            xml.filters, test = values_filter(item.values, epoch)
         case "compare":
-            xml.customFilters, test = compare_filter(item.conditions, item.combine)
+            xml.customFilters, test = compare_filter(item.conditions, item.combine, epoch)
         case "top" | "bottom":
-            xml.top10, test = top_filter(item, numbers)
+            xml.top10, test = top_filter(item, numbers, epoch)
         case "color":
             xml.colorFilter, test = _color_filter(sheet, item.color)
         case _:
-            xml.dynamicFilter, test = average_filter(item.type, numbers)
+            xml.dynamicFilter, test = average_filter(item.type, numbers, epoch)
     return xml, index, test
 
 
@@ -128,7 +130,7 @@ def _stored(number: float) -> str:
     return str(int(number)) if number == int(number) else repr(number)
 
 
-def values_filter(wanted: list[str] | None) -> tuple[xl.Filters, Test]:
+def values_filter(wanted: list[str] | None, epoch: dt.datetime) -> tuple[xl.Filters, Test]:
     if not wanted:
         raise InvalidArgumentError("A values filter needs values.")
     dates = {date for text in wanted if (date := parse_iso_date(text))}
@@ -145,7 +147,7 @@ def values_filter(wanted: list[str] | None) -> tuple[xl.Filters, Test]:
     def test(cell: Cell | MergedCell, value: object) -> bool:
         if isinstance(value, dt.date):
             return (value.date() if isinstance(value, dt.datetime) else value) in dates
-        if as_number(value) is not None and cell.number_format != "General":
+        if as_number(value, epoch) is not None and cell.number_format != "General":
             raise InvalidArgumentError(
                 f"{cell.coordinate} is a number with a number format; Excel lists numbers as "
                 "formatted text. Filter this column with a compare filter instead."
@@ -156,11 +158,11 @@ def values_filter(wanted: list[str] | None) -> tuple[xl.Filters, Test]:
 
 
 def compare_filter(
-    conditions: list[FilterCondition] | None, combine: str
+    conditions: list[FilterCondition] | None, combine: str, epoch: dt.datetime
 ) -> tuple[xl.CustomFilters, Test]:
     if not conditions:
         raise InvalidArgumentError("A compare filter needs conditions.")
-    built = [_condition(condition) for condition in conditions]
+    built = [_condition(condition, epoch) for condition in conditions]
     combine_all = combine == "and"
     xml = xl.CustomFilters(_and=True if combine_all and len(built) > 1 else None)
     xml.customFilter = [filter_ for filter_, _ in built]
@@ -172,7 +174,9 @@ def compare_filter(
     return xml, test
 
 
-def _condition(condition: FilterCondition) -> tuple[xl.CustomFilter, Callable[[object], bool]]:
+def _condition(
+    condition: FilterCondition, epoch: dt.datetime
+) -> tuple[xl.CustomFilter, Callable[[object], bool]]:
     name = condition.operator
     if name in _TEXT_OPERATORS:
         stored, pattern, match = _TEXT_OPERATORS[name]
@@ -183,7 +187,7 @@ def _condition(condition: FilterCondition) -> tuple[xl.CustomFilter, Callable[[o
             operator=stored, val=pattern.format(_escape(_text(condition.value)))
         ), lambda value: (isinstance(value, str) and match(value.casefold(), text)) != negate
     stored, compare = _COMPARISONS[name]
-    wanted = _wanted(condition.value)
+    wanted = _wanted(condition.value, epoch)
     if wanted == "":
         if name != "not_equals":
             raise InvalidArgumentError("To match blanks, use a values filter with ''.")
@@ -193,7 +197,7 @@ def _condition(condition: FilterCondition) -> tuple[xl.CustomFilter, Callable[[o
         val = _escape(wanted) if "*" in wanted or "?" in wanted else wanted
         check = _text_check(compare, wanted.casefold(), name)
     else:
-        val, check = _stored(wanted), _numeric_check(compare, wanted, name)
+        val, check = _stored(wanted), _numeric_check(compare, wanted, name, epoch)
     return xl.CustomFilter(operator=stored, val=val), check
 
 
@@ -201,20 +205,22 @@ def _escape(text: str) -> str:
     return text.replace("~", "~~").replace("*", "~*").replace("?", "~?")
 
 
-def _wanted(value: str | float) -> float | str:
+def _wanted(value: str | float, epoch: dt.datetime) -> float | str:
     """A number (dates as serial numbers) or the text to compare with."""
     if isinstance(value, str) and value.startswith("="):
         return value
     parsed = typed_value(value, [])[0] if isinstance(value, str) else value
     if isinstance(parsed, bool) or parsed is None:
         return str(value)
-    number = as_number(parsed)
+    number = as_number(parsed, epoch)
     return str(value) if number is None else number
 
 
-def _numeric_check(compare: Callable[[float, float], bool], wanted: float, name: str):
+def _numeric_check(
+    compare: Callable[[float, float], bool], wanted: float, name: str, epoch: dt.datetime
+):
     def check(value: object) -> bool:
-        number = as_number(value)
+        number = as_number(value, epoch)
         return name == "not_equals" if number is None else compare(number, wanted)
 
     return check
@@ -229,7 +235,9 @@ def _text_check(compare: Callable[[str, str], bool], wanted: str, name: str):
     return check
 
 
-def top_filter(item: FilterColumn, numbers: list[float]) -> tuple[xl.Top10, Test]:
+def top_filter(
+    item: FilterColumn, numbers: list[float], epoch: dt.datetime
+) -> tuple[xl.Top10, Test]:
     if item.count is None or (item.percent and item.count > 100):
         raise InvalidArgumentError("top and bottom need a count (1-100 when percent).")
     if not numbers:
@@ -243,13 +251,15 @@ def top_filter(item: FilterColumn, numbers: list[float]) -> tuple[xl.Top10, Test
     )
 
     def test(cell: Cell | MergedCell, value: object) -> bool:
-        number = as_number(value)
+        number = as_number(value, epoch)
         return number is not None and (number >= edge if top else number <= edge)
 
     return xml, test
 
 
-def average_filter(kind: str, numbers: list[float]) -> tuple[xl.DynamicFilter, Test]:
+def average_filter(
+    kind: str, numbers: list[float], epoch: dt.datetime
+) -> tuple[xl.DynamicFilter, Test]:
     if not numbers:
         raise InvalidArgumentError("The column has no numbers to average.")
     average = float(f"{sum(numbers) / len(numbers):.15g}")
@@ -257,7 +267,7 @@ def average_filter(kind: str, numbers: list[float]) -> tuple[xl.DynamicFilter, T
     xml = xl.DynamicFilter(type="aboveAverage" if above else "belowAverage", val=average)
 
     def test(cell: Cell | MergedCell, value: object) -> bool:
-        number = as_number(value)
+        number = as_number(value, epoch)
         return number is not None and (number > average if above else number < average)
 
     return xml, test
