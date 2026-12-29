@@ -269,3 +269,30 @@ def test_sheet_parts_of_a_workbook_that_declares_r_on_each_sheet(tmp_path: Path)
 def test_a_part_in_an_unreadable_encoding_is_a_workbook_error(encoding: str) -> None:
     with pytest.raises(WorkbookError, match="not well-formed XML"):
         scan(f'<?xml version="1.0" encoding="{encoding}"?><a/>'.encode())
+
+
+def test_missing_office_document_relationship_raises_workbook_error(tmp_path: Path) -> None:
+    import zipfile
+
+    from excel_mcp.errors import WorkbookError
+    from excel_mcp.operations.sheet_counts import count_objects
+    from excel_mcp.package import capture
+
+    book_path = tmp_path / "missing_rel.xlsx"
+    with zipfile.ZipFile(book_path, "w") as archive:
+        archive.writestr(
+            "[Content_Types].xml",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+        )
+        archive.writestr(
+            "_rels/.rels",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"/>',
+        )
+
+    with pytest.raises(WorkbookError, match="officeDocument"):
+        count_objects(book_path)
+
+    with pytest.raises(WorkbookError, match="officeDocument"):
+        capture(book_path, Workbook(), 1_000_000)

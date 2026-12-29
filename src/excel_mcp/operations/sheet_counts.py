@@ -51,7 +51,9 @@ def _count(archive: zipfile.ZipFile) -> dict[str, ObjectCounts]:
         name = rels_name(part)
         return parse_rels(part, archive.read(name)) if name in names else []
 
-    main = next(r.target for r in rels("") if r.type == REL_BASE + "officeDocument")
+    main = next((r.target for r in rels("") if r.type == REL_BASE + "officeDocument"), None)
+    if main is None:
+        raise WorkbookError("The workbook package is missing an officeDocument relationship.")
     targets = {rel.id: rel for rel in rels(main)}
     counts = {}
     for name, sheet_id in _sheet_ids(archive.read(main)):
