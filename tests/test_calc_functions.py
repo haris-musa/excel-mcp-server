@@ -533,3 +533,11 @@ def test_offset_omitted_height_and_width_preserve_reference_size() -> None:
     # A blank cell reference is NOT an omitted argument: it evaluates to 0 -> #REF!.
     assert calculate("=SUM(OFFSET(A1:B3,1,0,C1,1))", cells) == "#REF!"
     assert calculate("=SUM(OFFSET(A1:B3,0,1,2,C1))", cells) == "#REF!"
+
+
+def test_char_and_code_use_the_windows_1252_gaps_excel_uses() -> None:
+    for code in (129, 141, 143, 144, 157):
+        assert calculate(f"=CHAR({code})") == chr(code)
+        assert calculate(f"=CODE(CHAR({code}))") == code
+    assert calculate('=CODE("€")') == 128
+    assert calculate('=CODE("中")') == 63

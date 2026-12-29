@@ -252,6 +252,10 @@ def char(number: Scalar) -> str:
     code = to_int(number)
     if not 1 <= code <= 255:
         raise FormulaError(VALUE)
+    # Windows Excel maps the five codes cp1252 leaves undefined (129, 141,
+    # 143, 144, 157) to the C1 controls of the same number.
+    if code in {129, 141, 143, 144, 157}:
+        return chr(code)
     return bytes([code]).decode("cp1252", errors="strict")
 
 
@@ -260,7 +264,13 @@ def code(text: Scalar) -> float:
     first = to_text(text)[:1]
     if not first:
         raise FormulaError(VALUE)
-    return float(first.encode("cp1252")[0])
+    if 0x80 <= ord(first) <= 0x9F:
+        return float(ord(first))
+    try:
+        return float(first.encode("cp1252")[0])
+    except UnicodeEncodeError:
+        # A character with no Windows-1252 code reports as "?" (63), as in Excel.
+        return 63.0
 
 
 @function("UNICHAR", kind="scalar")
