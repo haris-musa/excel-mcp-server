@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Reversed whole-row (`5:2`) and whole-column (`C:A`) formula references (including through
+  `INDIRECT`) are now normalized to ascending bounds like cell ranges (`B5:A1`), instead of
+  evaluating to empty ranges (`0`) or leaving `ROW`/`COLUMN` uncalculated.
 - `PPMT`, `IPMT`, `CUMPRINC`, `CUMIPMT` and `PMT` keep their digits at very high, low and negative
   rates and over long terms, where they could be far off. `FV` and `PV` accept the same powers of a
   negative number as Excel.
