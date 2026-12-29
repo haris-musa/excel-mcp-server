@@ -243,6 +243,17 @@ def test_new_functions() -> None:
     assert calculate("=NORMDIST(0,0,1,TRUE)") == 0.5
 
 
+def test_bitshift_overflow_returns_num_without_wrapping() -> None:
+    assert calculate("=BITLSHIFT(0,53)") == 0
+    assert calculate("=BITLSHIFT(1,47)") == 2**47
+    assert calculate("=BITLSHIFT(1,48)") == "#NUM!"
+    assert calculate("=BITLSHIFT(1,53)") == "#NUM!"
+    assert calculate("=BITLSHIFT(2,52)") == "#NUM!"
+    assert calculate(f"=BITLSHIFT({2**47 + 1},6)") == "#NUM!"
+    assert calculate("=BITRSHIFT(1,-53)") == "#NUM!"
+    assert calculate("=BITRSHIFT(1,53)") == 0
+
+
 def test_empty_criteria_count_formulas_returning_empty_text() -> None:
     cells = {"A1": 1, "A2": 2, "A3": '=""', "A5": "x", "B3": 30, "B4": 40}
     # "" counts the blank A4 and the formula returning "" in A3, as COUNTBLANK

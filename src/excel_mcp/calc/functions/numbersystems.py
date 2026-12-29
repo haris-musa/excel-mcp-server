@@ -107,7 +107,6 @@ def _shifted(number: Scalar, shift: Scalar, left: bool) -> float:
     if abs(amount) > 53:
         raise FormulaError(NUM)
     result = n << abs(amount) if left == (amount >= 0) else n >> abs(amount)
-    result &= 2**53 - 1
     if result >= _BIT_LIMIT:
         raise FormulaError(NUM)
     return float(result)

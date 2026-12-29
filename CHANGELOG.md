@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
   with the text `5`, as in Excel.
 - `HOUR`, `MINUTE`, `SECOND`, `DAY` and `TEXT` round a time that ends in half a second to the same
   second as Excel.
+- `BITLSHIFT` and `BITRSHIFT` (with negative shift) return `#NUM!` when a left shift overflows
+  `2^48 - 1` instead of masking modulo `2^53` and returning a wrapped value such as `0`.
 
 ## [2.6.3] - 2026-12-28
 
