@@ -360,8 +360,11 @@ _WEEKENDS = {
 }  # fmt: skip
 
 
-def _weekend_mask(weekend: Value) -> str:
+def _weekend_mask(weekend: Value, error: ExcelError) -> str:
+    """``error`` replaces any error value given for the weekend."""
     value = scalar(weekend)
+    if isinstance(value, ExcelError):
+        raise FormulaError(error)
     if isinstance(value, str):
         if len(value) != 7 or set(value) - {"0", "1"}:
             raise FormulaError(VALUE)
@@ -400,9 +403,8 @@ def _networkdays(start: Scalar, end: Scalar, mask: str, holidays: Value) -> floa
     return float(sign * sum(_working(n, mask, skipped) for n in range(first, last + 1)))
 
 
-def _workday(start: Scalar, count: Scalar, mask: str, holidays: Value) -> float:
-    current, remaining = int(to_number(start)), to_int(count)
-    skipped = _holidays(holidays)
+def _workday(start: float, count: int, mask: str, skipped: set[int]) -> float:
+    current, remaining = int(start), count
     step = 1 if remaining >= 0 else -1
     if abs(remaining) > _MAX_STEPS:
         raise UncalculableError("date range too long")
@@ -419,21 +421,23 @@ def networkdays(start: Scalar, end: Scalar, holidays: Value = None) -> float:
     return _networkdays(start, end, _WEEKENDS[1], holidays)
 
 
-@function("NETWORKDAYS.INTL", cost=per_day(0, 1, 0.5), omitted={2: 1})
+@function("NETWORKDAYS.INTL", kind="raw", cost=per_day(0, 1, 0.5), omitted={2: 1})
 def networkdays_intl(
     start: Scalar, end: Scalar, weekend: Value = 1, holidays: Value = None
 ) -> float:
-    return _networkdays(start, end, _weekend_mask(weekend), holidays)
+    return _networkdays(start, end, _weekend_mask(weekend, VALUE), holidays)
 
 
 @function("WORKDAY", cost=per_count(1, 0.5))
 def workday(start: Scalar, count: Scalar, holidays: Value = None) -> float:
-    return _workday(start, count, _WEEKENDS[1], holidays)
+    return _workday(to_number(start), to_int(count), _WEEKENDS[1], _holidays(holidays))
 
 
-@function("WORKDAY.INTL", cost=per_count(1, 0.5), omitted={2: 1})
+@function("WORKDAY.INTL", kind="raw", cost=per_count(1, 0.5), omitted={2: 1})
 def workday_intl(start: Scalar, count: Scalar, weekend: Value = 1, holidays: Value = None) -> float:
-    mask = _weekend_mask(weekend)
+    # Excel looks at the other arguments first; NETWORKDAYS.INTL at the weekend.
+    first, days, skipped = to_number(start), to_int(count), _holidays(holidays)
+    mask = _weekend_mask(weekend, NUM)
     if mask == "1111111":
         raise FormulaError(VALUE)
-    return _workday(start, count, mask, holidays)
+    return _workday(first, days, mask, skipped)

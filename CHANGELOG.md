@@ -8,9 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- `NETWORKDAYS.INTL` and `WORKDAY.INTL` now unwrap 1x1 cell references before checking for a
-  7-character weekend mask string, instead of parsing cell-referenced masks such as `"0000011"` or
-  `"1000000"` as numeric weekend codes (`11` or `#NUM!`).
+- `NETWORKDAYS.INTL` and `WORKDAY.INTL` read weekend text such as `"0000011"` from a cell; it was
+  taken for the number 11. An error as the weekend gives the error it gives in Excel (#441 by
+  @xqnode).
 
 ## [2.6.4] - 2026-12-29
 
