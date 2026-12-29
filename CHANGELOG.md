@@ -18,6 +18,10 @@ All notable changes to this project are documented here. The format follows
   left without a result.
 - `<>5` in `COUNTIF`, `SUMIF` and their relatives leaves out the number 5 only, not also a cell
   with the text `5`, as in Excel.
+- Removing duplicates keeps equal numbers that are shown differently, such as a date and its serial
+  number, or 0.5 and 50%, and takes `TRUE` and the text `TRUE` for the same, as Excel does.
+- Deleting a column of a filtered range keeps showing the rows that a filter by dates on another
+  column shows. They were all hidden.
 - `HOUR`, `MINUTE`, `SECOND`, `DAY` and `TEXT` round a time that ends in half a second to the same
   second as Excel.
 - `OFFSET` preserves the reference's height or width when the optional `height` or `width` argument
