@@ -472,10 +472,10 @@ async def test_a_tilde_is_stored_as_is_without_wildcards(call: ToolCall, book: P
 @pytest.mark.parametrize(
     ("group", "shown"),
     [
-        ({"year": 2024}, {2, 3, 4}),
-        ({"year": 2024, "month": 1}, {2, 3}),
-        ({"year": 2024, "month": 1, "day": 2}, {3}),
-        ({"year": 2024, "month": 1, "day": 2, "hour": 8}, set()),
+        ({"year": 2024}, {2, 3, 4, 5}),
+        ({"year": 2024, "month": 1}, {2, 3, 5}),
+        ({"year": 2024, "month": 1, "day": 2}, {3, 5}),
+        ({"year": 2024, "month": 1, "day": 2, "hour": 8}, {5}),
     ],
 )
 async def test_a_stored_date_filter_shows_its_rows_after_a_column_is_deleted(
@@ -485,9 +485,10 @@ async def test_a_stored_date_filter_shows_its_rows_after_a_column_is_deleted(
     sheet = workbook.worksheets[0]
     sheet.title = "Data"
     days = [dt.datetime(2024, 1, 1), dt.datetime(2024, 1, 2), dt.datetime(2024, 2, 1)]
+    days.append(dt.datetime(2024, 1, 2, 8, 30))
     for row in (["Date", "N"], *([day, 1] for day in days), [dt.datetime(2023, 1, 1), 1]):
         sheet.append(row)
-    sheet.auto_filter.ref = "A1:B5"
+    sheet.auto_filter.ref = "A1:B6"
     item = DateGroupItem(**{"dateTimeGrouping": list(group)[-1], **group})
     sheet.auto_filter.filterColumn = [
         StoredColumn(colId=0, filters=Filters(dateGroupItem=[item])),
@@ -496,7 +497,7 @@ async def test_a_stored_date_filter_shows_its_rows_after_a_column_is_deleted(
     workbook.save(files / "dates.xlsx")
     await call("delete_rows_or_columns", path="dates.xlsx", sheet="Data", axis="columns", start=2)
     hidden = hidden_rows(files / "dates.xlsx")
-    assert set(range(2, 6)) - hidden == shown
+    assert set(range(2, 7)) - hidden == shown
 
 
 @pytest.fixture

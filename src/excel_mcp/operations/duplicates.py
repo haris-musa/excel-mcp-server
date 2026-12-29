@@ -5,6 +5,7 @@ import datetime as dt
 from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.worksheet.worksheet import Worksheet
 
+from excel_mcp.calc.dateparts import date_system
 from excel_mcp.calc.textformat import format_number
 from excel_mcp.calc.values import FormulaError, UncalculableError
 from excel_mcp.errors import InvalidArgumentError
@@ -56,15 +57,16 @@ def remove_duplicates(
     epoch = date_epoch(sheet)
     seen: set[tuple[object, ...]] = set()
     kept = []
-    for cells in sheet.iter_rows(
-        min_row=first_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
-    ):
-        key = tuple(
-            _comparable(cells[col - area.min_col], results, budget, epoch) for col in chosen
-        )
-        if key not in seen:
-            seen.add(key)
-            kept.append(save_cells(cells))
+    with date_system(epoch):
+        for cells in sheet.iter_rows(
+            min_row=first_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
+        ):
+            key = tuple(
+                _comparable(cells[col - area.min_col], results, budget, epoch) for col in chosen
+            )
+            if key not in seen:
+                seen.add(key)
+                kept.append(save_cells(cells))
     removed = area.max_row - first_row + 1 - len(kept)
     write_rows(sheet, area.min_col, range(first_row, first_row + len(kept)), kept)
     for cells in sheet.iter_rows(
@@ -99,7 +101,7 @@ def _comparable(
 
 def _shown(number: float, number_format: str) -> str:
     try:
-        return format_number(number, number_format)
+        return format_number(number, number_format).casefold()
     except FormulaError:  # a negative date, for example, which Excel compares like an empty text
         return ""
     except UncalculableError:  # a format this cannot render is only sure to look like itself
