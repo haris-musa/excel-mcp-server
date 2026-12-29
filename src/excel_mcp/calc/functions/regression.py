@@ -7,6 +7,7 @@ from excel_mcp.calc.functions.math import naive_sum
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
     DIV0,
+    VALUE,
     FormulaError,
     Value,
     scalar,
@@ -30,7 +31,7 @@ def _sums(ys: Value, xs: Value) -> tuple[float, float, float, float, float]:
     return sxx, syy, sxy, mean_x, mean_y
 
 
-@function("CORREL", array=True)
+@function("CORREL", array=True, omitted={0: VALUE, 1: VALUE})
 def correl(first: Value, second: Value) -> float:
     sxx, syy, sxy, _, _ = _sums(first, second)
     if sxx == 0 or syy == 0:
@@ -38,7 +39,7 @@ def correl(first: Value, second: Value) -> float:
     return sxy / math.sqrt(sxx * syy)
 
 
-@function("RSQ", array=True)
+@function("RSQ", array=True, omitted={0: VALUE, 1: VALUE})
 def rsq(known_y: Value, known_x: Value) -> float:
     sxx, syy, sxy, _, _ = _sums(known_y, known_x)
     if sxx == 0 or syy == 0:
@@ -46,13 +47,13 @@ def rsq(known_y: Value, known_x: Value) -> float:
     return sxy * sxy / (sxx * syy)
 
 
-@function("COVARIANCE.S", array=True)
+@function("COVARIANCE.S", array=True, omitted={0: VALUE, 1: VALUE})
 def covariance_s(first: Value, second: Value) -> float:
     _, _, sxy, _, _ = _sums(first, second)
     return sxy / (len(pairs(first, second)[0]) - 1)
 
 
-@function("COVARIANCE.P", array=True)
+@function("COVARIANCE.P", array=True, omitted={0: VALUE, 1: VALUE})
 def covariance_p(first: Value, second: Value) -> float:
     x, y = pairs(first, second)
     if not x:
@@ -61,7 +62,7 @@ def covariance_p(first: Value, second: Value) -> float:
     return naive_sum((a - mean_x) * (b - mean_y) for a, b in zip(x, y, strict=True)) / len(x)
 
 
-@function("SLOPE", array=True)
+@function("SLOPE", array=True, omitted={0: VALUE, 1: VALUE})
 def slope(known_y: Value, known_x: Value) -> float:
     sxx, _, sxy, _, _ = _sums(known_y, known_x)
     if sxx == 0:
@@ -69,7 +70,7 @@ def slope(known_y: Value, known_x: Value) -> float:
     return sxy / sxx
 
 
-@function("INTERCEPT", array=True)
+@function("INTERCEPT", array=True, omitted={0: VALUE, 1: VALUE})
 def intercept(known_y: Value, known_x: Value) -> float:
     sxx, _, sxy, mean_x, mean_y = _sums(known_y, known_x)
     if sxx == 0:
@@ -77,7 +78,7 @@ def intercept(known_y: Value, known_x: Value) -> float:
     return mean_y - sxy / sxx * mean_x
 
 
-@function("FORECAST.LINEAR", "FORECAST", array=(1, 2))
+@function("FORECAST.LINEAR", "FORECAST", array=(1, 2), omitted={1: VALUE, 2: VALUE})
 def forecast(x: Value, known_y: Value, known_x: Value) -> float:
     sxx, _, sxy, mean_x, mean_y = _sums(known_y, known_x)
     if sxx == 0:
@@ -85,6 +86,6 @@ def forecast(x: Value, known_y: Value, known_x: Value) -> float:
     return mean_y + sxy / sxx * (to_number(scalar(x)) - mean_x)
 
 
-@function("PEARSON", array=True)
+@function("PEARSON", array=True, omitted={0: VALUE, 1: VALUE})
 def pearson(first: Value, second: Value) -> float:
     return correl(first, second)

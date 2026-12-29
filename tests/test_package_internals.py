@@ -265,6 +265,12 @@ def test_sheet_parts_of_a_workbook_that_declares_r_on_each_sheet(tmp_path: Path)
     }
 
 
+@pytest.mark.parametrize("encoding", ["unknown-charset", "shift_jis"])
+def test_a_part_in_an_unreadable_encoding_is_a_workbook_error(encoding: str) -> None:
+    with pytest.raises(WorkbookError, match="not well-formed XML"):
+        scan(f'<?xml version="1.0" encoding="{encoding}"?><a/>'.encode())
+
+
 def test_missing_office_document_relationship_raises_workbook_error(tmp_path: Path) -> None:
     import zipfile
 

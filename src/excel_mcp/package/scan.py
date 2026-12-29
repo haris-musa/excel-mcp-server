@@ -98,7 +98,7 @@ def _scan(data: bytes, document: bytes, shift: int) -> Scan:
     parser.StartDoctypeDeclHandler = reject_dtd
     try:
         parser.Parse(document, True)
-    except expat.ExpatError as error:
+    except (expat.ExpatError, LookupError, ValueError) as error:  # or an unknown encoding
         raise WorkbookError(f"A part of the workbook is not well-formed XML ({error}).") from None
     uri, _, local = state["root"].rpartition(" ")
     return Scan(data, uri, local, namespaces, state["root_tag"], state["close"], children)

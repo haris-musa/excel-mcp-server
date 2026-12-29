@@ -180,7 +180,7 @@ class _Types:
         declared = self.overrides.get(_part_key(part)) or self.defaults.get(
             part.rpartition(".")[2].casefold(), ""
         )
-        return declared.casefold()
+        return declared.partition(";")[0].strip().casefold()  # without parameters
 
 
 def _part_key(name: str) -> str:
@@ -277,6 +277,10 @@ def _scan_xml(source: _Entry, part: str, types: _Types) -> Iterator[Formula]:
             element.clear()
             if stack:
                 stack[-1].remove(element)
+    except (LookupError, ValueError):
+        raise InvalidArgumentError(
+            f"The uploaded workbook part {part} has a text encoding that cannot be read."
+        ) from None
     except ElementTree.ParseError:
         # Binary parts are not XML; a part named or declared as XML must parse, as in Excel.
         if types.claims_xml(part):

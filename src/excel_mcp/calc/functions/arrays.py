@@ -1,5 +1,6 @@
 """Functions that build arrays; a cell that is not array-entered shows the first element."""
 
+import math
 from typing import TYPE_CHECKING
 
 from excel_mcp.calc.functions.helpers import as_grid
@@ -120,7 +121,7 @@ def sort(
     index = 1 if sort_index is None else to_int(scalar(sort_index))
     if not 1 <= index <= (grid.height if columns else grid.width):
         raise FormulaError(VALUE)
-    direction = 1 if sort_order is None else to_int(scalar(sort_order))
+    direction = 1 if sort_order is None else math.floor(to_number(scalar(sort_order)))
     if direction not in (1, -1):
         raise FormulaError(VALUE)
     descending = direction == -1
@@ -129,22 +130,24 @@ def sort(
     return _take_lines(grid, order, columns)
 
 
-@function("SORTBY", array=True)
+@function("SORTBY", array=True, omitted={0: 0})
 def sortby(array: Value, *keys: Value) -> Grid:
     grid = exact_extent(array)
+    lines = [exact_extent(key) for key in keys[::2]]
+    by_column = all((line.height, line.width) == (1, grid.width) for line in lines)
+    if not by_column and any((line.height, line.width) != (grid.height, 1) for line in lines):
+        raise FormulaError(VALUE)
     specs: list[tuple[list[Scalar], bool]] = []
-    for position in range(0, len(keys), 2):
-        key = exact_extent(keys[position]).flat()
-        if len(key) != grid.height or exact_extent(keys[position]).width != 1:
-            raise UncalculableError("SORTBY by row or with a different size")
+    for position, line in zip(range(0, len(keys), 2), lines, strict=True):
         # An omitted order (absent, or a None literal between commas) defaults
         # to ascending, as in SORT; a blank cell is still 0 and rejected below.
         given = keys[position + 1] if position + 1 < len(keys) else None
-        order = 1 if given is None else to_int(scalar(given))
+        order = 1 if given is None else math.floor(to_number(scalar(given)))
         if order not in (1, -1):
             raise FormulaError(VALUE)
-        specs.append((key, order == -1))  # pyright: ignore[reportArgumentType]
-    return _take_lines(grid, _sorted_lines(grid.rows, specs), False)  # pyright: ignore[reportArgumentType]
+        specs.append((line.flat(), order == -1))  # pyright: ignore[reportArgumentType]
+    sorted_ = grid.columns() if by_column else grid.rows
+    return _take_lines(grid, _sorted_lines(sorted_, specs), by_column)  # pyright: ignore[reportArgumentType]
 
 
 def _identity(value: Scalar) -> tuple[object, ...]:
@@ -174,7 +177,7 @@ def unique(array: Value, by_column: Value = False, exactly_once: Value = False) 
     return Grid([list(c) for c in zip(*chosen, strict=True)]) if columns else Grid(chosen)
 
 
-@function("FILTER", kind="raw", array=(0, 1), omitted={2: ...})
+@function("FILTER", kind="raw", array=(0, 1), omitted={0: VALUE, 1: VALUE, 2: ...})
 def filter_(array: Value, include: Value, if_empty: Value = ...) -> Value:  # pyright: ignore[reportArgumentType]
     for argument in (array, include):
         if isinstance(argument, ExcelError):
@@ -214,7 +217,7 @@ def _positions(indexes: tuple[Value, ...], size: int) -> list[int]:
     return chosen
 
 
-@function("CHOOSEROWS", array=(0,))
+@function("CHOOSEROWS", array=(0,), omitted={0: VALUE})
 def chooserows(array: Value, *indexes: Value) -> Grid:
     grid = exact_extent(array)
     rows = _positions(indexes, grid.height)
@@ -222,7 +225,7 @@ def chooserows(array: Value, *indexes: Value) -> Grid:
     return Grid([list(grid.rows[i]) for i in rows])
 
 
-@function("CHOOSECOLS", array=(0,))
+@function("CHOOSECOLS", array=(0,), omitted={0: VALUE})
 def choosecols(array: Value, *indexes: Value) -> Grid:
     grid = exact_extent(array)
     columns = _positions(indexes, grid.width)
@@ -244,7 +247,7 @@ def _slice(size: int, n: int | None, drop: bool) -> slice:
     return slice(None, n) if n >= 0 else slice(size + n, None)
 
 
-@function("TAKE", array=(0,))
+@function("TAKE", array=(0,), omitted={0: VALUE})
 def take(array: Value, rows: Value, columns: Value = None) -> Grid:
     grid = exact_extent(array)
     counts = _count(rows), _count(columns)  # both read first: a text count is #VALUE!
@@ -253,7 +256,7 @@ def take(array: Value, rows: Value, columns: Value = None) -> Grid:
     return Grid(_kept(grid, counts, drop=False))
 
 
-@function("DROP", array=(0,))
+@function("DROP", array=(0,), omitted={0: VALUE})
 def drop(array: Value, rows: Value, columns: Value = None) -> Grid:
     kept = _kept(exact_extent(array), (_count(rows), _count(columns)), drop=True)
     if not kept or not kept[0]:
@@ -267,7 +270,7 @@ def _kept(grid: Grid, counts: tuple[int | None, int | None], drop: bool) -> list
     return [list(line[_slice(grid.width, columns, drop)]) for line in kept]
 
 
-@function("VSTACK", array=True)
+@function("VSTACK", array=True, omitted=dict.fromkeys(range(255), VALUE))
 def vstack(*arrays: Value) -> Grid:
     grids = [as_grid(a) for a in arrays]
     width = max(g.width for g in grids)
@@ -276,7 +279,7 @@ def vstack(*arrays: Value) -> Grid:
     return Grid([list(line) + [pad] * (width - g.width) for g in grids for line in g.rows])
 
 
-@function("HSTACK", array=True)
+@function("HSTACK", array=True, omitted=dict.fromkeys(range(255), VALUE))
 def hstack(*arrays: Value) -> Grid:
     grids = [as_grid(a) for a in arrays]
     height = max(g.height for g in grids)

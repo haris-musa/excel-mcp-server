@@ -87,7 +87,7 @@ def sumsq(*args: Value) -> float:
     return naive_sum(v * v for v in numbers(args))
 
 
-@function("SUMPRODUCT", array=True)
+@function("SUMPRODUCT", array=True, omitted=dict.fromkeys(range(255), VALUE))
 def sumproduct(*arrays: Value) -> float:
     grids = [as_grid(a) for a in arrays]
     first = grids[0]
@@ -380,16 +380,16 @@ def _paired_sum(first: Value, second: Value, combine: Callable[[float, float], f
     return total
 
 
-@function("SUMX2MY2", array=True)
+@function("SUMX2MY2", array=True, omitted={0: VALUE, 1: VALUE})
 def sumx2my2(first: Value, second: Value) -> float:
     return _paired_sum(first, second, lambda x, y: x * x - y * y)
 
 
-@function("SUMX2PY2", array=True)
+@function("SUMX2PY2", array=True, omitted={0: VALUE, 1: VALUE})
 def sumx2py2(first: Value, second: Value) -> float:
     return _paired_sum(first, second, lambda x, y: x * x + y * y)
 
 
-@function("SUMXMY2", array=True)
+@function("SUMXMY2", array=True, omitted={0: VALUE, 1: VALUE})
 def sumxmy2(first: Value, second: Value) -> float:
     return _paired_sum(first, second, lambda x, y: (x - y) ** 2)
