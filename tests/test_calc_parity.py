@@ -243,15 +243,18 @@ def test_new_functions() -> None:
     assert calculate("=NORMDIST(0,0,1,TRUE)") == 0.5
 
 
-def test_bitshift_overflow_returns_num_without_wrapping() -> None:
-    assert calculate("=BITLSHIFT(0,53)") == 0
+def test_bit_shifts_overflow_as_in_excel() -> None:
     assert calculate("=BITLSHIFT(1,47)") == 2**47
-    assert calculate("=BITLSHIFT(1,48)") == "#NUM!"
-    assert calculate("=BITLSHIFT(1,53)") == "#NUM!"
-    assert calculate("=BITLSHIFT(2,52)") == "#NUM!"
-    assert calculate(f"=BITLSHIFT({2**47 + 1},6)") == "#NUM!"
-    assert calculate("=BITRSHIFT(1,-53)") == "#NUM!"
+    for overflowing in ("1,48", "3,47", "32,48", f"{2**47 + 1},1", f"{2**47 + 1},6"):
+        assert calculate(f"=BITLSHIFT({overflowing})") == "#NUM!"
+    assert calculate("=BITRSHIFT(1,-48)") == "#NUM!"
+    # Excel gives 0, not #NUM!, once it shifts by more than 48 bits.
+    for emptied in ("1,49", "3,52", "1,53", f"{2**47 + 1},53", "0,48"):
+        assert calculate(f"=BITLSHIFT({emptied})") == 0
+    assert calculate("=BITRSHIFT(1,-49)") == 0
     assert calculate("=BITRSHIFT(1,53)") == 0
+    assert calculate("=BITLSHIFT(1,54)") == calculate("=BITRSHIFT(1,54)") == "#NUM!"
+    assert calculate("=BITLSHIFT(0,54)") == calculate("=BITRSHIFT(0,-1000)") == 0
 
 
 def test_empty_criteria_count_formulas_returning_empty_text() -> None:
