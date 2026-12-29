@@ -336,6 +336,6 @@ def _json(result: Scalar, number_format: str, epoch: dt.datetime) -> CellValue:
 
 
 def _shows_a_date(number_format: str) -> bool:
-    """Whether a date format shows a day, month or year; ``m`` beside hours or seconds is minutes."""
+    """Whether a date format shows a day, month or year. ``m`` with hours or seconds is minutes."""
     codes = _NO_CODES.sub("", number_format).lower()
     return "d" in codes or "y" in codes or not ("h" in codes or "s" in codes)
