@@ -308,3 +308,27 @@ def test_textjoin_takes_several_delimiters_in_turn() -> None:
     assert calculate('=TEXTJOIN({"-","/"},FALSE,"a")') == "a"
     assert calculate("=TEXTJOIN(A1:B1,FALSE,1,2,3)", {"A1": "-", "B1": "=NA()"}) == "#N/A"
     assert calculate('=TEXTJOIN({"-","/"},FALSE,REPT("a",20000),REPT("b",12767))') == "#VALUE!"
+
+
+def test_financial_functions_return_errors_instead_of_complex_or_zero_division() -> None:
+    for formula in (
+        "=PV(-2,0.5,100)",
+        "=FV(-2,0.5,100)",
+        "=PMT(-2,0.5,100)",
+        "=IPMT(-2,1.5,3,100)",
+        "=PPMT(-2,1.5,3,100)",
+        "=MIRR({-100,-50,100},-1.2,0.1)",
+    ):
+        assert calculate(formula) == "#NUM!"
+
+    for formula in (
+        "=PV(-1,2,100,100)",
+        "=FV(-1,-1,100)",
+        "=PMT(-1,1,100,0,1)",
+        "=PMT(-2,2,100)",
+        "=IPMT(-2,1.5,2,100)",
+        "=MIRR({100,-100},-1,0.1)",
+        "=MIRR({-100,200},-1,0.1)",
+        "=MIRR({-100,-100,50},-2,0.1)",
+    ):
+        assert calculate(formula) == "#DIV/0!"

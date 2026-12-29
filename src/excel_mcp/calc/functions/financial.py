@@ -23,10 +23,19 @@ from excel_mcp.calc.values import (
 )
 
 
+def _growth(rate: float, nper: float) -> float:
+    base = 1 + rate
+    if base < 0 and not nper.is_integer():
+        raise FormulaError(NUM)
+    if base == 0 and nper < 0:
+        raise FormulaError(DIV0)
+    return base**nper
+
+
 def _fv(rate: float, nper: float, pmt: float, pv: float, due: int) -> float:
     if rate == 0:
         return -(pv + pmt * nper)
-    growth = (1 + rate) ** nper
+    growth = _growth(rate, nper)
     return -(pv * growth + pmt * (1 + rate * due) * (growth - 1) / rate)
 
 
@@ -35,8 +44,11 @@ def _pmt(rate: float, nper: float, pv: float, fv: float, due: int) -> float:
         raise FormulaError(NUM)
     if rate == 0:
         return -(pv + fv) / nper
-    growth = (1 + rate) ** nper
-    return -(pv * growth + fv) * rate / ((1 + rate * due) * (growth - 1))
+    growth = _growth(rate, nper)
+    denominator = (1 + rate * due) * (growth - 1)
+    if denominator == 0:
+        raise FormulaError(DIV0)
+    return -(pv * growth + fv) * rate / denominator
 
 
 def _type(value: Scalar) -> int:
@@ -59,7 +71,9 @@ def pv(rate: Scalar, nper: Scalar, pmt: Scalar, fv: Scalar = 0, type_: Scalar = 
     )
     if r == 0:
         return -(future + payment * n)
-    growth = (1 + r) ** n
+    growth = _growth(r, n)
+    if growth == 0:
+        raise FormulaError(DIV0)
     return -(future + payment * (1 + r * due) * (growth - 1) / r) / growth
 
 
@@ -122,7 +136,7 @@ def rate_(
                 + payment * (1 + r * due) * math.expm1(exponent) / r
                 + future
             )
-        growth = (1 + r) ** n
+        growth = _growth(r, n)
         return present * growth + payment * (1 + r * due) * (growth - 1) / r + future
 
     return newton(balance, start)
@@ -306,9 +320,16 @@ def mirr(values: Value, finance_rate: Value, reinvest_rate: Value) -> float:
     negatives = [f if f < 0 else 0.0 for f in flows]
     if not any(positives) or not any(negatives):
         raise FormulaError(DIV0)
+    if finance == -1:
+        raise FormulaError(DIV0)
     future = naive_sum(p * (1 + reinvest) ** (n - 1 - i) for i, p in enumerate(positives))
     present = naive_sum(m / (1 + finance) ** i for i, m in enumerate(negatives))
-    return (future / -present) ** (1 / (n - 1)) - 1
+    if present == 0:
+        raise FormulaError(DIV0)
+    ratio = future / -present
+    if ratio < 0:
+        raise FormulaError(NUM)
+    return ratio ** (1 / (n - 1)) - 1
 
 
 @function("FVSCHEDULE")

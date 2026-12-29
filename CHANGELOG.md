@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `PV`, `FV`, `PMT`, `IPMT`, `PPMT` and `MIRR` return `#NUM!` instead of leaking a Python complex
+  number (which crashed `read_range`) when a negative base is raised to a non-integer power, and
+  return `#DIV/0!` instead of leaving the cell uncalculated when a denominator is zero.
 - Sorting and AutoFilters compare dates with numbers as Excel does in a workbook with the 1904 date
   system (#428). Dates were taken for 1,462 days later, also in the date criteria of a filter.
 - Every other tool uses a workbook's 1904 date system as well. Results of formulas with dates were
