@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Reversed whole-row (`5:2`) and whole-column (`C:A`) formula references (including through
+  `INDIRECT`) are now normalized to ascending bounds like cell ranges (`B5:A1`), instead of
+  evaluating to empty ranges (`0`) or leaving `ROW`/`COLUMN` uncalculated.
 - `set_table` stores newer functions, such as `XLOOKUP` or `UNIQUE`, in column and total formulas so
   that rows added in Excel no longer show `#NAME?`. A formula with a spill reference such as `A1#`
   works, and one with a mistake gives a clear error.
