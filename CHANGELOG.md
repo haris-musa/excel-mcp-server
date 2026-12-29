@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Reversed whole-row (`5:2`) and whole-column (`C:A`) formula references (including through
+  `INDIRECT`) are now normalized to ascending bounds like cell ranges (`B5:A1`), instead of
+  evaluating to empty ranges (`0`) or leaving `ROW`/`COLUMN` uncalculated.
+
 ## [2.6.4] - 2026-12-29
 
 ### Security
