@@ -76,12 +76,23 @@ async def test_formulas(call: ToolCall, book: Path, formula: str, expected: Any)
     assert load_workbook(book, data_only=True)["Data"]["E1"].value == expected
 
 
-async def test_a_result_with_a_date_format_reads_as_its_date(call: ToolCall, book: Path) -> None:
+@pytest.mark.parametrize(
+    ("formula", "number_format", "expected"),
+    [
+        ("=43831", "yyyy-mm-dd", "2024-01-02"),
+        ("=0", "yyyy-mm-dd", "1904-01-01"),
+        ("=0.5", "yyyy-mm-dd hh:mm", "1904-01-01T12:00:00"),
+        ("=0.5", "hh:mm", "12:00:00"),
+    ],
+)
+async def test_a_result_with_a_date_format_reads_as_its_date(
+    call: ToolCall, book: Path, formula: str, number_format: str, expected: str
+) -> None:
     workbook = load_workbook(book)
-    workbook["Data"]["E1"] = "=A2+1"
-    workbook["Data"]["E1"].number_format = "yyyy-mm-dd"
+    workbook["Data"]["E1"] = formula
+    workbook["Data"]["E1"].number_format = number_format
     workbook.save(book)
-    assert (await call("read_range", **BOOK, range="E1"))["values"] == [["2024-01-02"]]
+    assert (await call("read_range", **BOOK, range="E1"))["values"] == [[expected]]
 
 
 async def test_an_array_formula_spills_the_workbooks_serial_numbers(
@@ -99,10 +110,11 @@ async def test_the_steps_of_a_formula(call: ToolCall, book: Path) -> None:
 
 
 async def test_goal_seek_from_a_date(call: ToolCall, book: Path) -> None:
-    await call("write_range", **BOOK, at="E1", rows=[["=A2*2"]])
+    # Of the two solutions the search finds the one near the date it starts from.
+    await call("write_range", **BOOK, at="E1", rows=[[f"=(A2-{DAY - 5})*(A2-{DAY + 1470})"]])
     where = {**BOOK, "cell": "E1", "changing_cell": "A2"}
-    found = await call("goal_seek", **where, target=2 * (DAY + 1))
-    assert found["value"] == DAY + 1
+    found = await call("goal_seek", **where, target=0)
+    assert found["value"] == pytest.approx(DAY - 5, abs=0.01)
 
 
 async def test_pasting_values_gives_the_workbooks_serial_number(call: ToolCall, book: Path) -> None:
@@ -142,7 +154,7 @@ async def test_a_pivot_table_uses_the_workbooks_serial_numbers(call: ToolCall, b
     first, second, third = [DAY, DAY, 0.25], [DAY + 1, DAY + 1, 0.5], [DAY + 2, DAY + 2, 0.75]
     assert figures() == [first, second, third, ["Grand Total", DAY + 2, 0.75]]
 
-    timeline = {"level": "days", "start": "2024-01-01", "end": "2024-01-02"}
+    timeline = {"level": "days", "start": "1904-01-01", "end": "2024-01-02"}
     target = {"sheet": "Pivot", "name": "Days"}
     where = {"path": "t.xlsx", "sheet": "Pivot", "target": target}
     await call("add_slicer", **where, at="F3", field="Day", timeline=timeline)
@@ -150,7 +162,7 @@ async def test_a_pivot_table_uses_the_workbooks_serial_numbers(call: ToolCall, b
     await call("add_slicer", **where, at="F15", field="Amount", selected_items=["1", "2"])
     assert figures()[:3] == [first, second, ["Grand Total", DAY + 1, 0.5]]
     stored = sheet_pivots(load_workbook(book)["Pivot"])[0].filters[0]
-    assert (stored.stringValue1, stored.stringValue2) == (str(DAY), str(DAY + 1))
+    assert (stored.stringValue1, stored.stringValue2) == ("0", str(DAY + 1))
 
 
 async def test_a_pivot_table_of_times_counts_them_from_1904(call: ToolCall, book: Path) -> None:

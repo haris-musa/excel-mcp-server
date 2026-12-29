@@ -6,8 +6,8 @@ from contextlib import suppress
 from typing import cast
 
 from openpyxl.cell.cell import Cell
-from openpyxl.styles.numbers import is_date_format, is_timedelta_format
-from openpyxl.utils.datetime import from_excel
+from openpyxl.styles.numbers import is_date_format, is_datetime, is_timedelta_format
+from openpyxl.utils.datetime import MAC_EPOCH, from_excel
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
@@ -320,9 +320,12 @@ def _put(data: RangeData, area: CellRange, row: int, col: int, value: CellValue)
 def _json(result: Scalar, number_format: str, epoch: dt.datetime) -> CellValue:
     if isinstance(result, ExcelError):
         return result.code
-    if isinstance(result, bool | str):
+    if result is None or isinstance(result, bool | str):
         return result
     if is_date_format(number_format):
+        if epoch == MAC_EPOCH and 0 <= result < 1 and is_datetime(number_format) != "time":
+            # The first day of 1904, which from_excel takes for a time without a date.
+            return to_json(epoch + dt.timedelta(milliseconds=round(result * 86_400_000)))
         return to_json(from_excel(result, epoch, timedelta=is_timedelta_format(number_format)))
     number = float(f"{result:.15g}")
     return int(number) if number == int(number) and abs(number) < 1e15 else number
