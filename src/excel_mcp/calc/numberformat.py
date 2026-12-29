@@ -98,6 +98,8 @@ def _section(text: str) -> Section:
     if language and (foreign_date or not _western_digits(language)):
         raise UncalculableError("number format for another language")
     section.items = _items(system or stripped)
+    if section.condition and not section.items:
+        section.items = [("general", "")]
     return section
 
 
@@ -155,7 +157,7 @@ def _items(text: str) -> list[Item]:
         elif character == "E" and rest[1:2] in ("+", "-"):
             items.append(("exp", rest[:2]))
             index += 2
-        elif character == "/" and items and (match := re.match(r"/(\d+)", rest)):
+        elif character == "/" and items and (match := re.match(r"/(0*[1-9]\d*)", rest)):
             items.append(("num", "/"))
             items.append(("den", match[1]))
             index += len(match[0])
@@ -197,9 +199,9 @@ def format_value(value: float | str, fmt: str) -> str:
     sections = [_section(part) for part in _split_sections(fmt)]
     section, minus = _choose(value, sections)
     kinds = {kind for kind, _ in section.items}
-    if not section.items:
-        return ""
     negative = value < 0 and minus
+    if not section.items:
+        return "-" if negative else ""
     if "era" in kinds:
         raise UncalculableError("era in a number format")
     if kinds & {"date", "elapsed"}:
@@ -295,9 +297,10 @@ def _choose(value: float, sections: list[Section]) -> tuple[Section, bool]:
         return sections[2 if value == 0 and len(sections) > 2 else 0], True
     first, *others = sections
     condition = first.condition or (">", 0)
+    alone = not others and (has_text or first.items == [("general", "")])
     if _meets(value, condition):
-        return first, not _only_negative(condition)
-    if not others and has_text:
+        return first, alone or not _only_negative(condition)
+    if alone:
         raise FormulaError(VALUE)
     second = others[0] if others else Section(items=[("general", "")])
     if len(others) < 2 and second.condition is None:
@@ -520,6 +523,7 @@ def _fraction(magnitude: float, negative: bool, items: list[Item]) -> str:
             out.append(item)
     out.append("/" if shown else " ")
     out.append((str(denominator) if shown else "").ljust(bottom_width))
+    out.extend(item for kind, item in after if kind == "lit")
     return "".join(out)
 
 

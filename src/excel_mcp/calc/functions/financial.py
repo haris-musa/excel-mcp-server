@@ -154,7 +154,7 @@ def _rate_search(
     balance_before, left = balance(before), balance(rate)
     for _ in range(200):
         if abs(rate - before) < 1e-7 and abs(left) < tolerance(rate):
-            if rate < -1 + 1e-6:
+            if rate < -1 + 1e-7:
                 break
             return rate
         if left == balance_before:
