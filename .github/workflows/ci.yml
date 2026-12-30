@@ -43,7 +43,7 @@ jobs:
     strategy:
       fail-fast: false
       # Every Python on Linux; the oldest and newest on Windows (2 shards to match Linux/macOS
-      # wall time); macOS runners are scarce, so only one macOS job.
+      # wall time). GitHub often has no Apple silicon runner free, so macOS is tested on Intel.
       matrix:
         os: [ubuntu-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14"]
@@ -53,7 +53,7 @@ jobs:
           - { os: windows-latest, python-version: "3.11", shard: "2/2" }
           - { os: windows-latest, python-version: "3.14", shard: "1/2" }
           - { os: windows-latest, python-version: "3.14", shard: "2/2" }
-          - { os: macos-latest, python-version: "3.14", shard: "1/1" }
+          - { os: macos-26-intel, python-version: "3.14", shard: "1/1" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,10 +62,12 @@ jobs:
         with:
           enable-cache: true
           python-version: ${{ matrix.python-version }}
-      - run: uv sync --locked
+      - run: uv sync --locked --compile-bytecode
       - name: Run tests
         env:
           TEST_SHARD: ${{ matrix.shard }}
+          # The tests write thousands of small files: into memory on Linux, else on the fast disk.
+          TMPDIR: ${{ runner.os == 'Linux' && '/dev/shm' || runner.temp }}
         run: uv run --no-sync pytest -n auto --dist worksteal
 
   # openpyxl writes XML through lxml when it is installed, as it is in many users'
@@ -82,8 +84,10 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: true
-      - run: uv sync --locked
+      - run: uv sync --locked --compile-bytecode
       - run: uv run --no-sync --with lxml pytest -n auto --dist worksteal
+        env:
+          TMPDIR: /dev/shm
 
   docker:
     runs-on: ubuntu-latest
