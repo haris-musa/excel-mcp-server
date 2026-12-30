@@ -533,6 +533,14 @@ def test_other_arrays_for_a_single_value_are_not_guessed(formula: str) -> None:
         calculate(formula, {"A1": 1, "A2": 2, "B1": 3, "B2": 4})
 
 
+def test_array_criteria_count_blanks_past_the_last_used_cell() -> None:
+    cells = {"A1": 1, "B1": 2}
+    assert calculate('=SUMPRODUCT(COUNTIF(A:A,{"",1}))', cells) == 1048576
+    assert calculate('=SUMPRODUCT(COUNTIFS(A:A,{"",1},B:B,""))', cells) == 1048575
+    assert calculate('=SUMPRODUCT(COUNTIF(1:1,{"",1}))', cells) == 16383
+    assert calculate('=SUMPRODUCT(COUNTIFS(A:A,{"",1},B1:B100,""))', cells) == "#VALUE!"
+
+
 def test_address_takes_arrays_and_returns_the_first_error() -> None:
     cells = {"B1": 1, "B2": 2, "B3": 3}
     assert calculate("=SUMPRODUCT(LEN(ADDRESS(B1:B3,1)))", cells) == 12
