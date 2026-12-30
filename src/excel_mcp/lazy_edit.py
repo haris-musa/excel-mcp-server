@@ -49,8 +49,6 @@ _ROW = re.compile(rb"<row\b[^>]*?/>|<row\b[^>]*>.*?</row>", re.S)
 _ROW_NUMBER = re.compile(rb'\br="(\d+)"')
 _DIMENSION = re.compile(rb'<dimension\s+ref="[^"]*"\s*/>')
 _CELL_COLUMN = re.compile(rb'<c\b[^>]*?\br="([A-Z]+)\d')
-# A row with attributes of its own (a height, a style, hidden), not just its number.
-_ATTRIBUTED_ROW = re.compile(rb"<row\b[^>]*\s(?!r=|spans=|[\w.-]+:)[\w.-]+=[^>]*>")
 # What a formula stored as its result when Excel last calculated it, which an edit makes stale.
 _RESULT = re.compile(rb"(</f>|<f\b[^>]*/>)(?:<v>[^<]*</v>|<v\s*/>)")
 
@@ -236,9 +234,9 @@ def _install(
 
 def _bind_row_dimensions(sheet: Worksheet, source: SheetSource) -> None:
     """Give the sheet the dimensions of all the rows that have any, as loading it whole does."""
-    tags_ = [_self_closed(tag.group()) for tag in _ATTRIBUTED_ROW.finditer(source.data)]
-    if not tags_:
+    if not source.attributed_rows:
         return
+    tags_ = [_self_closed(tag) for tag in source.attributed_rows]
     document = source.root + b"<sheetData>" + b"".join(tags_) + b"</sheetData></worksheet>"
     book: Any = sheet.parent
     reader = WorksheetReader(sheet, io.BytesIO(document), [], book._data_only, False)
@@ -298,6 +296,8 @@ def _unchanged(source: SheetSource, first: int, stop: int) -> bytes:
     if stop <= first:
         return b""
     rows = source.data[source.spans[first][0] : source.spans[stop - 1][1]]
+    if b"<f" not in rows:
+        return rows
     return _RESULT.sub(rb"\1", rows)
 
 

@@ -8,6 +8,9 @@ from openpyxl.formula.translate import Translator, TranslatorError
 from openpyxl.utils import get_column_letter
 
 from excel_mcp import plain_refs
+from excel_mcp.calc import dynamic
+from excel_mcp.calc.parser import Name, parse
+from excel_mcp.calc.values import UncalculableError
 from excel_mcp.errors import InvalidFormulaError, UnsafeFormulaError
 from excel_mcp.formulas import check_formula, storable_formula
 from excel_mcp.lazy_shared import SharedMaster, _Translator
@@ -196,3 +199,41 @@ def test_the_check_of_a_formula_does_not_depend_on_which_cells_it_uses(formula: 
             expected = type(error).__name__
         assert checked(moved) == expected
         assert checked(moved) == expected  # and again, from the cache
+
+
+def test_dynamic_array_topology_matches_full_analysis() -> None:
+    """Caching plain-reference topology gives the same dynamic-array decision as full parsing."""
+    defined = {"tax": "A1:A5", "q1_sales": "B2"}
+
+    def resolve(name: Name) -> str | None:
+        return defined.get(name.name.casefold())
+
+    def full(formula: str) -> bool:
+        try:
+            tree = parse(formula)
+        except UncalculableError:
+            return False
+        analysis = dynamic._Analysis(resolve)  # pyright: ignore[reportPrivateUsage]
+        return analysis.array(tree, {}) or analysis.needs_arrays
+
+    extra = [
+        "=A1:A1*2",
+        "=A1:A5*2",
+        "=A1:E1*2",
+        "=B5:A1*2",
+        "=XLOOKUP(D2,A1:A10,B1:C10)",
+        "=XLOOKUP(D2,A1:A10,B1:B10)",
+        "=XLOOKUP(D2,A1:E1,A2:E3)",
+        "=INDEX(A1:B5,0,1)",
+        "=OFFSET(A1,0,0,2,1)",
+        "=Tax*2",
+        "=Q1_sales+1",
+        "=LET(x,A1:A5,SUM(x))",
+        "=LET(x,Tax,x*2)",
+        "=SUM(ZZZ1)",
+        "=SUM(A1048577)",
+    ]
+    formulas = Formulas(13)
+    samples = [*extra, *(formulas.formula() for _ in range(2000))]
+    for formula in samples:
+        assert dynamic.is_dynamic_array(formula, resolve) == full(formula), formula

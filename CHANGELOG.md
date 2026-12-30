@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Writing formulas, editing large sheets and calculating are faster.
+
 ### Fixed
 
 - `NETWORKDAYS.INTL` and `WORKDAY.INTL` read weekend text such as `"0000011"` from a cell; it was

@@ -8,9 +8,12 @@ for functions that only exist for arrays. The rules come from what Excel itself 
 """
 
 from collections.abc import Callable, Sequence
+from functools import lru_cache
 
+from excel_mcp import plain_refs
 from excel_mcp.calc import functions as functions
 from excel_mcp.calc.parser import (
+    MAX_FORMULA_LENGTH,
     ArrayLiteral,
     Binary,
     Call,
@@ -124,12 +127,36 @@ NameResolver = Callable[[Name], str | None]
 
 def is_dynamic_array(formula: str, resolve: NameResolver) -> bool:
     """Whether Excel would store ``formula`` (starting with ``=``) as a dynamic array formula."""
+    if len(formula) > MAX_FORMULA_LENGTH:
+        return False
+    pattern = plain_refs.topology(formula)
+    if pattern is not None and (cached := _plain_is_dynamic(pattern)) is not None:
+        return cached
     try:
         tree = parse(formula)
     except UncalculableError:
         return False
     analysis = _Analysis(resolve)
     return analysis.array(tree, {}) or analysis.needs_arrays
+
+
+@lru_cache(maxsize=4096)
+def _plain_is_dynamic(pattern: str) -> bool | None:
+    """Dynamic-array result for a plain formula topology, or None if it resolves a defined name."""
+    try:
+        tree = parse(pattern)
+    except UncalculableError:
+        return False
+    used_name = False
+
+    def resolve(_: Name) -> str | None:
+        nonlocal used_name
+        used_name = True
+        return None
+
+    analysis = _Analysis(resolve)
+    result = analysis.array(tree, {}) or analysis.needs_arrays
+    return None if used_name else result
 
 
 class _Analysis:

@@ -62,9 +62,19 @@ def _double(number: int) -> float:
 
 
 def constant(cell: Any) -> Scalar:
-    value = plain_value(cell.value)
+    value = cell.value
+    if value is None:
+        return None
     if cell.data_type == "e":
-        return ERRORS.get(str(value), VALUE)
+        return ERRORS.get(str(plain_value(value)), VALUE)
+    kind = type(value)
+    if kind is float:
+        return flush(value) if math.isfinite(value) else NULL  # Excel reads 1E+309 as #NULL!
+    if kind is int:
+        return _double(value)
+    if kind is str or kind is bool:
+        return value
+    value = plain_value(value)
     match value:
         case dt.datetime():
             return (
