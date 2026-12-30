@@ -1,5 +1,5 @@
-"""Copying what openpyxl has no model for in the drawing of a sheet: shapes, text boxes,
-connectors, groups and form controls."""
+"""Copying what openpyxl has no model for in the drawing of a sheet: pictures, shapes,
+text boxes, connectors, groups and form controls."""
 
 import re
 from collections.abc import Callable
@@ -9,6 +9,7 @@ from xml.sax.saxutils import escape, quoteattr
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
+from excel_mcp.operations.drawings import is_picture
 from excel_mcp.operations.sheet_refs import SheetCopyRefs
 from excel_mcp.operations.slicer_xml import PIVOT_SLICERS, TABLE_SLICERS, TIMELINES
 from excel_mcp.package import PackageState, Part, SheetPackage, state_of
@@ -18,10 +19,9 @@ from excel_mcp.package.model import cloned
 from excel_mcp.package.scan import relationship_ids
 
 # Charts of Excel 2016 and slicers are copied with the parts they need, by their own code.
-_COPIED_ELSEWHERE = (
-    "drawing/2014/chartex",
-    "drawing/2010/slicer",
-    "drawing/2012/timeslicer",
+_COPIED_ELSEWHERE = tuple(
+    f'uri="http://schemas.microsoft.com/office/drawing/{kind}"'
+    for kind in ("2014/chartex", "2010/slicer", "2012/timeslicer")
 )
 _CREATION_ID = re.compile(r'(<a16:creationId\b[^>]*?\bid=")[^"]*(")')
 _CONTROL_ID = re.compile(r'\bshapeId="(\d+)"')
@@ -58,7 +58,7 @@ def copy_shapes(
     for anchor in package.anchors:
         if any(uri in anchor for uri in _COPIED_ELSEWHERE):
             continue
-        found = _CONTROL_ANCHOR.search(anchor)
+        found = None if is_picture(anchor, package) else _CONTROL_ANCHOR.search(anchor)
         if found and found[1] not in controls:
             continue
         anchor = _shifted(anchor, shift) if found else anchor

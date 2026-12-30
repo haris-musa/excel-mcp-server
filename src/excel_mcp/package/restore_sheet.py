@@ -37,6 +37,7 @@ _EMPTY_VALUE = re.compile(r"<v\s*/>|<v></v>")
 _TYPE_ATTRIBUTE = re.compile(r'\st="[^"]*"')
 _EMPTY_DRAWING = (
     f'{XML_DECLARATION}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/'
+    'spreadsheetDrawing" xmlns="http://schemas.openxmlformats.org/drawingml/2006/'
     'spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
     "</xdr:wsDr>"
 )

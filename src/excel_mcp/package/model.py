@@ -79,8 +79,8 @@ class SheetPackage:
 
     - ``elements``: top-level elements of the sheet XML as (local name, XML) in file order.
     - ``extensions``: the ``<ext>`` entries of the sheet's ``<extLst>`` by uri.
-    - ``anchors``: anchors of the sheet's drawing that openpyxl has no model for (slicers,
-      new chart types, shapes), with the ``drawing_links`` they refer to.
+    - ``anchors``: anchors of the sheet's drawing that openpyxl has no model for (pictures,
+      slicers, new chart types, shapes), with the ``drawing_links`` they refer to.
     - ``links``: relationships of the sheet that the elements and extensions refer to,
       or that mean something by themselves (a threaded comments part).
     - ``vml``: the shapes of the sheet's VML drawing that are not notes (form controls, OLE

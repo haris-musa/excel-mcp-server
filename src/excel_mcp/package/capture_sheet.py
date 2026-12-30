@@ -2,7 +2,6 @@
 
 import re
 from html import unescape
-from typing import Literal
 from xml.etree import ElementTree
 
 from openpyxl.cell.cell import Cell
@@ -18,7 +17,6 @@ from excel_mcp.package.pivots import FIELD_KINDS
 from excel_mcp.package.pivots import fields as _fields_in
 from excel_mcp.package.reader import Reader
 from excel_mcp.package.scan import (
-    REL_NS,
     attributes,
     relationship_ids,
     scan,
@@ -159,18 +157,17 @@ def _drawing(reader: Reader, name: str, package: SheetPackage, sheet: Worksheet)
     document = scan(reader.xml(name))
     package.drawing_namespaces = document.namespaces
     needed: set[str] = set()
-    names: dict[str, dict[str, list[str | None]]] = {"chart": {}, "picture": {}}
+    charts: dict[str, list[str | None]] = {}
     for child in document.children:
         raw = document.raw(child)
-        kind = _modeled(raw, document.namespaces)
-        if kind is None:
+        if _is_chart(raw, document.namespaces):
+            charts.setdefault(child.local, []).append(anchored_name(raw))
+        else:
             package.anchors.append(raw)
             needed |= relationship_ids(raw, document.namespaces)
-        else:
-            names[kind].setdefault(child.local, []).append(anchored_name(raw))
+    sheet._images = []  # pyright: ignore[reportAttributeAccessIssue]  # kept as anchors instead
     package.drawing_links = reader.links(name, lambda rel: rel.id in needed)
-    restore_names(sheet._charts, _in_openpyxl_order(names["chart"]))  # pyright: ignore[reportAttributeAccessIssue]
-    restore_names(sheet._images, _in_openpyxl_order(names["picture"]))  # pyright: ignore[reportAttributeAccessIssue]
+    restore_names(sheet._charts, _in_openpyxl_order(charts))  # pyright: ignore[reportAttributeAccessIssue]
 
 
 def _in_openpyxl_order(by_anchor: dict[str, list[str | None]]) -> list[str | None]:
@@ -190,18 +187,12 @@ def _vml(reader: Reader, name: str, package: SheetPackage) -> None:
     package.vml_links = reader.links(name, lambda rel: rel.id in needed)
 
 
-def _modeled(anchor: str, namespaces: dict[str, str]) -> Literal["chart", "picture"] | None:
-    """What openpyxl turns an anchor into, and so writes back; None if it drops it."""
+def _is_chart(anchor: str, namespaces: dict[str, str]) -> bool:
+    """Whether an anchor holds a chart openpyxl models, the one kind of shape it is left to."""
     declared = " ".join(f'xmlns{":" + p if p else ""}="{u}"' for p, u in namespaces.items())
     element = ElementTree.fromstring(f"<w {declared}>{anchor}</w>")[0]
-    for child in element:
-        if child.tag == f"{{{_XDR}}}graphicFrame":
-            data = child.find(f".//{{{_DRAWINGML}}}graphicData")
-            return "chart" if data is not None and data.get("uri") == _CHART_DATA else None
-        if child.tag == f"{{{_XDR}}}pic":
-            blip = child.find(f".//{{{_DRAWINGML}}}blip")
-            return "picture" if blip is not None and blip.get(f"{{{REL_NS}}}embed") else None
-    return None
+    data = element.find(f"{{{_XDR}}}graphicFrame//{{{_DRAWINGML}}}graphicData")
+    return data is not None and data.get("uri") == _CHART_DATA
 
 
 def _pivot(data: bytes, package: SheetPackage) -> None:

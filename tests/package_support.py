@@ -47,7 +47,7 @@ def relationships(parts: dict[str, bytes], source: str) -> dict[str, tuple[str, 
     for tag in re.findall(r"<Relationship\b[^>]*>", text(parts, rels_name)):
         values = dict(re.findall(r'([\w:]+)="([^"]*)"', tag))
         target = values["Target"]
-        if values.get("TargetMode") != "External":
+        if values.get("TargetMode") != "External" and not target.startswith("#"):
             target = normpath(
                 target[1:] if target.startswith("/") else join(dirname(source), target)
             )
@@ -101,7 +101,8 @@ def assert_package_is_consistent(parts: dict[str, bytes]) -> None:
                 else rels_file[: -len(".rels")]
             )
             for rel_id, (_, target) in relationships(parts, source).items():
-                assert target in parts or "://" in target, (name, rel_id, target)
+                outside = "://" in target or target.startswith("#")  # a place in the workbook
+                assert target in parts or outside, (name, rel_id, target)
 
 
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Ignorable"

@@ -6,7 +6,6 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.worksheet.worksheet import Worksheet
 from PIL import Image
 
-from excel_mcp.operations.images import list_images
 from excel_mcp.operations.pivot_index import sheet_pivots
 from tests.conftest import ToolCall
 from tests.package_support import (
@@ -121,7 +120,7 @@ async def test_copy_includes_everything_the_server_supports(
     assert list(original.tables) == ["Sales"]
     assert [str(v.sqref) for v in copied.data_validations.dataValidation] == ["B2:B5"]
     assert [str(entry.sqref) for entry in copied.conditional_formatting] == ["C2:C5"]
-    assert len(list_images(copied)) == 1
+    assert len(copied._images) == 1  # pyright: ignore[reportAttributeAccessIssue]
     assert [str(r) for r in copied.merged_cells.ranges] == ["A8:C8"]
     assert copied.column_dimensions["A"].width == 22
     assert copied.row_dimensions[3].hidden

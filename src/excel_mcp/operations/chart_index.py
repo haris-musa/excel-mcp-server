@@ -7,7 +7,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.operations import chartex, drawings
 from excel_mcp.operations.chart_info import ChartInfo
-from excel_mcp.package.shape_names import name_of
+from excel_mcp.package.shape_names import anchored_name, name_of
 from excel_mcp.refs import parse_cell
 
 
@@ -15,14 +15,14 @@ def name_shapes(sheet: Worksheet) -> None:
     """Give each chart and picture of the sheet its own name."""
     taken = {chart.name.casefold() for chart in chartex.modern_charts(sheet)}
     drawings.name_uniquely(sheet._charts, "Chart", taken)  # pyright: ignore[reportAttributeAccessIssue]
-    drawings.name_uniquely(sheet._images, "Picture", taken)  # pyright: ignore[reportAttributeAccessIssue]
+    drawings.name_pictures(sheet, taken)
 
 
 def shape_names(sheet: Worksheet) -> set[str]:
     """The casefolded names of the sheet's charts and pictures."""
     name_shapes(sheet)
-    shapes = [*sheet._charts, *sheet._images]  # pyright: ignore[reportAttributeAccessIssue]
-    names = [name_of(shape) or "" for shape in shapes]
+    names = [name_of(chart) or "" for chart in sheet._charts]  # pyright: ignore[reportAttributeAccessIssue]
+    names += [anchored_name(anchor) or "" for anchor in drawings.pictures(sheet)]
     return {name.casefold() for name in [*names, *(c.name for c in chartex.modern_charts(sheet))]}
 
 
