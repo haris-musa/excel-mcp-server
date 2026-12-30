@@ -42,18 +42,18 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      # Every Python on Linux; the oldest and newest on Windows (2 shards to match Linux/macOS
-      # wall time). GitHub often has no Apple silicon runner free, so macOS is tested on Intel.
+      # Every Python on Linux; the oldest and newest on Windows, in parts because it is slower.
       matrix:
         os: [ubuntu-latest]
         python-version: ["3.11", "3.12", "3.13", "3.14"]
         shard: ["1/1"]
         include:
-          - { os: windows-latest, python-version: "3.11", shard: "1/2" }
-          - { os: windows-latest, python-version: "3.11", shard: "2/2" }
-          - { os: windows-latest, python-version: "3.14", shard: "1/2" }
-          - { os: windows-latest, python-version: "3.14", shard: "2/2" }
-          - { os: macos-26-intel, python-version: "3.14", shard: "1/1" }
+          - { os: windows-latest, python-version: "3.11", shard: "1/3" }
+          - { os: windows-latest, python-version: "3.11", shard: "2/3" }
+          - { os: windows-latest, python-version: "3.11", shard: "3/3" }
+          - { os: windows-latest, python-version: "3.14", shard: "1/3" }
+          - { os: windows-latest, python-version: "3.14", shard: "2/3" }
+          - { os: windows-latest, python-version: "3.14", shard: "3/3" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,6 +69,24 @@ jobs:
           # The tests write thousands of small files: into memory on Linux, else on the fast disk.
           TMPDIR: ${{ runner.os == 'Linux' && '/dev/shm' || runner.temp }}
         run: uv run --no-sync pytest -n auto --dist worksteal
+
+  # GitHub can take over 15 minutes to find a free macOS runner, so pull requests do not wait for one.
+  test-macos:
+    if: github.event_name == 'push'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          python-version: "3.14"
+      - run: uv sync --locked --compile-bytecode
+      - run: uv run --no-sync pytest -n auto --dist worksteal
 
   # openpyxl writes XML through lxml when it is installed, as it is in many users'
   # environments, and that XML is formatted differently.
