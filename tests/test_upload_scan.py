@@ -9,7 +9,7 @@ import warnings
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import escape, quoteattr
 
 import pytest
 from openpyxl import Workbook, load_workbook
@@ -218,12 +218,41 @@ def test_hostile_formulas_in_preserved_parts_are_found(name: str, body: str) -> 
     assert "not allowed" in _rejected(_package([(name, body.encode())]))
 
 
-def test_pivot_formulas_are_checked_for_safety_but_not_for_syntax() -> None:
-    cache = (
-        f"<root {MAIN}>".encode()
-        + b'<cacheField name="x" formula="&apos;Total Sales&apos;*2+Region[North]"/></root>'
-    )
-    _decode(_package([("xl/pivotCache/pivotCacheDefinition1.xml", cache)]))
+def _pivot(formula: str) -> bytes:
+    cache = f"<root {MAIN}><cacheField name='x' formula={quoteattr(formula)}/></root>"
+    return _package([("xl/pivotCache/pivotCacheDefinition1.xml", cache.encode())])
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        # As Excel writes the names of fields and items.
+        "'Total Sales'*2+Region[North]",
+        "Region['a[']+Region['b]']",
+        "Region['O''Brien']*2",
+        "'a|b'+Region['x!y']+'(USD)'",
+        "Region['t''[u']+'q\"t'*2",
+    ],
+)
+def test_pivot_formulas_can_name_any_field_or_item(formula: str) -> None:
+    _decode(_pivot(formula))
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "Region['a[']+WEBSERVICE(\"http://x/\")",
+        "Region['a[']+WEBSERVICE(\"http://x/\")+Region['b]']",
+        '1+a[ WEBSERVICE("http://x/")',
+        "a'b+WEBSERVICE(\"http://x/\")+'c",
+        "Region[a'b]+WEBSERVICE(\"http://x/\")+Region[c'd]",
+        "Region[a']+WEBSERVICE(\"http://x/\")+Region[c]'d]",
+        "'cmd'|'/c calc'!A0",
+        "'[other.xlsx]Sheet1'!A1",
+    ],
+)
+def test_names_in_pivot_formulas_do_not_hide_what_is_blocked(formula: str) -> None:
+    assert _rejected(_pivot(formula))
 
 
 async def test_a_workbook_with_everything_the_server_can_add_is_accepted(

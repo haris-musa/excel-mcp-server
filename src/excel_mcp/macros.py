@@ -5,6 +5,7 @@ them into the file when it saves. Changing the project means replacing that arch
 """
 
 import io
+import posixpath
 import zipfile
 
 from openpyxl import Workbook
@@ -106,25 +107,31 @@ _MACRO_FREE_TYPES = {
 }
 
 
+def _is_vba_part(name: str) -> bool:
+    """Whether a part is the VBA project or its signature. Part names are case-insensitive."""
+    return posixpath.basename(name).casefold().startswith("vbaproject")
+
+
 def without_macros(content: bytes) -> bytes:
     """A workbook file with its VBA project removed, as Excel saves it as .xlsx or .xltx.
 
     Excel refuses a macro-free extension on a file that still declares macros.
     """
     package = Package(content)
-    projects = [name for name in package.names() if name.startswith("xl/vbaProject")]
+    projects = [name for name in package.names() if _is_vba_part(name)]
     if not projects:
         return content
     for part in projects:
         package.write(part, b"")
         package.write(rels_name(part), b"")
-        package.content_types.overrides.pop(part, None)
+    overrides = package.content_types.overrides
+    for part in [name for name in overrides if _is_vba_part(name)]:
+        del overrides[part]
     workbook_rels = package.rels(WORKBOOK_PART)
-    workbook_rels[:] = [rel for rel in workbook_rels if not rel.type.endswith("/vbaProject")]
+    workbook_rels[:] = [rel for rel in workbook_rels if not _is_vba_part(rel.target)]
     defaults = package.content_types.defaults
     for extension in [e for e, kind in defaults.items() if kind == _VBA_CONTENT_TYPE]:
         del defaults[extension]
-    types = package.content_types.overrides
-    for part, content_type in types.items():
-        types[part] = _MACRO_FREE_TYPES.get(content_type, content_type)
+    for part, content_type in overrides.items():
+        overrides[part] = _MACRO_FREE_TYPES.get(content_type, content_type)
     return package.to_bytes()
