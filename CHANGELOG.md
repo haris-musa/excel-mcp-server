@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.6.6] - 2026-12-30
+
+### Security
+
+- An edit of a crafted workbook could bring back drawing content that `import_workbook` refuses, such as
+  a shape with a picture from the internet: from a part that was not named as a legacy drawing, or
+  through an escaped quote mark in a namespace. Such parts are now left out and namespaces are escaped
+  (GHSA-rj3j-839v-gpmh).
+- A small crafted workbook could keep a read busy for hours with a row far past the last one a sheet can
+  have. Reading now stops at the last row (GHSA-6vhj-8xf6-vp54).
+
 ### Changed
 
 - Large workbooks need much less memory: about half as much at the peak for an edit of a workbook with
@@ -1457,7 +1468,10 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.3...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.6...HEAD
+[2.6.6]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.5...v2.6.6
+[2.6.5]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.4...v2.6.5
+[2.6.4]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.3...v2.6.4
 [2.6.3]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.2...v2.6.3
 [2.6.2]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.1...v2.6.2
 [2.6.1]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.0...v2.6.1

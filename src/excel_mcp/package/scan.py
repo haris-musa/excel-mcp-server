@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 from html import unescape
 from xml.parsers import expat
+from xml.sax.saxutils import escape
 
 from excel_mcp.errors import WorkbookError
 
@@ -20,6 +21,9 @@ _NAME = re.compile(r"<([^\s>/]+)")
 _DECLARED = re.compile(r"xmlns(?::([\w.-]+))?\s*=\s*\"([^\"]*)\"")
 _ATTRIBUTE = re.compile(r"""([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 _REL_ATTRIBUTE = re.compile(r"""(?<=[\s"'])([\w.-]+):([\w.-]+)(\s*=\s*)(["'])([^"']*)\4""")
+
+
+_IN_ATTRIBUTE = {'"': "&quot;", "\n": "&#10;", "\r": "&#13;", "\t": "&#9;"}
 
 
 @dataclass(frozen=True)
@@ -35,6 +39,8 @@ class Child:
 
 @dataclass(frozen=True)
 class Scan:
+    """``namespaces`` are escaped, ready to be declared again on what is cut out of the document."""
+
     data: bytes | bytearray
     uri: str
     local: str
@@ -70,7 +76,7 @@ def _scan(data: bytes | bytearray, document: bytes, shift: int) -> Scan:
 
     def declaration(prefix: str | None, uri: str | None) -> None:
         if state["depth"] == 0:
-            namespaces[prefix or ""] = uri or ""
+            namespaces[prefix or ""] = declared_uri(uri)
 
     def start(name: str, _attributes: dict[str, str]) -> None:
         index = parser.CurrentByteIndex
@@ -95,6 +101,11 @@ def _scan(data: bytes | bytearray, document: bytes, shift: int) -> Scan:
     parse_xml(parser, document)
     uri, _, local = state["root"].rpartition(" ")
     return Scan(data, uri, local, namespaces, state["root_tag"], state["close"], children)
+
+
+def declared_uri(uri: str | None) -> str:
+    """A namespace as it is written in the attribute that declares it."""
+    return escape(uri or "", _IN_ATTRIBUTE)
 
 
 def parse_xml(parser: expat.XMLParserType, document: bytes) -> None:

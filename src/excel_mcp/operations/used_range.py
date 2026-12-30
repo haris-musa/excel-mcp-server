@@ -14,7 +14,7 @@ from typing import cast
 from openpyxl.utils import column_index_from_string
 
 from excel_mcp.lazy_source import SheetBytes, offset_array
-from excel_mcp.refs import CellRange
+from excel_mcp.refs import MAX_ROW, CellRange
 
 _ROW = re.compile(rb'<row r="(\d+)"')
 # A cell that holds a value or a formula: its first child has content ("<v></v>" has none).
@@ -35,7 +35,7 @@ def used_range_in(xml: SheetBytes) -> CellRange | None:
     previous = -1
     for match in _ROW.finditer(xml, start, end):
         number = int(match[1])
-        if number <= previous:
+        if not previous < number <= MAX_ROW:
             return None
         previous = number
         offsets.append(match.start())
