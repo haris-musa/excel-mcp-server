@@ -215,15 +215,17 @@ def columns(array: Value) -> float:
     return float(grid.total_cols if isinstance(grid, RefGrid) else grid.width)
 
 
-@function("LOOKUP", omitted={1: VALUE})
+@function("LOOKUP", array=(1, 2), omitted={1: VALUE})
 def lookup(value: Value, lookup_vector: Value, result_vector: Value = None) -> Scalar:
     keys = exact_extent(lookup_vector)
-    if result_vector is None and keys.height > 1 and keys.width > 1:
-        raise UncalculableError("LOOKUP in array form")
+    if result_vector is None:
+        # The array form: a wide array is searched in its first row, any other in its first column.
+        lines = keys.rows if keys.width > keys.height else keys.columns()
+        keys, result_vector = Grid([lines[0]]), Grid([lines[-1]])
     found = search.last_not_above(search.lookup_key(scalar(value)), vector(keys))
     if found is None:
         raise FormulaError(NA)
-    results = vector(keys if result_vector is None else exact_extent(result_vector))
+    results = vector(exact_extent(result_vector))
     if found >= len(results):
         raise FormulaError(NA)
     return results[found]
