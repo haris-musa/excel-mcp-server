@@ -23,7 +23,7 @@ EMU_PER_CM = 360_000
 EMU_PER_PIXEL = 9525
 MAX_NAME_LENGTH = 255
 _CORNER = (
-    r"<(?:\w+:)?{tag}>\s*<(?:\w+:)?col>(\d+)</(?:\w+:)?col>\s*<(?:\w+:)?colOff>(-?\d+)"
+    r"<(?:\w+:)?{tag}\b[^>]*>\s*<(?:\w+:)?col>(\d+)</(?:\w+:)?col>\s*<(?:\w+:)?colOff>(-?\d+)"
     r"</(?:\w+:)?colOff>\s*<(?:\w+:)?row>(\d+)</(?:\w+:)?row>\s*<(?:\w+:)?rowOff>(-?\d+)<"
 )
 _FROM = re.compile(_CORNER.format(tag="from"))
@@ -43,14 +43,14 @@ def name_uniquely(shapes: list[ChartBase], prefix: str, taken: set[str]) -> None
 def pictures(sheet: Worksheet) -> list[str]:
     """The anchors of the pictures on a sheet. Those inside a group are part of the group."""
     package = package_of(sheet)
-    return [a for a in package.anchors if _is_picture(a, package)]
+    return [a for a in package.anchors if is_picture(a, package)]
 
 
 def name_pictures(sheet: Worksheet, taken: set[str]) -> None:
     """Give each picture its own name, as `name_uniquely` does for charts."""
     package = package_of(sheet)
     for position, anchor in enumerate(package.anchors):
-        if not _is_picture(anchor, package):
+        if not is_picture(anchor, package):
             continue
         name = anchored_name(anchor)
         if not name or name.casefold() in taken:
@@ -64,7 +64,7 @@ def package_of(sheet: Worksheet) -> SheetPackage:
     return state_of(sheet.parent).sheet(sheet)
 
 
-def _is_picture(anchor: str, package: SheetPackage) -> bool:
+def is_picture(anchor: str, package: SheetPackage) -> bool:
     shapes = scan_fragment(anchor, package.drawing_namespaces).children
     return any(shape.local == "pic" for shape in shapes)
 

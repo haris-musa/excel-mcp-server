@@ -37,7 +37,7 @@ _ANCHOR = (
     "</xdr:oneCellAnchor>"
 )
 # The size of a one-cell anchor, which follows its corner.
-_SIZE = re.compile(r'</(?:\w+:)?from>\s*<(?:\w+:)?ext\b[^>]*?\bcx="(\d+)"[^>]*?\bcy="(\d+)"')
+_SIZE = re.compile(r'</(?:\w+:)?from>\s*<(?:\w+:)?ext\b(?=[^>]*\bcx="(\d+)")(?=[^>]*\bcy="(\d+)")')
 
 
 class ImageInfo(BaseModel):

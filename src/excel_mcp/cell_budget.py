@@ -40,7 +40,6 @@ class CellBudget:
     def __init__(self, limit: int) -> None:
         self.limit = limit
         self.used = 0
-        self.drawn: set[str] = set()  # the parts counted for the drawings of the last workbook
         self.formula_text = TextBudget(
             limit,
             "The shared formulas of the workbook would expand to more than {limit} characters "

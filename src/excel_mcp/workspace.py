@@ -160,9 +160,8 @@ class Workspace:
         changes are never saved. The rows of a large sheet are parsed only where needed.
         """
         path = self.resolve_existing(raw_path)
-        budget = self._budget()
-        workbook, _ = self._load_for_edit(path, budget)
-        package.capture(path, workbook, self.limits.max_file_bytes, budget.drawn)
+        workbook, _ = self._load_for_edit(path, self._budget())
+        package.capture(path, workbook, self.limits.max_file_bytes)
         try:
             with self._damage_as_error(path):
                 yield workbook
@@ -245,7 +244,7 @@ class Workspace:
             path = self.resolve_existing(raw_path)
             budget = CellBudget(self.limits.max_loaded_cells)
             workbook, lazy = self._load_for_edit(path, budget)
-            package.capture(path, workbook, self.limits.max_file_bytes, budget.drawn)
+            package.capture(path, workbook, self.limits.max_file_bytes)
             workbook.calculation = workbook.calculation or CalcProperties()
             workbook.calculation.fullCalcOnLoad = True
             token = _edit_budget.set(budget)

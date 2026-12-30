@@ -1,7 +1,6 @@
 """Reading from the original file what openpyxl is going to drop."""
 
 import zipfile
-from collections.abc import Collection
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -53,15 +52,14 @@ _ROOT_RELS = {
 }
 
 
-def capture(path: Path, workbook: Workbook, budget: int, counted: Collection[str] = ()) -> None:
+def capture(path: Path, workbook: Workbook, budget: int) -> None:
     """Remember what is in the file at ``path`` and that openpyxl dropped from ``workbook``.
 
-    ``budget`` is how many bytes of such content may be kept in memory, without the parts in
-    ``counted``: pictures that openpyxl has read, which count as cells.
+    ``budget`` is how many bytes of such content may be kept in memory.
     """
     try:
         with zipfile.ZipFile(path) as archive:
-            _capture(Reader(archive, budget, counted), workbook)
+            _capture(Reader(archive, budget), workbook)
         properties.forget_default_creator(workbook, path)
     except (KeyError, ValueError, IndexError, UnicodeDecodeError, zipfile.BadZipFile) as error:
         raise WorkbookError(

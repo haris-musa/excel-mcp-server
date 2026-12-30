@@ -36,14 +36,12 @@ class _CountedArchive:
         # An element has one slash, in its end tag or before its ">", in any encoding.
         elements = data.count(b"/")
         self._budget.spend(1 + elements // _ELEMENTS_PER_CELL + len(data) // _BYTES_PER_CELL)
-        self._budget.drawn.add(name)
         return data
 
 
 @contextmanager
 def counting_drawings(budget: CellBudget) -> Iterator[None]:
     """Spend the drawings of the workbooks loaded in the block from ``budget``."""
-    budget.drawn = set()
     token = _budget.set(budget)
     try:
         yield

@@ -11,9 +11,8 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.drawing.image import Image
 from PIL import Image as Picture
 
-from excel_mcp.config import Limits, Settings
-from excel_mcp.server import create_server
-from tests.conftest import ToolCall
+from excel_mcp.config import Limits
+from tests.conftest import ToolCall, error_text, server_for
 from tests.package_support import (
     assert_namespaces_declared,
     assert_package_is_consistent,
@@ -127,23 +126,60 @@ async def test_pictures_written_by_openpyxl_are_kept(call: ToolCall, files: Path
     assert kept.ref.getvalue() == data
 
 
-@pytest.mark.parametrize("counted", [True, False])
-async def test_only_pictures_openpyxl_reads_are_left_out_of_the_file_limit(
-    files: Path, book: Path, counted: bool
-) -> None:
-    """Those count as cells. It does not read a part whose relationship is not one to an image."""
-    rels = "xl/drawings/_rels/drawing1.xml.rels"
+async def test_pictures_count_towards_the_file_limit(files: Path, book: Path) -> None:
     parts = read_parts(book)
     parts["xl/media/image2.emf"] += bytes(200_000)
-    if not counted:
-        parts[rels] = re.sub(rb'/image(?=" Target="[^"]*emf")', b"/package", parts[rels])
     write_parts(book, parts, zipfile.ZIP_DEFLATED)
-    limits = Limits(max_file_bytes=150_000)
 
-    async with Client(create_server(Settings(allowed_dirs=[files], limits=limits))) as client:
+    async with Client(server_for([files], limits=Limits(max_file_bytes=150_000))) as client:
         described = await client.call_tool("describe_sheet", {**BOOK, "sheet": "Data"})
-        cell = {"sheet": "Input", "at": "A1", "rows": [["y"]]}
-        written = await client.call_tool("write_range", {**BOOK, **cell})
 
-    assert described.is_error == written.is_error == (not counted)
-    assert parts["xl/media/image2.emf"] in read_parts(book).values()
+    assert "carry along" in error_text(described)
+
+
+COMPATIBLE = (
+    'descr=""><a:extLst><a:ext uri="{63B3BB69-23CF-44E3-9099-C40C66FF867C}"><a14:compatExt '
+    'xmlns:a14="http://schemas.microsoft.com/office/drawing/2010/main" spid="_x0000_s1025"/>'
+    "</a:ext>"
+)
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ('name="Logo"', 'name="drawing/2010/slicer"'),
+        ('descr="Company logo"><a:extLst>', COMPATIBLE),
+    ],
+)
+async def test_a_picture_is_not_taken_for_a_slicer_or_control(
+    call: ToolCall, book: Path, old: str, new: str
+) -> None:
+    _edit_drawing(book, old, new)
+    await call("copy_sheet", **BOOK, sheet="Data", new_name="Copy")
+
+    images = (await call("describe_sheet", **BOOK, sheet="Copy"))["images"]
+    assert len(images) == len(NAMES) - 1  # a group is not a picture
+
+
+async def test_anchors_are_read_however_they_are_written(
+    call: ToolCall, files: Path, book: Path
+) -> None:
+    Picture.new("RGB", (80, 40), "red").save(files / "logo.png")
+    await call("insert_image", **BOOK, sheet="Data", image_path="logo.png", at="A6")
+    listed = (await call("describe_sheet", **BOOK, sheet="Data"))["images"]
+    _edit_drawing(book, "<xdr:from>", '<xdr:from xmlns:x="urn:x">')
+    _edit_drawing(book, r'<xdr:ext (cx="\d+") (cy="\d+")', r"<xdr:ext \2 \1")
+    assert (await call("describe_sheet", **BOOK, sheet="Data"))["images"] == listed
+
+    await call("insert_rows_or_columns", **BOOK, sheet="Data", axis="rows", start=1, count=2)
+    moved = (await call("describe_sheet", **BOOK, sheet="Data"))["images"]
+    assert all(new["range"] != old["range"] for new, old in zip(moved, listed, strict=True))
+
+
+def _edit_drawing(path: Path, pattern: str, replacement: str) -> None:
+    parts = read_parts(path)
+    drawing = "xl/drawings/drawing1.xml"
+    changed = re.sub(pattern, replacement, text(parts, drawing))
+    assert changed != text(parts, drawing)
+    parts[drawing] = changed.encode()
+    write_parts(path, parts)
