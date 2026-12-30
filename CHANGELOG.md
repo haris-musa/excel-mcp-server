@@ -41,6 +41,9 @@ All notable changes to this project are documented here. The format follows
 - `CHAR` and `CODE` give Excel's results for the codes Windows-1252 leaves undefined, and `CODE` gives
   63 for a character outside Windows-1252, such as `中`, instead of failing. `UNICHAR` gives `#N/A`
   for surrogates and noncharacters (#446 by @zhaozhan110527-commits).
+- `AGGREGATE` calculates `LARGE`, `SMALL`, `PERCENTILE` and `QUARTILE` (functions 14 to 19) over a
+  calculated array, as in `AGGREGATE(15,6,A1:A9/(B1:B9="x"),1)`, instead of leaving the cell without
+  a result.
 
 ## [2.6.4] - 2026-12-29
 
