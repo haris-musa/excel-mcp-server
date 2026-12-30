@@ -245,7 +245,7 @@ wheels = [
 
 [[package]]
 name = "excel-mcp-server"
-version = "2.6.5"
+version = "2.6.6"
 source = { editable = "." }
 dependencies = [
     { name = "mcp" },

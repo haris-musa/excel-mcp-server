@@ -2,14 +2,16 @@
 
 import zipfile
 from pathlib import Path
+from typing import cast
 
 import pytest
 from mcp import Client
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
+from openpyxl.worksheet.worksheet import Worksheet
 from PIL import Image
 
 from excel_mcp.config import Limits
-from tests.conftest import error_text, server_for
+from tests.conftest import ToolCall, error_text, server_for
 
 pytestmark = pytest.mark.anyio
 
@@ -104,3 +106,24 @@ async def test_a_pivot_source_over_the_limit_names_the_option_that_raises_it(
     assert "20 cells; PivotTables can read at most 10" in message
     assert "--max-pivot-cells" in message
     assert not load_workbook(sample)["Report"]._pivots  # pyright: ignore[reportAttributeAccessIssue]
+
+
+async def test_a_row_past_the_last_one_is_not_reached(call: ToolCall, files: Path) -> None:
+    """The gap before such a row held a reader up for hours, though no sheet has the row."""
+    book = Workbook()
+    sheet = cast(Worksheet, book.active)
+    sheet["A1"], sheet["A2"] = 1, 2
+    book.save(files / "book.xlsx")
+    with (
+        zipfile.ZipFile(files / "book.xlsx") as source,
+        zipfile.ZipFile(files / "far.xlsx", "w") as far,
+    ):
+        for name in source.namelist():
+            xml = source.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                assert b'<row r="2"><c r="A2"' in xml
+                xml = xml.replace(b'<row r="2"><c r="A2"', b'<row r="3000000"><c')
+            far.writestr(name, xml)
+    result = await call("read_range", path="far.xlsx", sheet="Sheet")
+    assert result["range"] == "A1"
+    assert result["values"] == [[1]]

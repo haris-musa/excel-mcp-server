@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from xml.parsers import expat
 
-from excel_mcp.package.scan import parse_xml, start_tag, with_namespaces
+from excel_mcp.package.scan import declared_uri, parse_xml, start_tag, with_namespaces
 
 _EXCEL = "urn:schemas-microsoft-com:office:excel "
 _FIELDS = {_EXCEL + name: name for name in ("Row", "Column", "Anchor")}
@@ -47,7 +47,7 @@ def drawing(data: bytes) -> Drawing:
 
     def declaration(prefix: str | None, uri: str | None) -> None:
         if depth == 0:
-            result.namespaces[prefix or ""] = uri or ""
+            result.namespaces[prefix or ""] = declared_uri(uri)
 
     def start(name: str, attrs: dict[str, str]) -> None:
         nonlocal depth, first, shape, note, client, content, spans
@@ -141,7 +141,7 @@ def texts(data: bytes) -> dict[str, str]:
     ref = ""
 
     def declaration(prefix: str | None, uri: str | None) -> None:
-        declarations[prefix or ""] = uri or ""
+        declarations[prefix or ""] = declared_uri(uri)
 
     def start(name: str, attrs: dict[str, str]) -> None:
         nonlocal first, ref

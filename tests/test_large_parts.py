@@ -43,7 +43,7 @@ def test_the_columns_of_a_large_sheet_are_found_in_every_piece(wide_row: int) ->
 def test_a_row_past_the_last_one_is_left_to_the_ordinary_parser() -> None:
     assert split_sheet(_sheet(3, 1, MAX_ROW))
     assert split_sheet(_sheet(3, 1, 2**32)) is None
-    assert str(used_range_in(_sheet(3, 1, 2**32))) == f"B1:AZ{2**32}"
+    assert used_range_in(_sheet(3, 1, 2**32)) is None
 
 
 @pytest.mark.parametrize("size", [10, (1 << 20) - 1, 1 << 20, (3 << 20) + 7])

@@ -109,7 +109,7 @@ def streamed_cells(sheet: ReadOnlyWorksheet) -> Iterator[tuple[int, int, object]
         return
     # A wrong <dimension> in the file would otherwise cut the pass short.
     sheet.reset_dimensions()
-    for row_number, row in enumerate(sheet.iter_rows(values_only=True), start=1):
+    for row_number, row in enumerate(sheet.iter_rows(max_row=MAX_ROW, values_only=True), start=1):
         for col_number, value in enumerate(row, start=1):
             if value is not None:
                 yield row_number, col_number, value

@@ -86,13 +86,16 @@ def capture_sheet(reader: Reader, name: str, sheet: Worksheet) -> SheetPackage:
         *(relationship_ids(xml, document.namespaces) for xml in package.extensions.values()),
     )
     comments = relationship_ids(legacy, document.namespaces)
+    if not _is_drawing(sheet.legacy_drawing or ""):  # openpyxl writes this one back itself
+        sheet.legacy_drawing = None
     package.links = reader.links(name, lambda rel: _keeps(rel, referenced, comments))
     if b' cm="' in data or b' vm="' in data:
         package.marks = _marks(data, sheet)
     parts = {rel.type: rel.target for rel in reader.rels(name)}
     for rel in reader.rels(name):
-        if rel.id in comments and rel.target in reader.names:
-            capture_notes(reader, sheet, parts.get(REL_BASE + "comments"), rel.target, package)
+        if rel.id in comments:
+            if _is_drawing(rel.target) and rel.target in reader.names:
+                capture_notes(reader, sheet, parts.get(REL_BASE + "comments"), rel.target, package)
         elif rel.type == REL_BASE + "drawing" and rel.target in reader.names:
             _drawing(reader, rel.target, package, sheet)
         elif rel.type == REL_BASE + "pivotTable" and rel.target in reader.names:
@@ -100,6 +103,12 @@ def capture_sheet(reader: Reader, name: str, sheet: Worksheet) -> SheetPackage:
         elif rel.type == REL_BASE + "table" and rel.target in reader.names:
             _table(reader, rel.target, package)
     return package
+
+
+def _is_drawing(part: str) -> bool:
+    """Whether a part is named as a legacy drawing. Uploads are checked by that name, and saving
+    declares the part as a drawing, so one that was not checked as such must not be kept."""
+    return part.casefold().endswith(".vml")
 
 
 def _keeps(rel: Rel, referenced: set[str], comments: set[str]) -> bool:
