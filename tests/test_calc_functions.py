@@ -522,6 +522,9 @@ def test_an_array_for_a_single_value_gives_a_result_for_each(formula: str, expec
         "=SUMPRODUCT(IRR({-100,60,70},{0.1,0.2}))",
         "=SUMPRODUCT(COUNTIFS(A1:A2,A1:A2,B1:B2,B1:B2))",
         "=SUMPRODUCT(SUMIF(A:A,A:A,B:B))",
+        "=SUMPRODUCT(XLOOKUP(A1:A2,A1:A2,B1:B2))",
+        "=SUMPRODUCT(MATCH(2,A1:A2,A1:A2))",
+        '=SUMPRODUCT(RANK(2,A1:A2,{"1","0"}))',
         "=SUM(LARGE(B1:B2,{1,2}))",
     ],
 )

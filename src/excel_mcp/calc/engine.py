@@ -78,9 +78,14 @@ TEXT_PER_UNIT = 16
 TERMS_PER_UNIT = 8  # terms of the distributions' series and fractions
 MAX_DEPTH = 30
 
-# Not calculated for each value of an array. Whether the first three take one value or each of them
-# depends on how a formula was entered, and the work of IRR is not known before it runs.
-_NOT_FOR_EACH = frozenset(["INDEX", "VLOOKUP", "HLOOKUP", "IRR"])
+# The arguments that are calculated for each value of an array. Whether INDEX, VLOOKUP and HLOOKUP
+# take one value or each of them depends on how a formula was entered, and the work of IRR is not
+# known before it runs. Excel gives errors for some arrays of match types and orders.
+_FOR_EACH = {
+    name: positions
+    for name, positions in SINGLE_VALUES.items()
+    if name not in ("INDEX", "VLOOKUP", "HLOOKUP", "IRR")
+} | dict.fromkeys(("MATCH", "RANK", "RANK.AVG", "RANK.EQ"), (0,))
 
 
 @dataclass
@@ -565,7 +570,9 @@ class Engine:
         ]
         if spec.kind in ("scalar", "check"):
             return self.call_scalar(spec, values, array)
-        position = _lifted(spec.name, values) if array else None
+        # An ordinary formula takes a single value for XLOOKUP, even inside SUMPRODUCT.
+        each = array and (self.here.array or spec.name != "XLOOKUP")
+        position = _lifted(spec.name, values) if each else None
         if position is None:
             return self.run(spec, values)
         head, tail = values[:position], values[position + 1 :]
@@ -636,7 +643,7 @@ class Engine:
 
 def _lifted(name: str, values: list[Value]) -> int | None:
     """The position of an argument that is an array where the function takes a single value."""
-    singles = () if name in _NOT_FOR_EACH else SINGLE_VALUES.get(name, ())
+    singles = _FOR_EACH.get(name, ())
     return next((i for i, value in enumerate(values) if i in singles and cells(value) > 1), None)
 
 
