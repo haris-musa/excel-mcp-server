@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from mcp import Client
+from PIL import Image
 
 from excel_mcp.config import Limits, Settings
 from excel_mcp.server import create_server
@@ -35,10 +36,14 @@ def book(files: Path) -> Path:
     return copy_fixture(files, "excel_charts.xlsx")
 
 
+def _drawing(parts: dict[str, bytes], sheet: str) -> str:
+    rels = relationships(parts, sheet_part(parts, sheet)).values()
+    return next(target for kind, target in rels if kind == "drawing")
+
+
 def _chart_parts(parts: dict[str, bytes], sheet: str) -> list[str]:
     """The parts of the charts of a sheet, in the order of its drawing."""
-    rels = relationships(parts, sheet_part(parts, sheet)).values()
-    drawing = next(target for kind, target in rels if kind == "drawing")
+    drawing = _drawing(parts, sheet)
     targets = relationships(parts, drawing)
     return [targets[rel_id][1] for _, rel_id in _FRAME.findall(text(parts, drawing))]
 
@@ -229,3 +234,70 @@ async def test_a_copied_chart_cannot_gain_a_reference_the_server_refuses(
     assert "other workbooks" in await call_error(
         "copy_sheet", **BOOK, sheet="Data", new_name="Copy"
     )
+
+
+_SHAPE = (
+    '<xdr:absoluteAnchor><xdr:pos x="0" y="0"/><xdr:ext cx="9525" cy="9525"/><xdr:sp><xdr:nvSpPr>'
+    '<xdr:cNvPr id="90" name="Shape"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr>{shape}</xdr:spPr>'
+    "<xdr:txBody><a:bodyPr/><a:p><a:pPr>{paragraph}</a:pPr></a:p></xdr:txBody></xdr:sp>"
+    "<xdr:clientData/></xdr:absoluteAnchor></xdr:wsDr>"
+)
+_BEVEL = "<a:sp3d><a:bevelT/></a:sp3d>"
+_TABS = '<a:tabLst><a:tab pos="9525" algn="l"/></a:tabLst>'
+_COLOR = '<a:srgbClr val="000000"/>'
+
+
+async def _assert_an_edit_keeps_the_charts(call: ToolCall, book: Path) -> None:
+    before = read_parts(book)
+    await call("write_range", **BOOK, sheet="Input", at="A1", rows=[["y"]])
+    after = read_parts(book)
+    charts = [[parts[c] for c in _chart_parts(parts, "Data")] for parts in (before, after)]
+    assert charts[0] == charts[1] and len(charts[1]) == 3
+
+
+@pytest.mark.parametrize(
+    ("shape", "paragraph"),
+    [(_BEVEL, ""), ("", _TABS)],
+    ids=["bevel", "tab stop"],
+)
+async def test_a_shape_openpyxl_cannot_read_does_not_cost_the_charts(
+    call: ToolCall, book: Path, shape: str, paragraph: str
+) -> None:
+    anchor = _SHAPE.format(shape=shape, paragraph=paragraph).encode()
+    drawing = _drawing(read_parts(book), "Data")
+    _change_part(book, drawing, lambda xml: xml.replace(b"</xdr:wsDr>", anchor))
+
+    await _assert_an_edit_keeps_the_charts(call, book)
+
+
+async def test_a_picture_in_3d_does_not_cost_the_charts(
+    call: ToolCall, files: Path, book: Path
+) -> None:
+    Image.new("RGB", (8, 8)).save(files / "logo.png")
+    await call("insert_image", **BOOK, sheet="Data", image_path="logo.png", at="A20")
+    end = re.compile(rb"(?=</(?:xdr:)?spPr></(?:xdr:)?pic>)")
+    drawing = _drawing(read_parts(book), "Data")
+    _change_part(book, drawing, lambda xml: end.sub(rb'<a:sp3d z="9525"><a:bevelT/></a:sp3d>', xml))
+
+    await _assert_an_edit_keeps_the_charts(call, book)
+
+
+@pytest.mark.parametrize(
+    ("place", "effect"),
+    [
+        ("</c:spPr>", _BEVEL),
+        ("<a:defRPr", _TABS),
+        ("</a:defRPr>", "<a:effectLst><a:reflection/></a:effectLst>"),
+        ("</a:defRPr>", f"<a:effectLst><a:innerShdw>{_COLOR}</a:innerShdw></a:effectLst>"),
+        ("</a:defRPr>", f"<a:effectLst><a:outerShdw>{_COLOR}</a:outerShdw></a:effectLst>"),
+    ],
+    ids=["bevel", "tab stop", "reflection", "inner shadow", "outer shadow"],
+)
+async def test_a_chart_with_an_effect_openpyxl_cannot_read_is_kept(
+    call: ToolCall, book: Path, place: str, effect: str
+) -> None:
+    chart = _chart_parts(read_parts(book), "Data")[0]
+    before, after = place.encode(), (effect + place).encode()
+    _change_part(book, chart, lambda xml: xml.replace(before, after, 1))
+
+    await _assert_an_edit_keeps_the_charts(call, book)
