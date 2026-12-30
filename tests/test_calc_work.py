@@ -77,6 +77,17 @@ def test_the_work_a_formula_does_is_counted(formula: str, least: int) -> None:
     assert work >= least
 
 
+@pytest.mark.parametrize("function", ["SUMIF", "AVERAGEIF"])
+def test_a_single_criterion_cell_does_not_charge_for_an_array(
+    function: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(engine_module, "MAX_WORK", 300)
+    value, _ = evaluate(
+        f"=SUMPRODUCT({function}(B1:B100,D1,C1:C100))", {"B1": 1, "C1": 10, "D1": 1}
+    )
+    assert value == 10
+
+
 def test_an_array_built_in_a_loop_is_counted_each_time(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(engine_module, "MAX_WORK", 200_000)
 

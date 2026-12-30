@@ -19,6 +19,7 @@ from excel_mcp.calc.values import (
     UncalculableError,
     Value,
     scalar,
+    single_cell,
 )
 
 if TYPE_CHECKING:
@@ -118,7 +119,7 @@ def _conditional(
     combine: Callable[[list[float]], float],
 ) -> Value:
     source = _reference(engine.eval(cells))
-    criteria = engine.operand(crit, engine.array_mode)
+    criteria = single_cell(engine.operand(crit, engine.array_mode))
     target = _resized(engine, total, source)
 
     def result(value: Scalar) -> float:
