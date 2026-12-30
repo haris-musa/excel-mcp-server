@@ -94,6 +94,36 @@ async def test_new_chart_types_and_shapes_survive(call: ToolCall, files: Path) -
     assert text(parts, "xl/workbook.xml").count('name="_xlchart.v1.') >= 6
 
 
+async def test_shapes_keep_their_links_to_places_in_the_workbook(
+    call: ToolCall, files: Path
+) -> None:
+    """Excel does not open a drawing with a link whose relationship is missing."""
+    base = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    drawing, rels = "xl/drawings/drawing1.xml", "xl/drawings/_rels/drawing1.xml.rels"
+    path = copy_fixture(files, "excel_shapes.xlsx")
+    parts = read_parts(path)
+    link = f'name="Box"><a:hlinkClick xmlns:r="{base}" r:id="rId7"/>'
+    saved = f'Type="{base}/hyperlink" Target="#Data!B2"/>'
+    parts[drawing] = parts[drawing].replace(b'name="Box">', link.encode())
+    parts[rels] = parts[rels].replace(
+        b"</Relationships>", f'<Relationship Id="rId7" {saved}</Relationships>'.encode()
+    )
+    write_parts(path, parts)
+
+    await call("write_range", **BOOK, sheet="Data", at="Z1", rows=[[1]])
+    await call("copy_sheet", **BOOK, sheet="Data", new_name="Copy")
+    parts = read_parts(path)
+
+    for number in (1, 2):
+        found = re.search(
+            r'name="Box"><a:hlinkClick [^>]*r:id="(\w+)"',
+            text(parts, f"xl/drawings/drawing{number}.xml"),
+        )
+        assert found
+        relations = text(parts, f"xl/drawings/_rels/drawing{number}.xml.rels")
+        assert f'<Relationship Id="{found[1]}" {saved}' in relations
+
+
 async def test_slicers_and_timelines_follow_the_sheet_numbers(call: ToolCall, files: Path) -> None:
     copy_fixture(files, "excel_slicers.xlsx")
     await call("create_sheet", **BOOK, new_name="First", position=1)

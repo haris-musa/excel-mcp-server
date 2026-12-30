@@ -41,6 +41,8 @@ All notable changes to this project are documented here. The format follows
 - `CHAR` and `CODE` give Excel's results for the codes Windows-1252 leaves undefined, and `CODE` gives
   63 for a character outside Windows-1252, such as `中`, instead of failing. `UNICHAR` gives `#N/A`
   for surrogates and noncharacters (#446 by @zhaozhan110527-commits).
+- A shape or button that links to a place in the workbook, such as `#Report!A1`, keeps its link when
+  the workbook is edited. Excel could not open the saved file, or the link did nothing.
 
 ## [2.6.4] - 2026-12-29
 

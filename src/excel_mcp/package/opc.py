@@ -21,7 +21,8 @@ XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 
 @dataclass
 class Rel:
-    """A relationship; ``target`` is a part name, or a URL when ``external``."""
+    """A relationship; ``target`` is a part name, or a URL or a place in the workbook
+    (``#Sheet1!A1``) when ``external``."""
 
     id: str
     type: str
@@ -51,8 +52,8 @@ def parse_rels(source: str, data: bytes) -> list[Rel]:
     rels = []
     for child in document.children:
         values = attributes(document.raw(child))
-        external = values.get("TargetMode", "").casefold() == "external"
         target = values["Target"]
+        external = values.get("TargetMode", "").casefold() == "external" or target.startswith("#")
         rels.append(
             Rel(
                 values["Id"],
@@ -68,7 +69,8 @@ def write_rels(rels: list[Rel]) -> bytes:
     lines = [f'<Relationships xmlns="{RELS_NS}">']
     for rel in rels:
         target = rel.target if rel.external else "/" + rel.target
-        mode = ' TargetMode="External"' if rel.external else ""
+        # Excel writes a place in the workbook without a mode.
+        mode = ' TargetMode="External"' if rel.external and not target.startswith("#") else ""
         lines.append(
             f"<Relationship Id={quoteattr(rel.id)} Type={quoteattr(rel.type)} "
             f"Target={quoteattr(target)}{mode}/>"
