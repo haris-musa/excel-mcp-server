@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Notes already in a workbook keep their look when it is edited: the size, place, colours and picture
+  of the box, the fonts and colours of the text, and whether the note is always shown. An edit of any
+  cell put all of them in a small plain box. A note written by `set_note` also keeps its size now
+  (#457 by @Mort1d).
+
 ## [2.6.5] - 2026-12-30
 
 ### Security

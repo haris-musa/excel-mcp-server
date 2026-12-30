@@ -22,14 +22,17 @@ class Reader:
         self.budget = budget
 
     def read(self, name: str) -> bytes:
-        size = self.archive.getinfo(name).file_size
+        self.charge(self.archive.getinfo(name).file_size)
+        return self.xml(name) if _is_xml(name) else self.archive.read(name)
+
+    def charge(self, size: int) -> None:
+        """Count bytes kept as a whole part or as preserved XML fragments."""
         if size > self.budget:
             raise LimitExceededError(
                 "The workbook holds more content that is not spreadsheet data than the "
                 f"{self.budget:,} bytes this server can carry along."
             )
         self.budget -= size
-        return self.xml(name) if _is_xml(name) else self.archive.read(name)
 
     def xml(self, name: str) -> bytes:
         """An XML part, its attributes written as Excel writes them (`double_quoted`)."""

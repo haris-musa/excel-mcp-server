@@ -1,11 +1,12 @@
 """Putting what openpyxl dropped back into the file it wrote."""
 
 import re
+from collections.abc import Callable
 
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.package import charts, consistency, metadata, properties, query_tables
+from excel_mcp.package import charts, consistency, metadata, notes, properties, query_tables
 from excel_mcp.package.extensions import in_excel_order
 from excel_mcp.package.model import (
     Link,
@@ -37,7 +38,8 @@ def sheet_parts(package: Package) -> dict[str, str]:
 def apply(workbook: Workbook, written: bytes) -> bytes:
     """``written``, the file openpyxl saved for ``workbook``, with what it dropped put back."""
     state = state_of(workbook)
-    if state.is_empty() and not workbook.chartsheets and not charts.kept(workbook):
+    kept = charts.kept(workbook) or any(notes.kept(sheet) for sheet in workbook.worksheets)
+    if state.is_empty() and not workbook.chartsheets and not kept:
         return written
     return Restorer(workbook, state, written).run()
 
@@ -119,21 +121,28 @@ class Restorer:
         self, owner: str, links: list[Link], texts: list[str], scope: dict[str, str]
     ) -> list[str]:
         """Add relationships to a part that is being merged into, and renumber the XML to match."""
+        attach = self.linker(owner)
+        mapping = {link.id: attach(link) for link in links}
+        return [remap_relationship_ids(text, mapping, scope) for text in texts]
+
+    def linker(self, owner: str) -> Callable[[Link], str]:
+        """Index the owner's relationships once, even for many independently copied notes."""
         rels = self.package.rels(owner)
         free_id = free_ids(rels)
         known: dict[tuple[str, str], Rel] = {}
         for rel in rels:
             known.setdefault((rel.type, rel.target), rel)
-        mapping: dict[str, str] = {}
-        for link in links:
+
+        def attach(link: Link) -> str:
             rel = Rel(link.id, link.type, self.target(link), isinstance(link.target, str))
             existing = known.get((rel.type, rel.target))
             if existing is None:
                 rel.id = free_id(link.id)
                 rels.append(rel)
                 known[rel.type, rel.target] = rel
-            mapping[link.id] = (existing or rel).id
-        return [remap_relationship_ids(text, mapping, scope) for text in texts]
+            return (existing or rel).id
+
+        return attach
 
     def _with_current_ids(self, part: Part) -> bytes:
         """Slicer and timeline caches name sheets and tables by number, which openpyxl renumbers."""

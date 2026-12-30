@@ -6,11 +6,11 @@ them the shapes of form controls and OLE objects. Those are kept and merged back
 
 import re
 
+from excel_mcp.package.note_xml import Drawing
 from excel_mcp.package.patch import Edit, splice
 from excel_mcp.package.scan import Scan, scan, with_namespaces
 
 _NOTE_TYPE = "_x0000_t202"
-_OBJECT_TYPE = re.compile(r'ObjectType="([^"]*)"')
 _TYPE_REFERENCE = re.compile(r'\btype="#([^"]*)"')
 _SHAPE_NUMBER = re.compile(r'(\bid="_x0000_s)(\d+)(")')
 _ANY_NUMBER = re.compile(r"_x0000_s(\d+)")
@@ -18,20 +18,13 @@ _ID = re.compile(r'\bid="([^"]*)"')
 _FIRST_ID = 1025
 
 
-def preserved_shapes(document: Scan) -> list[str]:
+def preserved_shapes(document: Drawing) -> list[str]:
     """What a VML drawing holds besides the note boxes: the layout, shape types and shapes."""
-    shapes = []
-    for child in document.children:
-        kind = _OBJECT_TYPE.search(document.raw(child))
-        if child.local == "shape" and not (kind and kind[1] == "Note"):
-            shapes.append(document.raw(child))
-    used = {m[1] for shape in shapes for m in _TYPE_REFERENCE.finditer(shape)} - {_NOTE_TYPE}
-    kept = [
-        document.raw(c)
-        for c in document.children
-        if c.local == "shapelayout" or (c.local == "shapetype" and _id_of(document.raw(c)) in used)
-    ]
-    return kept + shapes if shapes else []
+    if not document.shapes:
+        return []
+    used = {i for shape in document.shapes for i in _TYPE_REFERENCE.findall(shape)} - {_NOTE_TYPE}
+    types = [xml for i, xml in document.types.items() if i in used]
+    return document.layouts + types + document.shapes
 
 
 def merge(written: bytes | None, preserved: list[str], namespaces: dict[str, str]) -> bytes:

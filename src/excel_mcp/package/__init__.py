@@ -50,6 +50,7 @@ Adding content, as a feature that writes sparklines, slicers or comments does::
 - Content that refers to what an edit removed is cleaned up as Excel does it when the file
   is written (`package.consistency`): slicer caches no slicer uses, threaded comments
   without their note, sparklines that lose their data with a deleted sheet.
+- Notes keep their text and box as XML on the note itself (`package.notes`), so they follow it.
 - Sheet and table numbers, which openpyxl renumbers, are remapped in the slicer and timeline
   caches that name them; parts you add may name sheets and tables by the numbers they had
   in the file.
@@ -59,7 +60,7 @@ The size of what is kept is limited by the server's file size limit.
 
 from openpyxl import Workbook
 
-from excel_mcp.package import arrays, consistency, pivot_records
+from excel_mcp.package import arrays, consistency, notes, pivot_records
 from excel_mcp.package.capture import capture
 from excel_mcp.package.model import (
     CellMark,
@@ -75,6 +76,7 @@ from excel_mcp.package.restore import apply
 
 def prepare(workbook: Workbook) -> None:
     """Make the workbook consistent with its preserved content; call before saving it."""
+    notes.prepare(workbook)
     arrays.prepare(workbook)
     consistency.drop_orphaned_caches(workbook)
     pivot_records.prepare(workbook)

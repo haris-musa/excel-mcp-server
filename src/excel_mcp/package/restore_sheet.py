@@ -8,7 +8,7 @@ from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.lazy_workbook import held_cells
-from excel_mcp.package import consistency, pivots, query_tables, vml
+from excel_mcp.package import consistency, notes, pivots, query_tables, vml
 from excel_mcp.package import extensions as extensions_module
 from excel_mcp.package.model import CellMark, Link, Part, SheetPackage
 from excel_mcp.package.opc import REL_BASE, XML_DECLARATION, Rel, free_id
@@ -49,6 +49,7 @@ def restore_sheet(restorer: "Restorer", sheet: Worksheet, package: SheetPackage,
     created = _drawing(restorer, part, package)
     document = scan(data, "sheetData")
     created_vml = _vml(restorer, part, package, document)
+    notes.restore(restorer, sheet, part)
     edits: list[Edit] = []
     restored: list[str] = []
     if package.rule_extensions:
@@ -158,8 +159,11 @@ def _drawing(restorer: "Restorer", sheet_part: str, package: SheetPackage) -> st
         data, created = files.read(rel.target), None
     scope = package.drawing_namespaces
     anchors = restorer.attach(rel.target, package.drawing_links, package.anchors, scope)
-    anchors = _renumber_shapes([with_namespaces(a, scope) for a in anchors], data)
-    files.write(rel.target, append_to_root(data, "".join(anchors)))
+    document = scan(data)
+    missing = {p: uri for p, uri in scope.items() if document.namespaces.get(p) != uri}
+    anchors = _renumber_shapes([with_namespaces(a, missing) for a in anchors], data)
+    close = document.close_tag
+    files.write(rel.target, data[:close] + "".join(anchors).encode() + data[close:])
     return created
 
 

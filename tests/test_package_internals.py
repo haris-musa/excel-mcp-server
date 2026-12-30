@@ -8,7 +8,7 @@ from openpyxl import Workbook
 
 from excel_mcp.config import Limits
 from excel_mcp.errors import WorkbookError
-from excel_mcp.package import Link, Part, state_of, vml
+from excel_mcp.package import Link, Part, note_xml, state_of, vml
 from excel_mcp.package import extensions as ext
 from excel_mcp.package.metadata import Metadata
 from excel_mcp.package.opc import ContentTypes, Package, Rel, parse_rels, resolve, write_rels
@@ -150,8 +150,9 @@ def test_a_deleted_sheet_takes_the_data_of_the_sparklines_that_read_it() -> None
 
 
 def test_notes_are_numbered_above_the_shapes_that_other_parts_name() -> None:
-    document = scan(
-        b'<xml xmlns:v="v" xmlns:o="o" xmlns:x="x"><o:shapelayout/>'
+    document = note_xml.drawing(
+        b'<xml xmlns:v="v" xmlns:o="o" xmlns:x="urn:schemas-microsoft-com:office:excel">'
+        b"<o:shapelayout/>"
         b'<v:shapetype id="_x0000_t201"/><v:shapetype id="_x0000_t202"/>'
         b'<v:shape id="_x0000_s1025" type="#_x0000_t201">'
         b'<x:ClientData ObjectType="Checkbox"/></v:shape>'

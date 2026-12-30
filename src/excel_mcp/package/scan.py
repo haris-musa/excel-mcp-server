@@ -89,19 +89,25 @@ def _scan(data: bytes, document: bytes, shift: int) -> Scan:
         elif state["depth"] == 0:
             state["close"] = index + shift
 
-    def reject_dtd(*_: object) -> None:
-        raise WorkbookError("XML documents with a DOCTYPE declaration are not supported.")
-
     parser.StartNamespaceDeclHandler = declaration
     parser.StartElementHandler = start
     parser.EndElementHandler = end
+    parse_xml(parser, document)
+    uri, _, local = state["root"].rpartition(" ")
+    return Scan(data, uri, local, namespaces, state["root_tag"], state["close"], children)
+
+
+def parse_xml(parser: expat.XMLParserType, document: bytes) -> None:
+    """Parse a workbook part using the supplied element handlers."""
+
+    def reject_dtd(*_: object) -> None:
+        raise WorkbookError("XML documents with a DOCTYPE declaration are not supported.")
+
     parser.StartDoctypeDeclHandler = reject_dtd
     try:
         parser.Parse(document, True)
     except (expat.ExpatError, LookupError, ValueError) as error:  # or an unknown encoding
         raise WorkbookError(f"A part of the workbook is not well-formed XML ({error}).") from None
-    uri, _, local = state["root"].rpartition(" ")
-    return Scan(data, uri, local, namespaces, state["root_tag"], state["close"], children)
 
 
 def start_tag(data: bytes, index: int) -> re.Match[bytes]:
@@ -133,30 +139,32 @@ def used_prefixes(xml: str) -> set[str]:
 
 def with_namespaces(xml: str, namespaces: dict[str, str]) -> str:
     """Declare, on the element's own start tag, the prefixes it uses but does not declare."""
-    declared = {prefix for prefix, _ in _DECLARED.findall(xml)}
-    name = _NAME.match(xml)
-    if name is None:
-        raise WorkbookError("Preserved content is not an XML element.")
+    tag = start_tag(xml.encode(), 0)[0].decode()
+    declared = {prefix for prefix, _ in _DECLARED.findall(tag)}
     required = " ".join(re.findall(r'Requires="([^"]*)"', xml)).split()
     wanted = used_prefixes(xml) | set(required)
     missing = sorted(p for p in wanted if p in namespaces and p not in declared)
     declarations = "".join(f' xmlns{":" + p if p else ""}="{namespaces[p]}"' for p in missing)
-    return xml.replace(name[0], name[0] + declarations, 1) if declarations else xml
+    closing = len(tag) - (2 if tag.endswith("/>") else 1)
+    return xml[:closing] + declarations + xml[closing:] if declarations else xml
 
 
 def relationship_ids(xml: str, scope: dict[str, str]) -> set[str]:
     """Values of the attributes in the relationships namespace (``r:id``, ``r:embed``, ...)."""
     prefixes = _relationship_prefixes(xml, scope)
-    return {m[5] for m in _REL_ATTRIBUTE.finditer(xml) if _names_relationship(m, prefixes)}
+    return {
+        unescape(m[5]) for m in _REL_ATTRIBUTE.finditer(xml) if _names_relationship(m, prefixes)
+    }
 
 
 def remap_relationship_ids(xml: str, mapping: dict[str, str], scope: dict[str, str]) -> str:
     prefixes = _relationship_prefixes(xml, scope)
 
     def replace(match: re.Match[str]) -> str:
-        if not _names_relationship(match, prefixes) or match[5] not in mapping:
+        key = unescape(match[5])
+        if not _names_relationship(match, prefixes) or key not in mapping:
             return match[0]
-        return f"{match[1]}:{match[2]}{match[3]}{match[4]}{mapping[match[5]]}{match[4]}"
+        return f"{match[1]}:{match[2]}{match[3]}{match[4]}{mapping[key]}{match[4]}"
 
     return _REL_ATTRIBUTE.sub(replace, xml)
 
