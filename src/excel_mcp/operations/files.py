@@ -3,6 +3,7 @@
 import base64
 import binascii
 import io
+import re
 import zipfile
 from pathlib import Path
 from typing import NamedTuple
@@ -14,7 +15,6 @@ from excel_mcp.config import Limits
 from excel_mcp.drawing_budget import counting_drawings
 from excel_mcp.errors import (
     InvalidArgumentError,
-    InvalidFormulaError,
     LimitExceededError,
     UnsafeFormulaError,
 )
@@ -23,6 +23,8 @@ from excel_mcp.upload_links import RemovedLink, neutralise_links
 from excel_mcp.upload_scan import scan_package
 from excel_mcp.workspace import NO_SHEETS, close_workbook
 from excel_mcp.xlsb import is_binary_package
+
+_TEXT_OR_NAME = re.compile(r""""(?:[^"]|"")*"|(?<![\w.])'(?:[^']|'')*'""")
 
 
 def encode_file(path: Path) -> str:
@@ -71,11 +73,14 @@ def decode_workbook(content_base64: str, limits: Limits) -> Upload:
 def _check_formulas(content: bytes, limits: Limits) -> None:
     sheet_names = _sheet_names(content, limits)
     for formula in scan_package(content, limits):
-        try:
-            check_formula(f"={formula.text}", sheet_names)
-        except InvalidFormulaError:
-            if not formula.pivot:
-                raise
+        text = _with_plain_names(formula.text) if formula.pivot else formula.text
+        check_formula(f"={text}", sheet_names)
+
+
+def _with_plain_names(formula: str) -> str:
+    """A PivotTable formula with ``x`` for each quoted name. Field and item names can hold any
+    character, also inside brackets, where the ``'`` of a cell formula would be an escape."""
+    return _TEXT_OR_NAME.sub(lambda m: m[0] if m[0].startswith('"') else "x", formula)
 
 
 def _sheet_names(content: bytes, limits: Limits) -> list[str]:

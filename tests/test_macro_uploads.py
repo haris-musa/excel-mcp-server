@@ -7,7 +7,7 @@ import pytest
 from mcp import Client
 
 from tests.conftest import ToolCall, server_for
-from tests.package_support import read_parts
+from tests.package_support import read_parts, write_parts
 
 pytestmark = pytest.mark.anyio
 
@@ -16,6 +16,19 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 def _encoded(path: Path) -> str:
     return base64.b64encode(path.read_bytes()).decode()
+
+
+def _renamed_project(files: Path, part: str) -> str:
+    """A macro workbook whose VBA project has another name, encoded for an upload."""
+    parts = read_parts(FIXTURES / "macro01.xlsm")
+    parts[part] = parts.pop("xl/vbaProject.bin")
+    rels = "xl/_rels/workbook.xml.rels"
+    parts[rels] = parts[rels].replace(b"vbaProject.bin", part.rpartition("/")[2].encode())
+    path = files / "renamed.zip"
+    write_parts(path, parts)
+    content = _encoded(path)
+    path.unlink()
+    return content
 
 
 @pytest.mark.parametrize("name", ["evil.xlsm", "evil.xltm", "EVIL.XLSM"])
@@ -44,6 +57,27 @@ async def test_macros_are_dropped_from_uploads_to_plain_workbooks(
     content = _encoded(FIXTURES / "macro01.xlsm")
     await call("import_workbook", path="plain.xlsx", content_base64=content)
     assert not [name for name in read_parts(files / "plain.xlsx") if "vbaProject" in name]
+
+
+@pytest.mark.parametrize("part", ["xl/vbaproject.bin", "XL/VBAPROJECT.BIN"])
+async def test_macros_are_dropped_whatever_the_case_of_their_name(
+    call: ToolCall, files: Path, part: str
+) -> None:
+    await call("import_workbook", path="plain.xlsx", content_base64=_renamed_project(files, part))
+    parts = read_parts(files / "plain.xlsx")
+    assert not [name for name in parts if "vbaproject" in name.casefold()]
+    assert b"vbaproject" not in parts["xl/_rels/workbook.xml.rels"].lower()
+    assert b"vbaproject" not in parts["[Content_Types].xml"].lower()
+
+
+@pytest.mark.parametrize("part", ["xl/macros.bin", "xl/vba%50roject.bin", "xl/x-vbaProject.bin"])
+async def test_macros_under_another_name_are_refused(
+    call_error: ToolCall, files: Path, part: str
+) -> None:
+    content = _renamed_project(files, part)
+    message = await call_error("import_workbook", path="plain.xlsx", content_base64=content)
+    assert "not in vbaProject.bin" in message
+    assert not (files / "plain.xlsx").exists()
 
 
 async def test_macro_uploads_are_stored_when_vba_writing_is_allowed(files: Path) -> None:

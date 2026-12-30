@@ -3,6 +3,7 @@ from xml.etree import ElementTree
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.worksheet.table import Table, TableColumn, TableFormula
 from openpyxl.worksheet.worksheet import Worksheet
 from PIL import Image
 
@@ -289,3 +290,23 @@ async def test_copy_keeps_protected_ranges_and_embedded_objects_as_excel_does(
     assert len(set(embedded)) == 2
     assert_namespaces_declared(parts)
     assert_package_is_consistent(parts)
+
+
+async def test_the_formula_of_a_table_column_is_checked(
+    call: ToolCall, call_error: ToolCall, files: Path
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.active
+    assert sheet is not None
+    for row in (["n", "m"], [1, 2]):
+        sheet.append(row)
+    table = Table(displayName="T", ref="A1:B2")
+    formula = TableFormula(attr_text='WEBSERVICE("http://x/")')
+    table.tableColumns = [
+        TableColumn(id=1, name="n"),
+        TableColumn(id=2, name="m", calculatedColumnFormula=formula),
+    ]
+    sheet.add_table(table)
+    workbook.save(files / "table.xlsx")
+    message = await call_error("copy_sheet", path="table.xlsx", sheet="Sheet", new_name="Copy")
+    assert "WEBSERVICE" in message

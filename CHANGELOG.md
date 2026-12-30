@@ -4,7 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.6.5] - 2026-12-30
+
+### Security
+
+- `import_workbook` accepted a blocked function, such as `WEBSERVICE`, in a PivotTable's calculated
+  field or item when the formula could not be read, as with a bracket or an apostrophe in a quoted
+  name. Such a formula is now read as Excel does, or refused. `copy_sheet` now also checks the
+  formulas of calculated columns (GHSA-g53j-vxx7-cr47).
+- `import_workbook` left the macros in a workbook saved as `.xlsx` or `.xltx` when the file gave them
+  another name than Excel does, such as `vbaproject.bin`. Excel does not open such a file, so they
+  could not run. They are now removed, or the upload is refused (GHSA-6xwp-2892-9f8c, reported by
+  @mannansainicyber).
 
 ### Changed
 
@@ -19,12 +30,12 @@ All notable changes to this project are documented here. The format follows
   `"2025-01-02"`, and give `#NUM!` for a holiday that is not a date.
 - Reversed whole-row (`5:2`) and whole-column (`C:A`) formula references (including through
   `INDIRECT`) are now normalized to ascending bounds like cell ranges (`B5:A1`), instead of
-  evaluating to empty ranges (`0`) or leaving `ROW`/`COLUMN` uncalculated.
+  evaluating to empty ranges (`0`) or leaving `ROW`/`COLUMN` uncalculated (#442 by @xqnode).
 - `PPMT`, `IPMT`, `CUMPRINC`, `CUMIPMT` and `PMT` keep their digits at very high, low and negative
   rates and over long terms, where they could be far off. `FV` and `PV` accept the same powers of a
   negative number as Excel.
 - A macro-enabled workbook with a form control or an ActiveX control, such as a button that runs a
-  macro, opens in Excel after an edit. Excel could not open the saved file.
+  macro, opens in Excel after an edit. Excel could not open the saved file (#454 by @Mort1d).
 - `RATE` searches as Excel does, so it finds a rate from a negative or a distant guess, and gives
   `#NUM!` where Excel does.
 - `ODDLPRICE` and `ODDLYIELD` lay out coupon periods as Excel does when dates fall at the end of a
@@ -48,18 +59,19 @@ All notable changes to this project are documented here. The format follows
   deleted EMF and WMF pictures, added a second copy of each group that holds a picture, and dropped
   links, shadows, transparency and SVG originals. Excel could not open a sheet with pictures linked
   to different places afterwards. `describe_sheet` now lists EMF and WMF pictures, and no longer
-  lists a group as a picture.
+  lists a group as a picture (#452 by @Mort1d).
 - `CHAR` and `CODE` give Excel's results for the codes Windows-1252 leaves undefined, and `CODE` gives
   63 for a character outside Windows-1252, such as `中`, instead of failing. `UNICHAR` gives `#N/A`
   for surrogates and noncharacters (#446 by @zhaozhan110527-commits).
 - `AGGREGATE` calculates `LARGE`, `SMALL`, `PERCENTILE` and `QUARTILE` (functions 14 to 19) over a
   calculated array, as in `AGGREGATE(15,6,A1:A9/(B1:B9="x"),1)`, instead of leaving the cell without
-  a result.
+  a result (#450 by @kabiirmathur).
 - `LOOKUP` takes a calculated array in an ordinary formula, as in `LOOKUP(2,1/(A1:A9="x"),B1:B9)`,
   which gave an error or a wrong value after an edit of any cell. Its array form, as in
-  `LOOKUP(57,{0,"Low";50,"High"})`, is calculated too.
+  `LOOKUP(57,{0,"Low";50,"High"})`, is calculated too (#456 by @SandipBuildsAI).
 - A shape or button that links to a place in the workbook, such as `#Report!A1`, keeps its link when
-  the workbook is edited. Excel could not open the saved file, or the link did nothing.
+  the workbook is edited. Excel could not open the saved file, or the link did nothing (#451 by
+  @Mort1d).
 
 ## [2.6.4] - 2026-12-29
 

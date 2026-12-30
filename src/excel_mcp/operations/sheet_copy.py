@@ -110,7 +110,8 @@ def _copy_formulas(workbook: Workbook, target: Worksheet, refs: SheetCopyRefs) -
         for column in table.tableColumns:
             for formula in (column.calculatedColumnFormula, column.totalsRowFormula):
                 if formula is not None and formula.attr_text:
-                    formula.attr_text = refs.operand(formula.attr_text, target.title)
+                    operand = refs.operand(formula.attr_text, target.title)
+                    formula.attr_text = storable_operand(operand, names)
 
 
 def _copy_rules(

@@ -215,18 +215,25 @@ def columns(array: Value) -> float:
     return float(grid.total_cols if isinstance(grid, RefGrid) else grid.width)
 
 
-@function("LOOKUP", array=(1, 2), omitted={1: VALUE})
-def lookup(value: Value, lookup_vector: Value, result_vector: Value = None) -> Scalar:
-    keys = exact_extent(lookup_vector)
-    if result_vector is None:
-        # The array form: a wide array is searched in its first row, any other in its first column.
-        lines = keys.rows if keys.width > keys.height else keys.columns()
-        keys, result_vector = Grid([lines[0]]), Grid([lines[-1]])
-    found = search.last_not_above(search.lookup_key(scalar(value)), vector(keys))
+@function("LOOKUP", array=(1, 2), omitted={1: VALUE, 2: VALUE})
+def lookup(value: Value, lookup_array: Value, result_vector: Value = None) -> Scalar:
+    key = scalar(value)
+    if isinstance(key, ExcelError):
+        raise FormulaError(key)
+    keys = exact_extent(lookup_array)
+    # A wide array is searched in its first row, any other in its first column. Without a result
+    # vector, its last row or column holds the results.
+    wide = keys.width > keys.height
+    first = keys.rows[0] if wide else [row[0] for row in keys.rows]
+    found = search.last_not_above(search.lookup_key(key), first)
     if found is None:
         raise FormulaError(NA)
+    if result_vector is None:
+        return keys.rows[-1][found] if wide else keys.rows[found][-1]
     results = vector(exact_extent(result_vector))
     if found >= len(results):
+        if isinstance(result_vector, RefGrid):
+            raise UncalculableError("LOOKUP result past the end of its range")
         raise FormulaError(NA)
     return results[found]
 
