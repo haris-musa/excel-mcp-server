@@ -517,6 +517,18 @@ def test_subtotal_and_aggregate_do_not_skip_string_literals_mentioning_subtotal(
     assert calculate("=SUBTOTAL(3,A1:A5)", cells) == 4
 
 
+def test_aggregate_takes_a_calculated_array() -> None:
+    cells = {"A1": "x", "A2": "y", "A3": "x", "A4": "x", "B1": 5, "B2": 1, "B3": 3, "B4": 8}
+    assert calculate('=AGGREGATE(15,6,B1:B4/(A1:A4="x"),1)', cells) == 3
+    assert calculate('=INDEX(B1:B4,AGGREGATE(15,6,ROW(A1:A4)/(A1:A4="x"),2))', cells) == 3
+    assert calculate('=AGGREGATE(14,6,B1:B4/(A1:A4="x"),4)', cells) == "#NUM!"
+    assert calculate('=AGGREGATE(14,4,B1:B4/(A1:A4="x"),1)', cells) == "#DIV/0!"
+    assert calculate("=AGGREGATE(16,6,{1,2,3,4},0.5)") == 2.5
+    # Hidden rows are skipped in a reference, but not once the array is a calculation.
+    assert calculate("=AGGREGATE(14,3,B1:B4,1)", cells, hidden=(4,)) == 5
+    assert calculate("=AGGREGATE(14,3,B1:B4*(B1:B4>0),1)", cells, hidden=(4,)) == 8
+
+
 def test_subtotal_skips_an_array_formula_that_calls_subtotal() -> None:
     cells = {"A1": 5, "A2": ArrayFormula("A2", "=SUM(SUBTOTAL(9,A1:A1)*{1,1})")}
     assert calculate("=SUBTOTAL(9,A1:A2)", cells) == 5
