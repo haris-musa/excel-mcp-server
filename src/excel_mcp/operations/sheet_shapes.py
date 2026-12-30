@@ -17,6 +17,7 @@ from excel_mcp.package.consistency import THREADED_COMMENTS
 from excel_mcp.package.extensions import CONDITIONAL_FORMATS, SPARKLINES, new_guid
 from excel_mcp.package.model import cloned
 from excel_mcp.package.scan import relationship_ids
+from excel_mcp.package.vml import IDS_PER_BLOCK
 
 # Charts of Excel 2016 and slicers are copied with the parts they need, by their own code.
 _COPIED_ELSEWHERE = tuple(
@@ -32,13 +33,12 @@ _PROPERTY_FORMULA = re.compile(r'(\bfmla(?:Link|Range|Group|Txbx)=)"([^"]*)"')
 _VML_FORMULA = re.compile(r"(<x:Fmla(?:Link|Range|Group|Txbx)>)([^<]*)(</x:Fmla\w+>)")
 _OBJECTS = ("controls", "oleObjects")  # objects with a shape in the VML drawing
 _CONTROL_PROPERTIES = "application/vnd.ms-excel.controlproperties+xml"
-_IDS_PER_SHEET = 1024
 # What holds a shape's id, and how many ids make one step of the number there.
 _NUMBERS = (
     (re.compile(r"(_x0000_s)(\d+)()"), 1),
     (re.compile(r'(\bshapeId=")(\d+)(")'), 1),
     (re.compile(r'(<(?:[\w.-]+:)?cNvPr\b[^>]*?\bid=")(\d+)(")'), 1),
-    (re.compile(r'(<(?:[\w.-]+:)?idmap\b[^>]*?\bdata=")(\d+)(")'), _IDS_PER_SHEET),
+    (re.compile(r'(<(?:[\w.-]+:)?idmap\b[^>]*?\bdata=")(\d+)(")'), IDS_PER_BLOCK),
 )
 
 
@@ -83,11 +83,11 @@ def _own_numbers(state: PackageState, controls: set[str]) -> int:
     if not controls:
         return 0
     block = {
-        (int(i) - 1) // _IDS_PER_SHEET
+        (int(i) - 1) // IDS_PER_BLOCK
         for package in state.sheets.values()
         for i in _control_ids(package)
     }
-    return (max(block) + 1 - (min(int(i) for i in controls) - 1) // _IDS_PER_SHEET) * _IDS_PER_SHEET
+    return (max(block) + 1 - (min(int(i) for i in controls) - 1) // IDS_PER_BLOCK) * IDS_PER_BLOCK
 
 
 def _shifted(xml: str, shift: int) -> str:

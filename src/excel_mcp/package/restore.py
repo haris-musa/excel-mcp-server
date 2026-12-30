@@ -6,7 +6,7 @@ from collections.abc import Callable
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.package import charts, consistency, metadata, notes, properties, query_tables
+from excel_mcp.package import charts, consistency, metadata, properties, query_tables, vml
 from excel_mcp.package.extensions import in_excel_order
 from excel_mcp.package.model import (
     Link,
@@ -38,7 +38,7 @@ def sheet_parts(package: Package) -> dict[str, str]:
 def apply(workbook: Workbook, written: bytes) -> bytes:
     """``written``, the file openpyxl saved for ``workbook``, with what it dropped put back."""
     state = state_of(workbook)
-    kept = charts.kept(workbook) or any(notes.kept(sheet) for sheet in workbook.worksheets)
+    kept = charts.kept(workbook) or any(sheet.legacy_drawing for sheet in workbook.worksheets)
     if state.is_empty() and not workbook.chartsheets and not kept:
         return written
     return Restorer(workbook, state, written).run()
@@ -52,6 +52,7 @@ class Restorer:
         self.state = state
         self.package = Package(written)
         self.placed: dict[Part, str] = {}
+        self.blocks = vml.Blocks(p.vml for p in state.sheets.values())
         numbers = {sheet: number for number, sheet in enumerate(workbook_sheets(workbook), 1)}
         self.sheet_ids = {old: numbers[s] for s, old in state.sheet_ids.items() if s in numbers}
         self.table_ids = {old: table.id for table, old in state.table_ids.items()}
@@ -65,9 +66,18 @@ class Restorer:
         links = list(self.state.workbook.links)
         links += self._metadata(links)
         parts = self.sheet_parts()
-        for sheet, package in self.state.sheets.items():
-            if sheet in parts and isinstance(sheet, Worksheet):
-                restore_sheet(self, sheet, package, parts[sheet])
+        written = {sheet.legacy_drawing for sheet in self.workbook.worksheets}
+        for package in self.state.sheets.values():
+            # openpyxl copies some old VML parts verbatim from the VBA archive.
+            old = package.original_vml
+            if old and old not in written and old.endswith(".vml") and self.package.exists(old):
+                self.package.write(old, b"")
+                self.package.rels(old).clear()
+        for sheet, part in parts.items():
+            if not isinstance(sheet, Worksheet):
+                continue
+            if sheet in self.state.sheets or sheet.legacy_drawing:
+                restore_sheet(self, sheet, self.state.sheet(sheet), part)
         self._charts()
         self._workbook(links)
         self._company(self.state.workbook.company)

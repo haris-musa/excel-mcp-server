@@ -165,7 +165,7 @@ def test_notes_are_numbered_above_the_shapes_that_other_parts_name() -> None:
         b'<shape id="_x0000_s1027" type="#_x0000_t202"/></xml>'
     )
 
-    merged = vml.merge(written, kept, document.namespaces).decode()
+    merged = vml.merge(written, kept, document.namespaces, vml.Blocks([kept])).decode()
 
     types = re.findall(r'<(?:v:)?shapetype\b[^>]*\bid="(\w+)"', merged)
     assert types == ["_x0000_t202", "_x0000_t201"]

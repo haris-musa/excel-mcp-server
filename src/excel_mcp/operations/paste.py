@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from openpyxl.cell.cell import Cell
 from openpyxl.cell.rich_text import CellRichText
+from openpyxl.comments import Comment
 from openpyxl.formula.tokenizer import Token
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
 from openpyxl.utils.datetime import to_excel
@@ -94,14 +95,21 @@ def copy_range(
         if transpose:
             down, right = right, down
         cell = writable_cell(target, first_row + down, first_col + right)
+        origin = (row, col)
         if paste != "formats":
-            origin = (row, col)
             _paste_content(cell, origin, value, data_type, paste, transpose, results, names, epoch)
         if paste in ("all", "formats"):
             cell._style = style
         if paste == "all":
             cell.hyperlink = link
             if notes:
+                if (
+                    note
+                    and (note.author or "").startswith("tc=")
+                    and (target is not source or origin != (cell.row, cell.column))
+                ):
+                    # A thread belongs to one cell. Paste its displayed note as plain text.
+                    note = Comment(note.text, "", note.height, note.width)
                 cell.comment = note
     for merged in merges:
         target.merge_cells(str(merged))

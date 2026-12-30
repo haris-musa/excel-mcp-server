@@ -400,3 +400,21 @@ async def test_single_quoted_slicer_cache_survives_unrelated_edit(
     assert_package_is_consistent(after)
 
     await call("delete_slicer", **BOOK, sheet="Pivot", name="Product")
+
+
+async def test_copying_a_thread_leaves_it_on_the_source(call: ToolCall, files: Path) -> None:
+    path = files / "book.xlsx"
+    threaded_workbook(path)
+    await call("copy_range", **BOOK, sheet="Data", range="B2", at="D7")
+    parts = read_parts(path)
+    threads = text(parts, "xl/threadedComments/threadedComment1.xml")
+    assert re.findall(r'<threadedComment ref="([A-Z]+\d+)"', threads) == ["B2", "B2", "C3"]
+    workbook = load_workbook(path)
+    try:
+        source = workbook["Data"]["B2"].comment
+        copy = workbook["Data"]["D7"].comment
+        assert source and copy and source.author.startswith("tc=")
+        assert not copy.author.startswith("tc=")
+        assert copy.text == source.text
+    finally:
+        workbook.close()

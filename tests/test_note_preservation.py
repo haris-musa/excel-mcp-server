@@ -4,6 +4,8 @@ import re
 from pathlib import Path
 
 import pytest
+from openpyxl import Workbook
+from openpyxl.comments import Comment
 
 from tests.conftest import ToolCall
 from tests.package_support import (
@@ -57,24 +59,26 @@ def _notes(path: Path, sheet: str = "Data") -> dict[str, tuple[str, str, list[in
     return {xml: (cell, *boxes[cell]) for cell, xml in comments}
 
 
+def _make_macro_book(path: Path) -> None:
+    parts = read_parts(path)
+    parts["xl/vbaProject.bin"] = (FIXTURES / "vbaProject.bin").read_bytes()
+    types = text(parts, "[Content_Types].xml")
+    types = types.replace(
+        "openxmlformats-officedocument.spreadsheetml.sheet.main",
+        "ms-excel.sheet.macroEnabled.main",
+    )
+    vba = '<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>'
+    parts["[Content_Types].xml"] = types.replace("</Types>", vba).encode()
+    write_parts(path, parts)
+
+
 @pytest.mark.parametrize("name", ["book.xlsx", "book.xlsm"])
 async def test_an_edit_of_another_sheet_leaves_notes_as_they_were(
     call: ToolCall, files: Path, name: str
 ) -> None:
     path = copy_fixture(files, "excel_notes.xlsx", name)
     if name.endswith("m"):
-        parts = read_parts(path)
-        parts["xl/vbaProject.bin"] = (FIXTURES / "vbaProject.bin").read_bytes()
-        types = text(parts, "[Content_Types].xml")
-        types = types.replace(
-            "openxmlformats-officedocument.spreadsheetml.sheet.main",
-            "ms-excel.sheet.macroEnabled.main",
-        )
-        vba = (
-            '<Default Extension="bin" ContentType="application/vnd.ms-office.vbaProject"/></Types>'
-        )
-        parts["[Content_Types].xml"] = types.replace("</Types>", vba).encode()
-        write_parts(path, parts)
+        _make_macro_book(path)
     before = _notes(path)
     assert [cell for cell, *_ in before.values()] == ["B2", "B4", "B6"]
 
@@ -166,3 +170,86 @@ async def test_unusual_notes_do_not_damage_the_file(
     assert_namespaces_declared(parts)
     assert parts["xl/comments/comment1.xml"].count(b"</comment>") == 3
     assert parts["xl/drawings/commentsDrawing1.vml"].count(b'ObjectType="Note"') == 3
+
+
+@pytest.mark.parametrize("operation", ["delete", "replace"])
+@pytest.mark.parametrize("other_notes", [False, True])
+async def test_macro_picture_note_is_removed_with_its_box(
+    call: ToolCall, files: Path, operation: str, other_notes: bool
+) -> None:
+    path = copy_fixture(files, "excel_notes.xlsx", "book.xlsm")
+    _make_macro_book(path)
+    parts = read_parts(path)
+    drawing = "xl/drawings/vmlDrawing1.vml"
+    parts[drawing] = parts[drawing].replace(
+        b'id="_x0000_s1026" type="#_x0000_t202"', b'id="_x0000_s1026" type="#_x0000_t62"'
+    )
+    write_parts(path, parts)
+    if not other_notes:
+        for ref in ("B2", "B6"):
+            await call("delete_note", path=path.name, sheet="Data", cell=ref)
+    if operation == "delete":
+        await call("delete_note", path=path.name, sheet="Data", cell="B4")
+    else:
+        await call("set_note", path=path.name, sheet="Data", cell="B4", text="Replaced")
+    saved = read_parts(path)
+    assert_package_is_consistent(saved)
+    drawings = [name for name in saved if name.endswith(".vml")]
+    count = (2 if other_notes else 0) + (operation == "replace")
+    assert sum(saved[n].count(b'ObjectType="Note"') for n in drawings) == count
+    for name in drawings:
+        assert b":relid=" not in saved[name]
+        assert not relationships(saved, name)
+    assert not any(name.startswith("xl/media/") for name in saved)
+    assert saved["xl/vbaProject.bin"] == parts["xl/vbaProject.bin"]
+
+
+async def test_notes_on_another_sheet_have_a_separate_block(call: ToolCall, files: Path) -> None:
+    path = copy_fixture(files, "excel_controls.xlsx")
+    await call("create_sheet", **BOOK, new_name="Notes", position=1)
+    await call("set_note", **BOOK, sheet="Notes", cell="B2", text="Other")
+    await call("write_range", **BOOK, sheet="Data", at="H1", rows=[[1]])
+    saved = read_parts(path)
+    for sheet, block in (("Data", 1), ("Notes", 2)):
+        rels = dict(relationships(saved, sheet_part(saved, sheet)).values())
+        xml = text(saved, rels["vmlDrawing"])
+        assert re.search(rf'<\w+:idmap\b[^>]*data="{block}"', xml)
+        ids = [int(i) for i in re.findall(r'(?:id|spid)="_x0000_s(\d+)"', xml)]
+        assert {(i - 1) // 1024 for i in ids} == {block}
+        if sheet == "Data":
+            assert {1025, 1026} <= set(ids)
+
+
+async def test_many_notes_span_whole_blocks(call: ToolCall, files: Path) -> None:
+    path = files / "book.xlsx"
+    wb = Workbook()
+    sheet = wb.worksheets[0]
+    for row in range(1, 1030):
+        sheet.cell(row, 1).comment = Comment("A", "Test")
+    wb.create_sheet("Other")["B2"].comment = Comment("B", "Test")
+    wb.save(path)
+    wb.close()
+    await call("write_range", **BOOK, sheet="Other", at="A1", rows=[[1]])
+    parts = read_parts(path)
+    for number, blocks in [(1, "1,2"), (2, "3")]:
+        xml = text(parts, f"xl/drawings/commentsDrawing{number}.vml")
+        assert re.search(rf'<\w+:idmap\b[^>]*data="{blocks}"', xml)
+        ids = [int(i) for i in re.findall(r'id="_x0000_s(\d+)"', xml)]
+        assert len(set(ids)) == len(ids)
+        assert {(i - 1) // 1024 for i in ids} == set(map(int, blocks.split(",")))
+
+
+async def test_removing_last_note_releases_its_block(call: ToolCall, files: Path) -> None:
+    path = copy_fixture(files, "excel_controls.xlsx")
+    parts = read_parts(path)
+    drawing = "xl/drawings/vmlDrawing1.vml"
+    parts[drawing] = (
+        parts[drawing].replace(b'data="1"', b'data="1,2"').replace(b"_x0000_s1027", b"_x0000_s2049")
+    )
+    write_parts(path, parts)
+    await call("delete_note", **BOOK, sheet="Data", cell="D1")
+    saved = read_parts(path)
+    xml = text(saved, drawing)
+    assert 'data="1"' in xml
+    assert 'ObjectType="Note"' not in xml
+    assert 'ObjectType="Checkbox"' in xml

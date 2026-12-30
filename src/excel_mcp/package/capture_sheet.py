@@ -63,8 +63,8 @@ _VALUE = re.compile(r"<v>(.*?)</v>", re.S)
 _EXTENSION_LIST = re.compile(r"<extLst>.*</extLst>", re.S)
 
 
-def capture_sheet(reader: Reader, name: str, sheet: Worksheet, keep_vml: bool) -> SheetPackage:
-    """What openpyxl drops of a sheet. In a macro-enabled workbook it keeps the VML itself."""
+def capture_sheet(reader: Reader, name: str, sheet: Worksheet) -> SheetPackage:
+    """What openpyxl drops of a sheet."""
     cells = sheet._cells
     data = cells.source.data if isinstance(cells, LazyCells) else reader.xml(name)
     document = scan(data, "sheetData")
@@ -92,9 +92,7 @@ def capture_sheet(reader: Reader, name: str, sheet: Worksheet, keep_vml: bool) -
     parts = {rel.type: rel.target for rel in reader.rels(name)}
     for rel in reader.rels(name):
         if rel.id in comments and rel.target in reader.names:
-            capture_notes(
-                reader, sheet, parts.get(REL_BASE + "comments"), rel.target, package, keep_vml
-            )
+            capture_notes(reader, sheet, parts.get(REL_BASE + "comments"), rel.target, package)
         elif rel.type == REL_BASE + "drawing" and rel.target in reader.names:
             _drawing(reader, rel.target, package, sheet)
         elif rel.type == REL_BASE + "pivotTable" and rel.target in reader.names:
