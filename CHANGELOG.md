@@ -49,6 +49,10 @@ All notable changes to this project are documented here. The format follows
   and leaves the minus sign out of the sections where Excel does, as in `[<-1]0;0`.
 - `SORTBY` sorts the columns of a range by a row.
 - Results in the first day of 1904 read as a date in formats such as `mm h:mm` too.
+- An edit no longer deletes every chart of a sheet that also has a shape or picture with a 3-D
+  effect such as a bevel, a text box with tab stops, or WordArt with a reflection. A chart with a
+  bevel, or with tab stops, a reflection or an inner shadow in its title, is no longer lost either.
+  A workbook where the shadow of a text lies above it can be opened (#455 by @Mort1d).
 - A damaged workbook is reported as such, not as an unexpected error, when its main part is not
   declared (#440), or a part is in an encoding that cannot be read (#439), both by
   @mannansainicyber, or in one that does not exist.
