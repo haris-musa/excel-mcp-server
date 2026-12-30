@@ -10,7 +10,6 @@ from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.lazy_workbook import LazyCells
-from excel_mcp.package import vml
 from excel_mcp.package.model import CellMark, SheetPackage, canonical_sqref
 from excel_mcp.package.notes import capture as capture_notes
 from excel_mcp.package.opc import REL_BASE, Rel
@@ -93,10 +92,9 @@ def capture_sheet(reader: Reader, name: str, sheet: Worksheet, keep_vml: bool) -
     parts = {rel.type: rel.target for rel in reader.rels(name)}
     for rel in reader.rels(name):
         if rel.id in comments and rel.target in reader.names:
-            if (written := parts.get(REL_BASE + "comments")) in reader.names:
-                capture_notes(reader, sheet, written, rel.target)
-            if keep_vml:
-                _vml(reader, rel.target, package)
+            capture_notes(
+                reader, sheet, parts.get(REL_BASE + "comments"), rel.target, package, keep_vml
+            )
         elif rel.type == REL_BASE + "drawing" and rel.target in reader.names:
             _drawing(reader, rel.target, package, sheet)
         elif rel.type == REL_BASE + "pivotTable" and rel.target in reader.names:
@@ -181,14 +179,6 @@ def _in_openpyxl_order(by_anchor: dict[str, list[str | None]]) -> list[str | Non
         for tag in ("absoluteAnchor", "oneCellAnchor", "twoCellAnchor")
         for n in by_anchor.get(tag, [])
     ]
-
-
-def _vml(reader: Reader, name: str, package: SheetPackage) -> None:
-    document = scan(reader.xml(name))
-    package.vml = vml.preserved_shapes(document)
-    package.vml_namespaces = document.namespaces
-    needed = {i for xml in package.vml for i in relationship_ids(xml, document.namespaces)}
-    package.vml_links = reader.links(name, lambda rel: rel.id in needed)
 
 
 def _is_chart(anchor: str, namespaces: dict[str, str]) -> bool:
