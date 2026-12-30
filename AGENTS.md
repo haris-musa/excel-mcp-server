@@ -244,8 +244,9 @@ a requirement, not a nice-to-have.**
 - Tests are deterministic, offline, fast, and create files only in temporary directories.
   Hand-crafted fixtures, if truly needed, live in `tests/fixtures/`.
 - CI runs lint, type check, tests (every supported Python on Linux, the oldest and newest on
-  Windows, the newest on macOS), dependency audit, and a protocol smoke/conformance check on
-  every PR.
+  Windows), dependency audit, and a protocol smoke/conformance check on every PR. The newest
+  Python on macOS is tested on `main` only, because its runners are scarce: check that run
+  before a release.
 
 ## 9. Git, PRs, CI
 
