@@ -78,14 +78,11 @@ TEXT_PER_UNIT = 16
 TERMS_PER_UNIT = 8  # terms of the distributions' series and fractions
 MAX_DEPTH = 30
 
-# The arguments that are calculated for each value of an array. Whether INDEX, VLOOKUP and HLOOKUP
-# take one value or each of them depends on how a formula was entered, and the work of IRR is not
-# known before it runs. Excel gives errors for some arrays of match types and orders.
-_FOR_EACH = {
-    name: positions
-    for name, positions in SINGLE_VALUES.items()
-    if name not in ("INDEX", "VLOOKUP", "HLOOKUP", "IRR")
-} | dict.fromkeys(("MATCH", "RANK", "RANK.AVG", "RANK.EQ"), (0,))
+# Not calculated for each value of an array. Whether the first three take one value or each of them
+# depends on how a formula was entered, and the work of IRR is not known before it runs.
+_NOT_FOR_EACH = frozenset(["INDEX", "VLOOKUP", "HLOOKUP", "IRR"])
+# Excel gives errors for some arrays of match types and orders, so only the first argument is.
+_FIRST_FOR_EACH = frozenset(["MATCH", "RANK", "RANK.AVG", "RANK.EQ"])
 
 
 @dataclass
@@ -651,8 +648,18 @@ class Engine:
 
 def _lifted(name: str, values: list[Value]) -> int | None:
     """The position of an argument that is an array where the function takes a single value."""
-    singles = _FOR_EACH.get(name, ())
-    return next((i for i, value in enumerate(values) if i in singles and cells(value) > 1), None)
+    if name in _NOT_FOR_EACH:
+        return None
+    singles = [i for i in SINGLE_VALUES.get(name, ()) if i < len(values) and _is_array(values[i])]
+    if len(singles) > 1 or (singles and singles[0] > 0 and name in _FIRST_FOR_EACH):
+        raise UncalculableError("an array where a single value is expected")
+    return singles[0] if singles else None
+
+
+def _is_array(value: Value) -> bool:
+    if isinstance(value, RefGrid):
+        return value.total_rows * value.total_cols > 1
+    return cells(value) > 1
 
 
 def _cell_of(grid: RefGrid, row: int, col: int) -> Scalar:

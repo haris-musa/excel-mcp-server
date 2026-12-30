@@ -38,6 +38,8 @@ All notable changes to this project are documented here. The format follows
   functions such as `SUMPRODUCT`, as in `SUMPRODUCT(SUMIF(A1:A9,D1:D2,B1:B9))`. They used only the
   one in the formula's own row. `COUNTIF`, `SUMIFS`, `LARGE`, `RANK`, `MATCH`, `XLOOKUP` and others,
   which had no result there, have one (#460 by @SandipBuildsAI).
+- `COUNTIF` and `COUNTIFS` count the blank cells of a whole row or column to its end, as in
+  `COUNTIF(A:A,"")`. They stopped at the last used row or column.
 
 ## [2.6.5] - 2026-12-30
 

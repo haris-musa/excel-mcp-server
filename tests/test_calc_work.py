@@ -71,7 +71,7 @@ def _book(files: Path, cells: dict[str, Any]) -> None:
         ('=SUMPRODUCT(COUNTIF(B1:B100,REPT("*",1600)&{"a","b"}))', 2 * 100 * 100),
         ('=SUMPRODUCT(COUNTIFS(B1:B100,REPT("*",1600),C1:C100,{1,2}))', 2 * 100 * 100),
         ('=SUMPRODUCT(MATCH(REPT("*",1600)&{"a","b"},B1:B100,0))', 2 * 100 * 100),
-        ('=SUMPRODUCT(LEN(XLOOKUP(SEQUENCE(1000)^0,{1},REPT("a",1600))))', 1000 * 100),
+        ('=SUMPRODUCT(LEN(LOOKUP(SEQUENCE(1000)^0,{1,2},REPT("a",1600)&{"","b"})))', 1000 * 100),
         ("=BESSELJ(500,200)", 10_000),
     ],
 )
@@ -98,6 +98,11 @@ def test_lifting_reuses_equal_criteria_but_distinguishes_booleans(
     monkeypatch.setattr(engine_module, "MAX_WORK", 500)
     value, _ = evaluate("=SUMPRODUCT(COUNTIF(B1:B100,{1,TRUE,1,TRUE,1,TRUE}))", {"B1": 1})
     assert value == 3
+
+
+def test_a_whole_column_is_not_a_single_criterion_on_a_one_row_sheet() -> None:
+    with pytest.raises(UncalculableError, match="whole row or column"):
+        evaluate("=SUMPRODUCT(COUNTIF(B1,C:C))", {"B1": 0, "C1": 1})
 
 
 def test_an_array_built_in_a_loop_is_counted_each_time(monkeypatch: pytest.MonkeyPatch) -> None:
