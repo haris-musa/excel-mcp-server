@@ -38,7 +38,8 @@ class Part:
 
 @dataclass(eq=False)
 class Link:
-    """A relationship from a part to another part (``Part``) or to a URL (``str``).
+    """A relationship from a part to another part (``Part``) or, as a ``str``, to a URL or
+    a place in the workbook (``#Sheet1!A1``).
 
     ``id`` is what the owner's XML says (``r:id="rId3"``). On saving, it is replaced by a
     free id in the XML that is saved, so ids made up for new content only need to be unique.
