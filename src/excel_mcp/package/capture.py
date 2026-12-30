@@ -84,7 +84,7 @@ def _capture(reader: Reader, workbook: Workbook) -> None:
         state.sheet_ids[sheet] = int(values["sheetId"])
         state.sheet_names[sheet] = name
         if isinstance(sheet, Worksheet) and target in reader.names:
-            state.sheets[sheet] = capture_sheet(reader, target, sheet, workbook.vba_archive is None)
+            state.sheets[sheet] = capture_sheet(reader, target, sheet)
     for sheet in workbook.worksheets:
         if isinstance(sheet, Worksheet):
             state.table_ids.update({table: table.id for table in sheet.tables.values()})

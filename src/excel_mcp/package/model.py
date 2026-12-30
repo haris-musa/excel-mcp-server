@@ -83,6 +83,7 @@ class SheetPackage:
       slicers, new chart types, shapes), with the ``drawing_links`` they refer to.
     - ``links``: relationships of the sheet that the elements and extensions refer to,
       or that mean something by themselves (a threaded comments part).
+    - ``original_vml``: the sheet drawing openpyxl may also copy from the VBA archive.
     - ``vml``: the shapes of the sheet's VML drawing that are not notes (form controls, OLE
       objects), with the ``vml_links`` they refer to.
     - ``rule_extensions``: the ``<extLst>`` of conditional formatting rules by (range, priority).
@@ -98,6 +99,7 @@ class SheetPackage:
     extensions: dict[str, str] = field(default_factory=dict)
     anchors: list[str] = field(default_factory=list)
     drawing_links: list[Link] = field(default_factory=list)
+    original_vml: str | None = None
     vml: list[str] = field(default_factory=list)
     vml_links: list[Link] = field(default_factory=list)
     links: list[Link] = field(default_factory=list)

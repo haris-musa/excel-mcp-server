@@ -55,16 +55,18 @@ def capture(
     comments: str | None,
     drawing: str,
     package: SheetPackage,
-    keep_vml: bool,
 ) -> None:
     """Keep each shape with its own links, and each shape type only once."""
     data = reader.xml(drawing)
     document = note_xml.drawing(data)
     scope = document.namespaces
-    if keep_vml:
-        package.vml = vml.preserved_shapes(document)
-        package.vml_namespaces = scope
-        reader.charge(sum(len(xml.encode()) for xml in package.vml))
+    # Give openpyxl a fresh drawing even in .xlsm. Otherwise it reuses old part names
+    # and retains note shapes whose type differs from its own.
+    package.original_vml = sheet.legacy_drawing
+    sheet.legacy_drawing = None
+    package.vml = vml.preserved_shapes(document)
+    package.vml_namespaces = scope
+    reader.charge(sum(len(xml.encode()) for xml in package.vml))
     needed = {i for xml in package.vml for i in relationship_ids(xml, scope)}
     pictures: dict[Place, set[str]] = {}
     if rels_name(drawing) in reader.names:
@@ -152,16 +154,12 @@ def restore(restorer: "Restorer", sheet: Worksheet, sheet_part: str) -> None:
 
     data = files.read(drawing)
     document = note_xml.drawing(data)
-    boxes = {box.place: box for box in document.boxes}
     attach = restorer.linker(drawing)
     types: dict[str, str] = {}
     edits: list[Edit] = []
     for box in document.boxes:
         note = notes.get(box.place)
         if note is None:
-            continue
-        if boxes[box.place] is not box:
-            edits.append((box.start, box.end, b""))
             continue
         look = note.look
         xml = note.xml

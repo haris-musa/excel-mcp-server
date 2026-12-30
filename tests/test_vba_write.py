@@ -357,3 +357,15 @@ async def test_write_vba_module_reports_a_damaged_project(
         Project.from_bytes(damaged).to_bytes()
     message = await vba_error("write_vba_module", path="m.xlsm", module="Module1", code=MACRO)
     assert "damaged" in message
+
+
+async def test_adding_notes_in_reverse_sheet_order(vba_call: ToolCall, files: Path) -> None:
+    await vba_call("create_workbook", path="m.xlsm", sheets=["One", "Two"])
+    for sheet in ("Two", "One"):
+        await vba_call("set_note", path="m.xlsm", sheet=sheet, cell="A1", text=sheet)
+    with zipfile.ZipFile(files / "m.xlsm") as archive:
+        names = archive.namelist()
+        assert len(names) == len(set(names))
+        assert len([name for name in names if name.endswith(".vml")]) == 2
+        for number, sheet in enumerate(("One", "Two"), 1):
+            assert sheet.encode() in archive.read(f"xl/comments/comment{number}.xml")
