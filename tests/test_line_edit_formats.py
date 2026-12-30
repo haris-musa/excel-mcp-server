@@ -317,9 +317,9 @@ def test_drawing_anchors_follow_their_setting(
     assert sheet is not None
     anchor = TwoCellAnchor(editAs=edit_as)
     anchor._from.row, anchor.to.row = 2, 7  # zero-based, so rows 3 to 8
-    picture = SimpleNamespace(anchor=anchor)
-    sheet._images = [picture]  # pyright: ignore[reportAttributeAccessIssue]
-    # One row is inserted at row 2, above the picture, and one inside it at row 5.
+    chart = SimpleNamespace(anchor=anchor)
+    sheet._charts = [chart]  # pyright: ignore[reportAttributeAccessIssue]
+    # One row is inserted at row 2, above the chart, and one inside it at row 5.
     for at in (2, 5):
         update_anchors(sheet, LineEdit(sheet.title, "rows", at, 1, delete=False))
     assert (anchor._from.row, anchor.to.row) == expected

@@ -22,7 +22,7 @@ _ANCHOR = re.compile(
     re.S,
 )
 _CORNER = re.compile(
-    r"<(?P<p>(?:\w+:)?)(?P<tag>from|to)>\s*"
+    r"<(?P<p>(?:\w+:)?)(?P<tag>from|to)(?P<attrs>\b[^>]*)>\s*"
     r"<(?P<q>(?:\w+:)?)col>(?P<col>\d+)</(?P=q)col>\s*"
     r"<(?P=q)colOff>(?P<col_off>-?\d+)</(?P=q)colOff>\s*"
     r"<(?P=q)row>(?P<row>\d+)</(?P=q)row>\s*"
@@ -162,7 +162,7 @@ def _text(match: re.Match[str], corner: Corner | None) -> str:
         return match[0]
     q, p, tag = match["q"], match["p"], match["tag"]
     return (
-        f"<{p}{tag}><{q}col>{corner.col}</{q}col><{q}colOff>{corner.col_off}</{q}colOff>"
+        f"<{p}{tag}{match['attrs']}><{q}col>{corner.col}</{q}col><{q}colOff>{corner.col_off}</{q}colOff>"
         f"<{q}row>{corner.row}</{q}row><{q}rowOff>{corner.row_off}</{q}rowOff></{p}{tag}>"
     )
 

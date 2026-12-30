@@ -8,13 +8,14 @@ import re
 from typing import Any
 
 from openpyxl.chart._chart import ChartBase
-from openpyxl.drawing.image import Image
 from openpyxl.drawing.spreadsheet_drawing import OneCellAnchor, TwoCellAnchor
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.package.anchors import Geometry
-from excel_mcp.package.shape_names import name_of, set_name
+from excel_mcp.package.model import SheetPackage, state_of
+from excel_mcp.package.scan import scan_fragment
+from excel_mcp.package.shape_names import anchored_name, name_of, renamed, set_name
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, CellRange
 from excel_mcp.text import quoted
 
@@ -22,21 +23,50 @@ EMU_PER_CM = 360_000
 EMU_PER_PIXEL = 9525
 MAX_NAME_LENGTH = 255
 _CORNER = (
-    r"<(?:\w+:)?{tag}>\s*<(?:\w+:)?col>(\d+)</(?:\w+:)?col>\s*<(?:\w+:)?colOff>(-?\d+)"
+    r"<(?:\w+:)?{tag}\b[^>]*>\s*<(?:\w+:)?col>(\d+)</(?:\w+:)?col>\s*<(?:\w+:)?colOff>(-?\d+)"
     r"</(?:\w+:)?colOff>\s*<(?:\w+:)?row>(\d+)</(?:\w+:)?row>\s*<(?:\w+:)?rowOff>(-?\d+)<"
 )
 _FROM = re.compile(_CORNER.format(tag="from"))
 _TO = re.compile(_CORNER.format(tag="to"))
 
 
-def name_uniquely(shapes: list[ChartBase] | list[Image], prefix: str, taken: set[str]) -> None:
-    """Give each shape its own name: the one it has, unless taken, else the next free one."""
+def name_uniquely(shapes: list[ChartBase], prefix: str, taken: set[str]) -> None:
+    """Give each chart its own name: the one it has, unless taken, else the next free one."""
     for shape in shapes:
         name = name_of(shape)
         if not name or name.casefold() in taken:
             name = free_name(prefix, taken)
         set_name(shape, name)
         taken.add(name.casefold())
+
+
+def pictures(sheet: Worksheet) -> list[str]:
+    """The anchors of the pictures on a sheet. Those inside a group are part of the group."""
+    package = package_of(sheet)
+    return [a for a in package.anchors if is_picture(a, package)]
+
+
+def name_pictures(sheet: Worksheet, taken: set[str]) -> None:
+    """Give each picture its own name, as `name_uniquely` does for charts."""
+    package = package_of(sheet)
+    for position, anchor in enumerate(package.anchors):
+        if not is_picture(anchor, package):
+            continue
+        name = anchored_name(anchor)
+        if not name or name.casefold() in taken:
+            name = free_name("Picture", taken)
+            package.anchors[position] = renamed(anchor, name)
+        taken.add(name.casefold())
+
+
+def package_of(sheet: Worksheet) -> SheetPackage:
+    assert sheet.parent is not None
+    return state_of(sheet.parent).sheet(sheet)
+
+
+def is_picture(anchor: str, package: SheetPackage) -> bool:
+    shapes = scan_fragment(anchor, package.drawing_namespaces).children
+    return any(shape.local == "pic" for shape in shapes)
 
 
 def free_name(prefix: str, taken: set[str]) -> str:
@@ -96,6 +126,15 @@ def anchored_range(xml: str) -> str | None:
     col, _, row, _ = (int(n) for n in first.groups())
     end_col, end_col_off, end_row, end_row_off = (int(n) for n in last.groups())
     return _between(col, row, end_col, end_row, end_col_off, end_row_off)
+
+
+def sized_range(sheet: Worksheet, xml: str, width: int, height: int) -> str | None:
+    """The cells a shape of this size covers, from the first corner of its anchor's XML."""
+    first = _FROM.search(xml)
+    if first is None:
+        return None
+    col, col_off, row, row_off = (int(n) for n in first.groups())
+    return _extent(sheet, col + 1, row + 1, col_off + width, row_off + height)
 
 
 def _between(col: int, row: int, end_col: int, end_row: int, col_off: int, row_off: int) -> str:

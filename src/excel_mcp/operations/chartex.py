@@ -131,7 +131,9 @@ def add(
         position = package.anchors.index(replacing.anchor)
         remove(sheet, replacing)
     number = len(sheet._charts) + len(modern_charts(sheet)) + 1  # pyright: ignore[reportAttributeAccessIssue]
-    link = Link(_free_id(package), _CHART_REL, _chart_part(workbook, chart_type, plots, options))
+    link = Link(
+        free_link_id(package), _CHART_REL, _chart_part(workbook, chart_type, plots, options)
+    )
     package.drawing_links.append(link)
     version = KINDS[chart_type].version
     anchor = _anchor(sheet, anchor_cell, options, number, link.id, version, name)
@@ -171,7 +173,7 @@ def copy(source: Worksheet, target: Worksheet, refs: SheetCopyRefs) -> None:
         package.anchors.append(chart.anchor)
 
 
-def _free_id(package: SheetPackage) -> str:
+def free_link_id(package: SheetPackage) -> str:
     used = [int(link.id[3:]) for link in package.drawing_links if link.id[3:].isdigit()]
     return f"rId{max(used, default=0) + 1}"
 

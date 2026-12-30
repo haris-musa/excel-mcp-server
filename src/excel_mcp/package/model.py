@@ -38,7 +38,8 @@ class Part:
 
 @dataclass(eq=False)
 class Link:
-    """A relationship from a part to another part (``Part``) or to a URL (``str``).
+    """A relationship from a part to another part (``Part``) or, as a ``str``, to a URL or
+    a place in the workbook (``#Sheet1!A1``).
 
     ``id`` is what the owner's XML says (``r:id="rId3"``). On saving, it is replaced by a
     free id in the XML that is saved, so ids made up for new content only need to be unique.
@@ -78,8 +79,8 @@ class SheetPackage:
 
     - ``elements``: top-level elements of the sheet XML as (local name, XML) in file order.
     - ``extensions``: the ``<ext>`` entries of the sheet's ``<extLst>`` by uri.
-    - ``anchors``: anchors of the sheet's drawing that openpyxl has no model for (slicers,
-      new chart types, shapes), with the ``drawing_links`` they refer to.
+    - ``anchors``: anchors of the sheet's drawing that openpyxl has no model for (pictures,
+      slicers, new chart types, shapes), with the ``drawing_links`` they refer to.
     - ``links``: relationships of the sheet that the elements and extensions refer to,
       or that mean something by themselves (a threaded comments part).
     - ``vml``: the shapes of the sheet's VML drawing that are not notes (form controls, OLE

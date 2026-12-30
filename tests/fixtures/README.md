@@ -9,6 +9,7 @@ Workbooks that tests cannot build in code.
 | `excel_sparklines.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
 | `excel_chartex.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
 | `excel_charts.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
+| `excel_pictures.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
 | `excel_slicers.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
 | `excel_pivot_groups.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
 | `excel_shapes.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
@@ -32,7 +33,7 @@ The `excel_*.xlsx` files hold what openpyxl cannot model, as Excel itself saved 
 tests check the package layer against the real thing: sparklines with extended conditional
 formats and data validation; a waterfall, histogram, treemap and funnel chart with a text box,
 shape and picture; a line chart with labels taken from cells, a column chart with a filtered
-series and a text box linked to a cell, and rotated 3-D charts on a sheet and on a chart sheet; shapes, a text box, a connector, a group and a picture fill; an embedded object, a protected range and an ignored error; table, PivotTable and timeline slicers; form controls with a note; and the
+series and a text box linked to a cell, and rotated 3-D charts on a sheet and on a chart sheet; a cropped picture with a shadow, pictures with links, a metafile, an SVG picture and a group with a picture; shapes, a text box, a connector, a group and a picture fill; an embedded object, a protected range and an ignored error; table, PivotTable and timeline slicers; form controls with a note; and the
 dynamic array formulas `FILTER`, `SORT`, `SEQUENCE`, `UNIQUE` and `SUM(range*2)`. The local
 path and user name that Excel records were removed.
 
