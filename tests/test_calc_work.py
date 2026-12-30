@@ -249,6 +249,7 @@ def test_database_functions_count_records_times_criteria() -> None:
     [
         '=SEARCH(REPT("a",8000)&"b",REPT("a",16000))',
         '=COUNTIF(B1,"*"&REPT("a",8000)&"b*")',
+        "=SUMPRODUCT(PERCENTRANK({1,2},1,SEQUENCE(1000,1,100000)))",
         '=VALUE(REPT("1",30000)&"x")',
         '=VALUE(REPT("jan",10000))',
         '=IMABS(REPT("1",400)&"x")',
