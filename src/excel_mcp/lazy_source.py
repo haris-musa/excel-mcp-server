@@ -76,7 +76,7 @@ class _Spans(Sequence[tuple[int, int]]):
 
     __slots__ = ("_offsets",)
 
-    def __init__(self, offsets: array[int]) -> None:
+    def __init__(self, offsets: "array[int]") -> None:
         self._offsets = offsets
 
     def __len__(self) -> int:
@@ -102,9 +102,9 @@ class _Spans(Sequence[tuple[int, int]]):
         return offsets[index], offsets[index + 1]
 
 
-def offset_array(limit: int, initial: Sequence[int] = ()) -> array[int]:
+def offset_array(limit: int) -> "array[int]":
     """Unsigned integer array wide enough for offsets up to ``limit``."""
-    return array("I" if limit < 2**32 else "Q", initial)
+    return array("I" if limit < 2**32 else "Q")
 
 
 @dataclass
@@ -113,8 +113,8 @@ class SheetSource:
 
     data: SheetBytes
     root: bytes
-    row_numbers: array[int]
-    offsets: array[int]
+    row_numbers: "array[int]"
+    offsets: "array[int]"
     hidden_rows: list[int]
     masters: dict[str, lazy_shared.SharedMaster] = field(default_factory=dict)
     attributed_rows: list[bytes] = field(default_factory=list)
