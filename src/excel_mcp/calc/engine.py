@@ -600,20 +600,28 @@ class Engine:
         """
         if isinstance(array, RefGrid) and (array.clipped_rows or array.clipped_cols):
             raise UncalculableError("whole row or column where a single value is expected")
-        units = 1 + sum(cells(v) + text_length(v) // TEXT_PER_UNIT for v in others)
-        self.charge(cells(array) * units)
+        # A text criterion or search key can be compared with every cell of a range.
+        # For COUNTIFS and friends that includes criteria that aren't being lifted.
+        longest = max(cells(v) for v in others)
+        units = 1
+        for other in others:
+            count = cells(other)
+            repeats = longest if count == 1 else 1
+            units += count + repeats * (text_length(other) // TEXT_PER_UNIT)
 
         @lru_cache(maxsize=None, typed=True)  # values such as departments repeat
         def once(value: Scalar) -> Scalar:
+            comparisons = longest * (len(value) // TEXT_PER_UNIT) if isinstance(value, str) else 0
+            self.charge(units + comparisons)
             try:
-                result = self.sized(scalar(call(value)))
+                result = scalar(call(value))
             except FormulaError as error:
                 return error.error
             except OverflowError:
                 return NUM
             return NUM if isinstance(result, float) and not math.isfinite(result) else result
 
-        return elementwise(once, array)
+        return elementwise(lambda value: self.sized(once(value)), array)
 
     def call_scalar(self, spec: Function, values: list[Value], array: bool) -> Value:
         if not array:
