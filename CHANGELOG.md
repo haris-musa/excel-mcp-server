@@ -23,6 +23,8 @@ All notable changes to this project are documented here. The format follows
 - `PPMT`, `IPMT`, `CUMPRINC`, `CUMIPMT` and `PMT` keep their digits at very high, low and negative
   rates and over long terms, where they could be far off. `FV` and `PV` accept the same powers of a
   negative number as Excel.
+- A macro-enabled workbook with a form control or an ActiveX control, such as a button that runs a
+  macro, opens in Excel after an edit. Excel could not open the saved file.
 - `RATE` searches as Excel does, so it finds a rate from a negative or a distant guess, and gives
   `#NUM!` where Excel does.
 - `ODDLPRICE` and `ODDLYIELD` lay out coupon periods as Excel does when dates fall at the end of a

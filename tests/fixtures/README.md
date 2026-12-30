@@ -16,6 +16,7 @@ Workbooks that tests cannot build in code.
 | `excel_shapes.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
 | `excel_objects.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
 | `excel_controls.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
+| `excel_controls.xlsm` | `macro01.xlsm` with controls added in Microsoft Excel (COM) for this project | BSD-2-Clause, Copyright John McNamara |
 | `excel_dynamic_arrays.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
 | `excel_pivot_source.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
 | `excel_query_table.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
@@ -25,7 +26,8 @@ Workbooks that tests cannot build in code.
 | `audit_golden.json` | Precedents, dependents and Goal Seek results recorded from Microsoft Excel by `scripts/audit_golden.py` | Same as the project |
 
 `macro01.xlsm` and `vbaProject.bin` were saved by Excel and contain small VBA projects. Tests
-only parse them; the macros are never run.
+only parse them; the macros are never run. `excel_controls.xlsm` adds a button that runs the macro
+and an ActiveX check box.
 
 The `excel_*.xlsx` files hold what openpyxl cannot model, as Excel itself saved it, so that
 tests check the package layer against the real thing: sparklines with extended conditional
