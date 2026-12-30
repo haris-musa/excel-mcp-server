@@ -14,6 +14,7 @@ from excel_mcp import lazy_shared
 _SHEET_DATA = b"<sheetData"
 _SHEET_DATA_END = b"</sheetData>"
 _ROW = re.compile(rb"<row\b[^<>]*>")
+_ROW_WITH_NUMBER = re.compile(rb'<row\b[^<>]*?\br="(\d+)"[^<>]*>')
 _ROW_NUMBER = re.compile(rb'\br="(\d+)"')
 _HIDDEN = re.compile(rb'\bhidden="(?:1|true)"')
 _CELL = re.compile(rb"<c[ >/]")
@@ -21,6 +22,8 @@ _CELL_COLUMN = re.compile(rb'<c\b[^<>]*?\br="([A-Z]+)\d')
 _UNADDRESSED = re.compile(rb"<row\b(?![^<>]*\br=)|<c\b(?![^<>]*\br=)")
 _TAG = re.compile(rb"<(row|c)\b([^<>]*)>")
 _CELL_LETTERS = re.compile(rb'\br="([A-Z]+)\d')
+# A row with attributes of its own (a height, a style, hidden), not just its number.
+_ATTRIBUTED_ROW = re.compile(rb"<row\b[^>]*\s(?!r=|spans=|[\w.-]+:)[\w.-]+=[^>]*>")
 # Markup that is read right only by an XML parser: elements with a namespace prefix, and
 # formulas that hold a comment, a CDATA section or an escaped attribute.
 _NEEDS_PARSER = re.compile(rb"<[^\s<>/:]++:(?:row|c|f)[\s/>]|<f\b[^<>&]*+(?:&|>[^<]*+<!)")
@@ -37,6 +40,7 @@ class SheetSource:
     spans: list[tuple[int, int]]
     hidden_rows: list[int]
     masters: dict[str, lazy_shared.SharedMaster] = field(default_factory=dict)
+    attributed_rows: list[bytes] = field(default_factory=list)
 
     def between(self, first: int, last: int) -> slice:
         """Where the rows numbered ``first`` to ``last`` are among the sheet's rows."""
@@ -97,18 +101,30 @@ def split_sheet(data: bytes) -> tuple[bytes, SheetSource] | None:
     numbers: list[int] = []
     spans: list[tuple[int, int]] = []
     hidden: list[int] = []
-    starts = list(_ROW.finditer(data, start, end))
+    attributed: list[bytes] = []
+    has_hidden = b"hidden=" in data
+    prev = -1
+    starts = list(_ROW_WITH_NUMBER.finditer(data, start, end))
+    last_index = len(starts) - 1
     for position, tag in enumerate(starts):
-        numbers.append(int(_ROW_NUMBER.search(tag.group())[1]))  # pyright: ignore[reportOptionalSubscript]
-        following = starts[position + 1].start() if position + 1 < len(starts) else end
+        number = int(tag[1])
+        if number <= prev:
+            return None
+        prev = number
+        numbers.append(number)
+        following = starts[position + 1].start() if position < last_index else end
         spans.append((tag.start(), following))
-        if _HIDDEN.search(tag.group()):
-            hidden.append(numbers[-1])
-    if numbers != sorted(set(numbers)):
-        return None
+        raw = tag[0]
+        if raw.count(b"=") > 1:
+            if has_hidden and _HIDDEN.search(raw):
+                hidden.append(number)
+            if _ATTRIBUTED_ROW.match(raw):
+                attributed.append(raw)
     without_rows = data[:start] + _SHEET_DATA + b"/>" + data[end + len(_SHEET_DATA_END) :]
     masters = lazy_shared.index(data, start, end) if b't="shared"' in data else {}
-    return without_rows, SheetSource(data, root.group(), numbers, spans, hidden, masters)
+    return without_rows, SheetSource(
+        data, root.group(), numbers, spans, hidden, masters, attributed
+    )
 
 
 def _all_addressed(data: bytes, start: int, end: int) -> bool:
