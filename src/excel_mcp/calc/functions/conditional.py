@@ -1,5 +1,6 @@
 """Conditional aggregates: COUNTIF, SUMIFS, AVERAGEIF and friends."""
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from excel_mcp.calc.criteria import criterion
@@ -12,6 +13,7 @@ from excel_mcp.calc.values import (
     VALUE,
     ExcelError,
     FormulaError,
+    Grid,
     RefGrid,
     Scalar,
     UncalculableError,
@@ -108,23 +110,37 @@ def _resized(engine: "Engine", node: Node | None, cells: RefGrid) -> RefGrid:
     return engine.reference(resized)
 
 
-def _conditional(engine: "Engine", cells: Node, crit: Node, total: Node | None) -> list[Scalar]:
+def _conditional(
+    engine: "Engine",
+    cells: Node,
+    crit: Node,
+    total: Node | None,
+    combine: Callable[[list[float]], float],
+) -> Value:
     source = _reference(engine.eval(cells))
-    test = criterion(engine.scalar(crit))
+    criteria = engine.operand(crit, engine.array_mode)
     target = _resized(engine, total, source)
-    return [
-        target.rows[row][col]  # pyright: ignore[reportReturnType]
-        for row in range(source.height)
-        for col in range(source.width)
-        if test(source.rows[row][col])  # pyright: ignore[reportArgumentType]
-    ]
+
+    def result(value: Scalar) -> float:
+        test = criterion(value)
+        found = [
+            target.rows[row][col]
+            for row in range(source.height)
+            for col in range(source.width)
+            if test(source.rows[row][col])  # pyright: ignore[reportArgumentType]
+        ]
+        return combine(selected_numbers(found))
+
+    if engine.array_mode and isinstance(criteria, Grid):
+        return engine.lift(result, criteria, source, target)
+    return result(scalar(criteria))
 
 
 @function("SUMIF", kind="lazy")
-def sumif(engine: "Engine", cells: Node, crit: Node, total: Node | None = None) -> float:
-    return naive_sum(selected_numbers(_conditional(engine, cells, crit, total)))
+def sumif(engine: "Engine", cells: Node, crit: Node, total: Node | None = None) -> Value:
+    return _conditional(engine, cells, crit, total, naive_sum)
 
 
 @function("AVERAGEIF", kind="lazy")
-def averageif(engine: "Engine", cells: Node, crit: Node, total: Node | None = None) -> float:
-    return mean(selected_numbers(_conditional(engine, cells, crit, total)))
+def averageif(engine: "Engine", cells: Node, crit: Node, total: Node | None = None) -> Value:
+    return _conditional(engine, cells, crit, total, mean)

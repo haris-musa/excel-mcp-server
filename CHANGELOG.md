@@ -67,6 +67,11 @@ All notable changes to this project are documented here. The format follows
   exported and compared by Remove Duplicates. Only dates in another language are still refused.
 - `TEXT` shows a currency symbol such as `[$€-407]` where the format has it, after the minus sign,
   and leaves the minus sign out of the sections where Excel does, as in `[<-1]0;0`.
+- `SUMIF` and `AVERAGEIF` use every criterion of an array or a range in array formulas and inside
+  functions such as `SUMPRODUCT`, as in `SUMPRODUCT(SUMIF(A1:A9,D1:D2,B1:B9))`. They used only the
+  one in the formula's own row.
+  `COUNTIF`, `SUMIFS`, `LARGE`, `RANK`, `MATCH`, `XLOOKUP` and others, which had no result there,
+  have one.
 - `SORTBY` sorts the columns of a range by a row.
 - Results in the first day of 1904 read as a date in formats such as `mm h:mm` too.
 - An edit no longer deletes every chart of a sheet that also has a shape or picture with a 3-D

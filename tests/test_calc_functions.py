@@ -6,6 +6,7 @@ values a reader can check by hand, and the places where the calculator declines 
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from openpyxl.worksheet.formula import ArrayFormula
@@ -494,6 +495,39 @@ def test_address_distinguishes_blank_cell_from_omitted_arguments() -> None:
     assert calculate("=ADDRESS(1,1,,)") == "$A$1"
     assert calculate("=ADDRESS(1,1,1,1,)") == "$A$1"
     assert calculate("=ADDRESS(1,1,1,1,Z99)") == "!$A$1"
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ("=SUMPRODUCT(SUMIF(A1:A4,D1:D2,B1:B4))", 218),
+        ("=SUMPRODUCT(AVERAGEIF(A1:A4,D1:D2,B1:B4))", 109),
+        ("=SUMPRODUCT(SUMIFS(B1:B4,A1:A4,D1:D2))", 218),
+        ("=SUMPRODUCT(1/COUNTIF(A1:A4,A1:A4))", 2),
+        ("=SUMPRODUCT(LARGE(B1:B4,{1,2}))", 119),
+        ('=SUMPRODUCT(--ISNUMBER(MATCH(A1:A4,{"IT"},0)))', 2),
+        ("=SUMPRODUCT(LARGE(B1:B4,{1,9}))", "#NUM!"),
+    ],
+)
+def test_an_array_for_a_single_value_gives_a_result_for_each(formula: str, expected: Any) -> None:
+    cells = {"A1": "IT", "A2": "HR", "A3": "IT", "A4": "HR", "D1": "IT", "D2": "HR"}
+    cells |= {"B1": 61, "B2": 52, "B3": 58, "B4": 47}
+    assert calculate(formula, cells) == expected
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "=SUMPRODUCT(VLOOKUP({1,2},A1:B2,2,FALSE))",
+        "=SUMPRODUCT(IRR({-100,60,70},{0.1,0.2}))",
+        "=SUMPRODUCT(COUNTIFS(A1:A2,A1:A2,B1:B2,B1:B2))",
+        "=SUMPRODUCT(SUMIF(A:A,A:A,B:B))",
+        "=SUM(LARGE(B1:B2,{1,2}))",
+    ],
+)
+def test_other_arrays_for_a_single_value_are_not_guessed(formula: str) -> None:
+    with pytest.raises(UncalculableError, match="a single value is expected"):
+        calculate(formula, {"A1": 1, "A2": 2, "B1": 3, "B2": 4})
 
 
 def test_address_takes_arrays_and_returns_the_first_error() -> None:

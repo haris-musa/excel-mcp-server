@@ -73,7 +73,7 @@ _EVALUATED_AS_ARRAYS = frozenset(
     ["TRANSPOSE", "MAP", "BYROW", "BYCOL", "REDUCE", "SCAN", "MAKEARRAY"]
 )
 # Arguments (by position) that are single values although the function reads ranges.
-_SINGLE_VALUES: dict[str, Sequence[int]] = {
+SINGLE_VALUES: dict[str, Sequence[int]] = {
     "LARGE": (1,),
     "SMALL": (1,),
     "COUNTIF": (1,),
@@ -236,9 +236,7 @@ class _Analysis:
             self.needs_arrays = True
         if name in _ARRAYS or name in ("ROW", "COLUMN"):
             return name in _ARRAYS or any(shapes)
-        if name in _SINGLE_VALUES and any(
-            shapes[i] for i in _SINGLE_VALUES[name] if i < len(shapes)
-        ):
+        if name in SINGLE_VALUES and any(shapes[i] for i in SINGLE_VALUES[name] if i < len(shapes)):
             self.needs_arrays = True
             return True
         if name in _CHOOSING:

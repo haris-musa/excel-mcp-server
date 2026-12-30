@@ -66,6 +66,8 @@ def _book(files: Path, cells: dict[str, Any]) -> None:
         ("=BETA.INV(0.3,1E16,1E16)", 100_000),
         ("=BINOM.DIST(500,1030,0.5,TRUE)", 1000),
         ("=NETWORKDAYS(40000,140000)", 10_000),
+        ("=SUMPRODUCT(COUNTIF(B1:B100,SEQUENCE(100)))", 100 * 100),
+        ("=SUMPRODUCT(SUMIF(B1:B100,SEQUENCE(100),C1:C100))", 100 * 200),
         ("=BESSELJ(500,200)", 10_000),
     ],
 )
