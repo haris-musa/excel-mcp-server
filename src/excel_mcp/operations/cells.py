@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from excel_mcp.config import Limits
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
+from excel_mcp.lazy_source import read_zip_member
 from excel_mcp.lazy_workbook import LazyCells, held_cells
 from excel_mcp.operations.date_width import FITTED_WIDTHS, widen_for_dates
 from excel_mcp.operations.hyperlinks import Link, set_link
@@ -118,8 +119,9 @@ def streamed_used_range(sheet: ReadOnlyWorksheet) -> CellRange:
     """Like used_range, for a streamed sheet: read from the sheet's XML text, or else one full
     pass over its cells."""
     if not sheet.parent.data_only:  # pyright: ignore[reportOptionalMemberAccess]
-        with sheet._get_source() as source:  # pyright: ignore[reportAttributeAccessIssue]
-            found = used_range_in(source.read())
+        found = used_range_in(
+            read_zip_member(sheet.parent._archive, sheet._worksheet_path)  # pyright: ignore[reportAttributeAccessIssue, reportOptionalMemberAccess]
+        )
         if found is not None:
             return found
     min_row = min_col = MAX_ROW + 1

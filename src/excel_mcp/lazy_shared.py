@@ -62,7 +62,7 @@ class SharedMaster:
         return area.min_col < area.max_col
 
 
-def index(data: bytes, start: int, end: int) -> dict[str, SharedMaster]:
+def index(data: bytes | bytearray, start: int, end: int) -> dict[str, SharedMaster]:
     """The masters of the shared formulas in ``data[start:end]``, by group number."""
     masters: dict[str, SharedMaster] = {}
     after = start
@@ -86,7 +86,7 @@ def index(data: bytes, start: int, end: int) -> dict[str, SharedMaster]:
     return masters
 
 
-def expanded_length(data: bytes, masters: dict[str, SharedMaster]) -> int:
+def expanded_length(data: bytes | bytearray, masters: dict[str, SharedMaster]) -> int:
     """The characters of formula text that the shared formulas of a sheet expand to."""
     users = Counter(_USER.findall(data))
     return sum(len(master.text) * users[group.encode()] for group, master in masters.items())

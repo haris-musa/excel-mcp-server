@@ -25,6 +25,8 @@ from openpyxl.reader.workbook import WorkbookParser
 from openpyxl.xml.constants import SHEET_MAIN_NS
 from openpyxl.xml.functions import iterparse
 
+from excel_mcp.lazy_source import SheetBytes, read_zip_member
+
 ITEM_TYPES = {
     "m": fields.Missing,
     "n": fields.Number,
@@ -39,7 +41,7 @@ ITEM_TYPES = {
 class LazyRecords(RecordList):
     """Records held as the XML of the part."""
 
-    def __init__(self, xml: bytes) -> None:
+    def __init__(self, xml: SheetBytes) -> None:
         super().__init__()
         self.xml = xml
 
@@ -80,12 +82,14 @@ def _pivot_caches(parser: WorkbookParser) -> dict[int, CacheDefinition]:
     for entry in parser.caches:
         cache = get_rel(parser.archive, parser.rels, id=entry.id, cls=CacheDefinition)
         if cache.deps:
-            cache.records = LazyRecords(parser.archive.read(cache.deps.get(cache.id).target))
+            cache.records = LazyRecords(
+                read_zip_member(parser.archive, cache.deps.get(cache.id).target)
+            )
         caches[entry.cacheId] = cache
     return caches
 
 
-def _records(xml: bytes) -> Iterator[Any]:
+def _records(xml: SheetBytes) -> Iterator[Any]:
     """Each ``<r>`` element, which is cleared once the caller has gone on to the next."""
     root = None
     for event, element in iterparse(BytesIO(xml), events=("start", "end")):

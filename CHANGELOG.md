@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Large workbooks need much less memory: about half as much at the peak for an edit of a workbook with
+  100,000 rows, a copy of its sheet or a PivotTable made from it. Reading a range of a large sheet that
+  does not state its size is up to four times faster.
+
 ### Fixed
 
 - Notes already in a workbook keep their look when it is edited: the size, place, colours and picture

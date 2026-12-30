@@ -34,11 +34,12 @@ def load_matches(
     ``query`` is what ``matches`` looks for, which tells what kinds of cell it can match.
     """
     source = cells.source
-    starts = [start for start, _ in source.spans]
+    offsets = source.offsets
+    count = len(source.row_numbers)
     rows: set[int] = set()
 
     def mark(position: int) -> None:
-        rows.add(source.row_numbers[bisect_right(starts, position) - 1])
+        rows.add(source.row_numbers[bisect_right(offsets, position, 0, count) - 1])
 
     hits = {index for index, text in enumerate(cells.strings) if matches(str(text))}
     if hits:

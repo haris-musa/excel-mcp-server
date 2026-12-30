@@ -19,9 +19,11 @@ Anything that looks at all cells parses all of them: slower, never wrong.
 
 import io
 import re
+import shutil
+from bisect import bisect_right
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 from zipfile import ZipFile
 
 from openpyxl import Workbook
@@ -34,7 +36,7 @@ from openpyxl.xml.constants import SHARED_STRINGS
 
 from excel_mcp import lazy_rows, lazy_shared
 from excel_mcp.cell_budget import CellBudget
-from excel_mcp.lazy_source import SheetSource, split_sheet
+from excel_mcp.lazy_source import SheetBytes, SheetSource, split_sheet
 from excel_mcp.lazy_workbook import BLOCK_ROWS, LazyCells, Parts, lazy_sheets, open_lazily
 from excel_mcp.package.opc import REL_BASE, Package, Rel, free_id
 from excel_mcp.package.restore import MAIN, sheet_parts
@@ -61,7 +63,7 @@ def has_large_sheet(path: Path) -> bool:
         )
 
 
-def _split(data: bytes) -> tuple[bytes, SheetSource] | None:
+def _split(data: SheetBytes) -> tuple[bytes, SheetSource] | None:
     cross_cell = (b't="array"', b't="dataTable"', b' cm="', b' vm="')
     if len(data) < LAZY_SHEET_BYTES or any(marker in data for marker in cross_cell):
         return None
@@ -171,13 +173,24 @@ class LazyEdit:
         spliced = {
             sheet: cells for sheet, cells in self.frozen.items() if sheet in workbook.worksheets
         }
+        self.frozen.clear()
         if not spliced:
             return content
         package = Package(content)
         parts = sheet_parts(package)
         for sheet, (cells, rendered) in spliced.items():
-            xml = _splice(package.read(parts[sheet.title]), cells, rendered)
-            package.write(parts[sheet.title], xml)
+            part = parts[sheet.title]
+            xml = package.read(part)
+
+            def write(
+                stream: IO[bytes],
+                xml: bytes = xml,
+                cells: LazyCells = cells,
+                rendered: dict[int, bytes] = rendered,
+            ) -> None:
+                _write_spliced(stream, xml, cells, rendered)
+
+            package.write_stream(part, write)
         if self.strings_part:
             self._restore_strings(package)
         return package.to_bytes()
@@ -187,10 +200,15 @@ class LazyEdit:
 
         openpyxl writes every string in the cell, so it writes no table.
         """
-        with ZipFile(self.path) as original:
-            table = original.read(self.strings_part or "")
+        strings_part = self.strings_part or ""
+        path = self.path
         name = package.unique_name(_STRINGS)
-        package.write(name, table)
+
+        def write(stream: IO[bytes]) -> None:
+            with ZipFile(path) as original, original.open(strings_part) as source:
+                shutil.copyfileobj(source, stream, 1 << 18)
+
+        package.write_stream(name, write)
         package.content_types.declare(name, SHARED_STRINGS)
         rels = package.rels(MAIN)
         rels.append(Rel(free_id(rels, ""), REL_BASE + "sharedStrings", name))
@@ -249,8 +267,10 @@ def _self_closed(tag: bytes) -> bytes:
     return tag if tag.endswith(b"/>") else tag[:-1] + b"/>"
 
 
-def _splice(xml: bytes, cells: LazyCells, rendered: dict[int, bytes]) -> bytes:
-    """The sheet openpyxl wrote, holding the rows of the parsed blocks, with the others added."""
+def _write_spliced(
+    stream: IO[bytes], xml: bytes, cells: LazyCells, rendered: dict[int, bytes]
+) -> None:
+    """Write the sheet openpyxl wrote, with the rows of unparsed blocks spliced straight in."""
     source = cells.source
     data = _SHEET_DATA.search(xml)
     if data is None:
@@ -258,12 +278,15 @@ def _splice(xml: bytes, cells: LazyCells, rendered: dict[int, bytes]) -> bytes:
     produced = {_row_number(row[0]): row[0] for row in _ROW.finditer(data[0])}
     produced.update(rendered)
     lazy_shared.restore(cells, produced)
-    pieces = _rows(cells, produced)
     head, tail = xml[: data.start()], xml[data.end() :]
     head = _DIMENSION.sub(b'<dimension ref="%b"/>' % _dimension(source, produced), head, 1)
     declarations, ignorable = root_scope(source.root.decode("utf-8"))
     head = declare_in_root(head.decode("utf-8"), declarations, ignorable).encode("utf-8")
-    return head + b"<sheetData>" + b"".join(pieces) + b"</sheetData>" + tail
+    stream.write(head)
+    stream.write(b"<sheetData>")
+    _write_rows(stream, cells, produced)
+    stream.write(b"</sheetData>")
+    stream.write(tail)
 
 
 def _row_number(row: bytes) -> int:
@@ -272,10 +295,9 @@ def _row_number(row: bytes) -> int:
     return int(number[1])
 
 
-def _rows(cells: LazyCells, produced: dict[int, bytes]) -> list[bytes]:
-    """The rows in order: those written for parsed blocks, and the file's rows for the rest."""
+def _write_rows(stream: IO[bytes], cells: LazyCells, produced: dict[int, bytes]) -> None:
+    """Write the rows in order: those written for parsed blocks, and the file's rows for rest."""
     source = cells.source
-    pieces: list[bytes] = []
     by_block: dict[int, list[bytes]] = {}
     for number, row in sorted(produced.items()):
         by_block.setdefault(number // BLOCK_ROWS, []).append(row)
@@ -284,21 +306,36 @@ def _rows(cells: LazyCells, produced: dict[int, bytes]) -> list[bytes]:
     done = 0
     for block in sorted(cells.loaded):
         first = source.between(block * BLOCK_ROWS, (block + 1) * BLOCK_ROWS - 1)
-        pieces.append(_unchanged(source, done, first.start))
-        pieces.extend(by_block.get(block, []))
+        _write_unchanged(stream, source, done, first.start)
+        for row in by_block.get(block, ()):
+            stream.write(row)
         done = first.stop
-    pieces.append(_unchanged(source, done, len(source.row_numbers)))
-    return pieces
+    _write_unchanged(stream, source, done, len(source.row_numbers))
 
 
-def _unchanged(source: SheetSource, first: int, stop: int) -> bytes:
-    """The file's rows with positions ``first`` up to ``stop``, without their stored results."""
+def _write_unchanged(stream: IO[bytes], source: SheetSource, first: int, stop: int) -> None:
+    """Write the file's rows ``first`` up to ``stop``, without their stored formula results."""
     if stop <= first:
-        return b""
-    rows = source.data[source.spans[first][0] : source.spans[stop - 1][1]]
-    if b"<f" not in rows:
-        return rows
-    return _RESULT.sub(rb"\1", rows)
+        return
+    data = source.data
+    offsets = source.offsets
+    start, end = offsets[first], offsets[stop]
+    if data.find(b"<f", start, end) < 0:
+        with memoryview(data) as view:
+            stream.write(view[start:end])
+        return
+    chunk = 1 << 20
+    i = first
+    while i < stop:
+        pos = offsets[i]
+        j = bisect_right(offsets, pos + chunk, i + 1, stop)
+        span_end = offsets[j]
+        if data.find(b"<f", pos, span_end) < 0:
+            with memoryview(data) as view:
+                stream.write(view[pos:span_end])
+        else:
+            stream.write(_RESULT.sub(rb"\1", data[pos:span_end]))
+        i = j
 
 
 def _dimension(source: SheetSource, produced: dict[int, bytes]) -> bytes:
@@ -306,11 +343,19 @@ def _dimension(source: SheetSource, produced: dict[int, bytes]) -> bytes:
     boxes: list[tuple[int, int, int, int]] = []
     if source.has_cells:
         boxes.append((source.min_row, source.max_row, *source.columns))
-    written = b"".join(produced.values())
-    columns = {column_index_from_string(name.decode()) for name in _CELL_COLUMN.findall(written)}
-    rows = [number for number, row in produced.items() if _CELL_COLUMN.search(row)]
-    if rows:
-        boxes.append((min(rows), max(rows), min(columns), max(columns)))
+    columns: set[bytes] = set()
+    min_row = max_row = 0
+    for number, row in produced.items():
+        found = _CELL_COLUMN.findall(row)
+        if found:
+            columns.update(found)
+            if not min_row or number < min_row:
+                min_row = number
+            if number > max_row:
+                max_row = number
+    if min_row:
+        indexes = {column_index_from_string(name.decode()) for name in columns}
+        boxes.append((min_row, max_row, min(indexes), max(indexes)))
     if not boxes:
         return b"A1:A1"
     top, bottom = min(box[0] for box in boxes), max(box[1] for box in boxes)
