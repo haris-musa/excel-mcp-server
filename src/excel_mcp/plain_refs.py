@@ -104,3 +104,31 @@ def shape(formula: str) -> str | None:
     """The formula with every reference replaced by ``A1``: formulas that differ only in
     which cells they use have the same shape. None for a formula that is not plain."""
     return sub(formula, lambda _: "A1")
+
+
+def topology(formula: str) -> str | None:
+    """The formula with every plain reference replaced by one of the same shape (``A1``,
+    ``A1:A2``, ``A1:B1`` or ``A1:B2``), or None if it holds anything non-plain or out of grid."""
+    invalid = False
+
+    def replace(match: Match) -> str:
+        nonlocal invalid
+        ends = references(match)
+        if ends is None:
+            invalid = True
+            return ""
+        if len(ends) == 1:
+            return "A1"
+        first, last = ends
+        same_row = first.row == last.row
+        same_col = first.column == last.column
+        if same_row and same_col:
+            return "A1"
+        if same_col:
+            return "A1:A2"
+        if same_row:
+            return "A1:B1"
+        return "A1:B2"
+
+    done = sub(formula, replace)
+    return None if invalid else done

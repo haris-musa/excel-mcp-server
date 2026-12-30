@@ -98,6 +98,9 @@ class Engine:
         self.filename = filename
         self.sheets = {ws.title.casefold(): ws for ws in worksheets(formulas)}
         self.cached_sheets = {ws.title.casefold(): ws for ws in worksheets(cached)}
+        self.cached_by_sheet = {
+            ws.title: self.cached_sheets.get(ws.title.casefold()) for ws in self.sheets.values()
+        }
         if not self.sheets:
             raise InvalidArgumentError("The workbook has no worksheets.")
         self.stale: set[CellKey] = set()  # cells whose stored results no longer hold
@@ -146,7 +149,8 @@ class Engine:
         if cell is None:
             return None
         if cell.data_type != "f":
-            return self.sized(constant(cell))
+            value = constant(cell)
+            return self.sized(value) if isinstance(value, str) else value
         key = (sheet.title, row, col)
         if key in self.memo:
             remembered = self.memo[key]
@@ -179,9 +183,10 @@ class Engine:
         return result
 
     def cached_value(self, sheet: Worksheet, row: int, col: int) -> Scalar:
-        if (sheet.title, row, col) in self.stale:
+        title = sheet.title
+        if self.stale and (title, row, col) in self.stale:
             return None
-        cached_sheet = self.cached_sheets.get(sheet.title.casefold())
+        cached_sheet = self.cached_by_sheet.get(title)
         cell = cached_sheet._cells.get((row, col)) if cached_sheet else None
         return None if cell is None else constant(cell)
 
@@ -190,22 +195,26 @@ class Engine:
             text = str(cell.value.text)
             return self.spill_of(cell.parent, cell.row, cell.column, text).rows[0][0]
         node = self.tree(cell)
+        if isinstance(node, Binary) and node.op in ("+", "-"):
+            left = self.operand(node.left, array=False)
+            right = self.operand(node.right, array=False)
+            shown = self.binary(node.op, left, right)
+            if isinstance(shown, RefGrid):
+                shown = self.intersect(shown)
+            value: Scalar = shown.rows[0][0] if isinstance(shown, Grid) else shown
+            if isinstance(value, float) and value != 0:
+                value = snap(
+                    node.op,
+                    left if not isinstance(left, Grid) else None,
+                    right if not isinstance(right, Grid) else None,
+                    value,
+                )
+            return 0.0 if value is None else value
         shown = self.eval(node, array=False)
         if isinstance(shown, RefGrid):
             shown = self.intersect(shown)
-        value: Scalar = shown.rows[0][0] if isinstance(shown, Grid) else shown
-        if isinstance(node, Binary) and not isinstance(value, ExcelError):
-            left, right = self.final_operands(node)
-            value = snap(node.op, left, right, value)
+        value = shown.rows[0][0] if isinstance(shown, Grid) else shown
         return 0.0 if value is None else value
-
-    def final_operands(self, node: Binary) -> tuple[Scalar, Scalar]:
-        left = self.intersect(self.eval(node.left, False))
-        right = self.intersect(self.eval(node.right, False))
-        return (
-            left if not isinstance(left, Grid) else None,
-            right if not isinstance(right, Grid) else None,
-        )
 
     def spill_of(self, sheet: Worksheet, row: int, col: int, formula: str) -> Grid:
         key = (sheet.title, row, col)
@@ -484,6 +493,9 @@ class Engine:
         return RefGrid(rows, top, left_edge, 1, sheet=left.sheet)
 
     def binary(self, op: str, left: Value, right: Value) -> Value:
+        if not isinstance(left, Grid) and not isinstance(right, Grid):
+            value = apply_binary(op, left, right)
+            return self.sized(value) if isinstance(value, str) else value
         return self.counted(
             elementwise(lambda a, b: self.sized(apply_binary(op, a, b)), left, right)
         )

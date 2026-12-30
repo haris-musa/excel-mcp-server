@@ -9,6 +9,7 @@ from openpyxl.utils.cell import coordinate_to_tuple
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
+from excel_mcp.lazy_workbook import LazyCells
 from excel_mcp.package import vml
 from excel_mcp.package.model import CellMark, SheetPackage, canonical_sqref
 from excel_mcp.package.opc import REL_BASE, Rel
@@ -64,7 +65,8 @@ _EXTENSION_LIST = re.compile(r"<extLst>.*</extLst>", re.S)
 
 def capture_sheet(reader: Reader, name: str, sheet: Worksheet, keep_vml: bool) -> SheetPackage:
     """What openpyxl drops of a sheet. In a macro-enabled workbook it keeps the VML itself."""
-    data = reader.xml(name)
+    cells = sheet._cells
+    data = cells.source.data if isinstance(cells, LazyCells) else reader.xml(name)
     document = scan(data, "sheetData")
     package = SheetPackage(namespaces=document.namespaces)
     legacy = ""
