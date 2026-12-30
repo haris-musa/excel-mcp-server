@@ -38,6 +38,11 @@ All notable changes to this project are documented here. The format follows
 - `set_table` stores newer functions, such as `XLOOKUP` or `UNIQUE`, in column and total formulas so
   that rows added in Excel no longer show `#NAME?`. A formula with a spill reference such as `A1#`
   works, and one with a mistake gives a clear error.
+- Pictures already in a workbook stay as Excel saved them when it is edited. An edit of any cell
+  deleted EMF and WMF pictures, added a second copy of each group that holds a picture, and dropped
+  links, shadows, transparency and SVG originals. Excel could not open a sheet with pictures linked
+  to different places afterwards. `describe_sheet` now lists EMF and WMF pictures, and no longer
+  lists a group as a picture.
 - `CHAR` and `CODE` give Excel's results for the codes Windows-1252 leaves undefined, and `CODE` gives
   63 for a character outside Windows-1252, such as `中`, instead of failing. `UNICHAR` gives `#N/A`
   for surrogates and noncharacters (#446 by @zhaozhan110527-commits).

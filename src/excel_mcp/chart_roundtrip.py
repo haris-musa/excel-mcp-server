@@ -1,11 +1,10 @@
-"""Correct what openpyxl forgets or garbles when it reads and writes charts and pictures.
+"""Correct what openpyxl forgets or garbles when it reads and writes charts.
 
 openpyxl forgets which part of the file a chart came from, which is what the package layer
 saves instead of openpyxl's version of the chart (`package.charts`). It also gives every text
 paragraph an empty run, which reads as the text "None". Its data label number formats are
 written without ``sourceLinked="0"``, which Excel reads as "use the cell's format". It writes
-every chart as "Chart <n>" and every picture as "Image <n>", so charts and pictures are written
-with the names they have instead.
+every chart as "Chart <n>", so charts are written with the names they have instead.
 """
 
 # pyright: reportArgumentType=false, reportAttributeAccessIssue=false, reportOptionalMemberAccess=false
@@ -31,7 +30,6 @@ _labels_to_tree = DataLabelList.to_tree
 _label_to_tree = DataLabel.to_tree
 _write_drawing = SpreadsheetDrawing._write
 _chart_frame = SpreadsheetDrawing._chart_frame
-_picture_frame = SpreadsheetDrawing._picture_frame
 
 
 def _get_chart_part(archive, deps, id=None, cls=None):
@@ -65,11 +63,7 @@ def _label_with_own_format(self, *args, **kw):
 
 
 def _write_named_drawing(self):
-    self.shape_names = [name_of(shape) for shape in self.charts + self.images]
-    for shape in self.images:
-        anchor = shape.anchor
-        if not isinstance(anchor, str) and anchor.pic is not None and name_of(shape):
-            anchor.pic.nvPicPr.cNvPr.name = name_of(shape)
+    self.shape_names = [name_of(shape) for shape in self.charts]
     return _write_drawing(self)
 
 
@@ -78,12 +72,6 @@ def _named_chart_frame(self, idx):
     frame.nvGraphicFramePr.cNvPr.name = (
         self.shape_names[idx - 1] or frame.nvGraphicFramePr.cNvPr.name
     )
-    return frame
-
-
-def _named_picture_frame(self, idx):
-    frame = _picture_frame(self, idx)
-    frame.nvPicPr.cNvPr.name = self.shape_names[idx - 1] or frame.nvPicPr.cNvPr.name
     return frame
 
 
@@ -96,4 +84,3 @@ def install() -> None:
     DataLabel.to_tree = _label_with_own_format
     SpreadsheetDrawing._write = _write_named_drawing
     SpreadsheetDrawing._chart_frame = _named_chart_frame
-    SpreadsheetDrawing._picture_frame = _named_picture_frame

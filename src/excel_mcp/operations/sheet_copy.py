@@ -4,9 +4,7 @@
 # openpyxl's stubs lack the private members of worksheets and of its sheet copy.
 
 from copy import copy, deepcopy
-from io import BytesIO
 
-from openpyxl.drawing.image import Image
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.copier import WorksheetCopy
 from openpyxl.worksheet.formula import ArrayFormula
@@ -187,12 +185,6 @@ def _copy_sheet_settings(source: Worksheet, target: Worksheet) -> None:
 def _copy_drawings(
     workbook: Workbook, source: Worksheet, target: Worksheet, refs: SheetCopyRefs
 ) -> None:
-    for image in source._images:
-        clone = Image(BytesIO(image.ref.getvalue()))
-        clone.width, clone.height = image.width, image.height
-        clone.anchor = deepcopy(image.anchor)
-        target.add_image(clone)
-
     def copied(text: str) -> str:
         moved = refs.operand(text, target.title)
         return text if moved == text else storable_operand(moved, workbook.sheetnames)

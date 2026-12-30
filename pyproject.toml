@@ -93,6 +93,8 @@ filterwarnings = [
     "error",
     # openpyxl says it drops sheet extensions; the package layer keeps them.
     "ignore:.* extension is not supported and will be removed:UserWarning",
+    # The same goes for metafiles.
+    "ignore:wmf image format is not supported so the image is being dropped:UserWarning",
 ]
 faulthandler_timeout = 60
 timeout = 120

@@ -1,5 +1,5 @@
-"""Copying what openpyxl has no model for in the drawing of a sheet: shapes, text boxes,
-connectors, groups and form controls."""
+"""Copying what openpyxl has no model for in the drawing of a sheet: pictures, shapes,
+text boxes, connectors, groups and form controls."""
 
 import re
 from collections.abc import Callable

@@ -293,8 +293,8 @@ def update_pivots(workbook: Workbook, sheet: Worksheet, edit: LineEdit) -> None:
 
 
 def update_anchors(sheet: Worksheet, edit: LineEdit) -> None:
-    """Pictures and charts move with their cells; two-cell ones also grow and shrink."""
-    for drawing in (*sheet._images, *sheet._charts):  # pyright: ignore[reportAttributeAccessIssue]
+    """Charts move with their cells; two-cell ones also grow and shrink."""
+    for drawing in sheet._charts:  # pyright: ignore[reportAttributeAccessIssue]
         anchor = drawing.anchor
         if isinstance(anchor, str):
             row, column = parse_cell(anchor)
