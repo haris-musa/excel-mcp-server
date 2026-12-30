@@ -12,6 +12,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from excel_mcp.lazy_workbook import LazyCells
 from excel_mcp.package import vml
 from excel_mcp.package.model import CellMark, SheetPackage, canonical_sqref
+from excel_mcp.package.notes import capture as capture_notes
 from excel_mcp.package.opc import REL_BASE, Rel
 from excel_mcp.package.pivots import FIELD_KINDS
 from excel_mcp.package.pivots import fields as _fields_in
@@ -89,8 +90,11 @@ def capture_sheet(reader: Reader, name: str, sheet: Worksheet, keep_vml: bool) -
     package.links = reader.links(name, lambda rel: _keeps(rel, referenced, comments))
     if b' cm="' in data or b' vm="' in data:
         package.marks = _marks(data, sheet)
+    parts = {rel.type: rel.target for rel in reader.rels(name)}
     for rel in reader.rels(name):
         if rel.id in comments and rel.target in reader.names:
+            if (written := parts.get(REL_BASE + "comments")) in reader.names:
+                capture_notes(reader, sheet, written, rel.target)
             if keep_vml:
                 _vml(reader, rel.target, package)
         elif rel.type == REL_BASE + "drawing" and rel.target in reader.names:

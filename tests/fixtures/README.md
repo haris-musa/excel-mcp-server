@@ -19,6 +19,7 @@ Workbooks that tests cannot build in code.
 | `excel_controls.xlsm` | `macro01.xlsm` with controls added in Microsoft Excel (COM) for this project | BSD-2-Clause, Copyright John McNamara |
 | `excel_dynamic_arrays.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
 | `excel_pivot_source.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
+| `excel_notes.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
 | `excel_query_table.xlsx` | Created in Microsoft Excel (COM) for this project | Same as the project |
 | `excel_binary.xlsb` | Created in Microsoft Excel for Mac for this project | Same as the project |
 | `pivot_golden.json` | Cells recorded from Microsoft Excel by `scripts/pivot_golden.py` | Same as the project |
@@ -40,6 +41,9 @@ path and user name that Excel records were removed.
 `excel_binary.xlsb` holds numbers, dates, texts, booleans, errors, shared, array and spilled
 formulas with the results Excel stored, a table, a chart, a defined name, hidden and very hidden
 sheets and structure protection. The local path and user name were removed from it as well.
+
+`excel_notes.xlsx` holds notes in a wide green box, in a box filled with a picture, and in a callout
+that is always shown. The author's name was removed.
 
 `excel_query_table.xlsx` holds a Power Query (a literal `#table`, no outside source) loaded to
 the table `Stock`, with its connection and query table part.

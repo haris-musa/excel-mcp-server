@@ -5,7 +5,7 @@ import re
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.package import charts, consistency, metadata, properties, query_tables
+from excel_mcp.package import charts, consistency, metadata, notes, properties, query_tables
 from excel_mcp.package.extensions import in_excel_order
 from excel_mcp.package.model import (
     Link,
@@ -37,7 +37,8 @@ def sheet_parts(package: Package) -> dict[str, str]:
 def apply(workbook: Workbook, written: bytes) -> bytes:
     """``written``, the file openpyxl saved for ``workbook``, with what it dropped put back."""
     state = state_of(workbook)
-    if state.is_empty() and not workbook.chartsheets and not charts.kept(workbook):
+    kept = charts.kept(workbook) or any(notes.kept(sheet) for sheet in workbook.worksheets)
+    if state.is_empty() and not workbook.chartsheets and not kept:
         return written
     return Restorer(workbook, state, written).run()
 

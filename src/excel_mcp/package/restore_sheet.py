@@ -8,7 +8,7 @@ from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.lazy_workbook import held_cells
-from excel_mcp.package import consistency, pivots, query_tables, vml
+from excel_mcp.package import consistency, notes, pivots, query_tables, vml
 from excel_mcp.package import extensions as extensions_module
 from excel_mcp.package.model import CellMark, Link, Part, SheetPackage
 from excel_mcp.package.opc import REL_BASE, XML_DECLARATION, Rel, free_id
@@ -48,6 +48,7 @@ def restore_sheet(restorer: "Restorer", sheet: Worksheet, package: SheetPackage,
     data = restorer.package.read(part)
     created = _drawing(restorer, part, package)
     document = scan(data, "sheetData")
+    notes.restore(restorer, sheet, part)
     created_vml = _vml(restorer, part, package, document)
     edits: list[Edit] = []
     restored: list[str] = []

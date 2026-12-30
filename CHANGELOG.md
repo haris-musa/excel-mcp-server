@@ -28,6 +28,9 @@ All notable changes to this project are documented here. The format follows
   @xqnode).
 - `WORKDAY`, `NETWORKDAYS` and their `.INTL` forms accept holidays given as text, such as
   `"2025-01-02"`, and give `#NUM!` for a holiday that is not a date.
+- Notes already in a workbook keep their look when it is edited: the size, place, colours and picture
+  of the box, the fonts and colours of the text, and whether the note is always shown. An edit of any
+  cell put all of them in a small plain box. A note written by `set_note` also keeps its size now.
 - Reversed whole-row (`5:2`) and whole-column (`C:A`) formula references (including through
   `INDIRECT`) are now normalized to ascending bounds like cell ranges (`B5:A1`), instead of
   evaluating to empty ranges (`0`) or leaving `ROW`/`COLUMN` uncalculated (#442 by @xqnode).
