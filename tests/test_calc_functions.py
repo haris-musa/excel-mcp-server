@@ -529,6 +529,42 @@ def test_aggregate_takes_a_calculated_array() -> None:
     assert calculate("=AGGREGATE(14,3,B1:B4*(B1:B4>0),1)", cells, hidden=(4,)) == 8
 
 
+def test_lookup_takes_a_calculated_array() -> None:
+    cells = {"A1": "x", "A2": "y", "A3": "x", "A4": "y", "B1": 5, "B2": 1, "B3": 3, "B4": 8}
+    assert calculate('=LOOKUP(2,1/(A1:A4="x"),B1:B4)', cells) == 3
+    assert calculate('=LOOKUP(2,1/((A1:A4="x")*(B1:B4>4)),B1:B4*10)', cells) == 50
+    assert calculate('=LOOKUP(2,1/(A1:A4="z"),B1:B4)', cells) == "#N/A"
+    assert calculate("=LOOKUP(2,1/(B1:B4>0),B1:B3+0)", cells) == "#N/A"
+    assert calculate("=LOOKUP(9,A1:B4,B1:B4)", cells | {"A1": 1, "A2": 2, "A3": 3, "A4": 4}) == 8
+
+
+def test_lookup_gives_the_error_of_its_key() -> None:
+    cells = {"A1": 1, "A2": 2, "B1": 11, "B2": 22, "D1": "=1/0"}
+    assert calculate("=LOOKUP(D1,1/(A1:A2>1),B1:B2)", cells) == "#DIV/0!"
+
+
+def test_lookup_with_its_result_vector_left_out_between_commas() -> None:
+    cells = {"A1": 1, "A2": 2, "B1": 11, "B2": 22}
+    assert calculate("=LOOKUP(2,A1:A2,)", cells) == "#VALUE!"
+    assert calculate("=LOOKUP(2,A1:B2,)", cells) == "#VALUE!"
+
+
+def test_lookup_past_the_end_of_its_result_range_is_not_calculated() -> None:
+    # Excel reads on below the range.
+    with pytest.raises(UncalculableError):
+        calculate("=LOOKUP(2,A1:A2,B1:B1)", {"A1": 1, "A2": 2, "B1": 11, "B2": 22})
+
+
+def test_lookup_in_array_form_searches_the_longer_side() -> None:
+    # Microsoft's own examples.
+    assert calculate('=LOOKUP("C",{"a","b","c","d";1,2,3,4})') == 3
+    assert calculate('=LOOKUP("bump",{"a",1;"b",2;"c",3})') == 2
+    # A square array is searched in its first column, and the last column holds the results.
+    cells = {"A1": 0, "B1": "a", "C1": 10, "A2": 50, "B2": "b", "C2": 20, "A3": 60, "C3": 30}
+    assert calculate("=LOOKUP(57,A1:C3)", cells) == 20
+    assert calculate("=LOOKUP(-1,A1:C3)", cells) == "#N/A"
+
+
 def test_subtotal_skips_an_array_formula_that_calls_subtotal() -> None:
     cells = {"A1": 5, "A2": ArrayFormula("A2", "=SUM(SUBTOTAL(9,A1:A1)*{1,1})")}
     assert calculate("=SUBTOTAL(9,A1:A2)", cells) == 5
