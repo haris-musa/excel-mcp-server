@@ -284,7 +284,8 @@ def _percent_rank(array: Value, x: Value, significance: Value, exclusive: bool) 
         raise FormulaError(NUM)
     if target < values[0] or target > values[-1]:
         raise FormulaError(NA)
-    if digits < 1:
+    # Larger powers of ten overflow when multiplied by the rank. Avoid building the integer.
+    if not 1 <= digits <= 308:
         raise FormulaError(NUM)
     below = sum(v < target for v in values)
     if target in values:

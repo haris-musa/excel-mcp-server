@@ -1,5 +1,6 @@
 """Conditional aggregates: COUNTIF, SUMIFS, AVERAGEIF and friends."""
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from excel_mcp.calc.criteria import criterion
@@ -12,11 +13,13 @@ from excel_mcp.calc.values import (
     VALUE,
     ExcelError,
     FormulaError,
+    Grid,
     RefGrid,
     Scalar,
     UncalculableError,
     Value,
     scalar,
+    single_cell,
 )
 
 if TYPE_CHECKING:
@@ -31,41 +34,46 @@ def _reference(value: Value) -> RefGrid:
     return value
 
 
-def _matches(conditions: tuple[Value, ...], *totals: Value) -> list[tuple[int, int]]:
-    """Positions where every (range, criterion) pair of ``conditions`` holds. ``totals`` are
-    ranges that need the same shape."""
+def _matches(conditions: tuple[Value, ...], *totals: Value) -> tuple[list[tuple[int, int]], int]:
+    """Matching positions and the number of matching blanks beyond the used range."""
     selected = [_reference(total) for total in totals]
     ranges = [_reference(conditions[i]) for i in range(0, len(conditions), 2)]
     tests = [criterion(scalar(conditions[i])) for i in range(1, len(conditions), 2)]
     first = ranges[0]
-    if any(r.height != first.height or r.width != first.width for r in [*selected, *ranges]):
-        raise FormulaError(VALUE)
-    return [
+    for other in [*selected, *ranges]:
+        if other.total_rows != first.total_rows or other.total_cols != first.total_cols:
+            raise FormulaError(VALUE)
+        if other.height != first.height or other.width != first.width:
+            raise UncalculableError("whole rows or columns with different used ranges")
+    positions = [
         (row, col)
         for row in range(first.height)
         for col in range(first.width)
         if all(test(r.rows[row][col]) for r, test in zip(ranges, tests, strict=True))  # pyright: ignore[reportArgumentType]
     ]
+    blanks = first.total_rows * first.total_cols - first.height * first.width
+    return positions, blanks if blanks and all(test(None) for test in tests) else 0
 
 
 def _selected(name: str, total: Value, conditions: tuple[Value, ...]) -> list[float]:
     if len(conditions) % 2 or not conditions:
         raise UncalculableError(f"{name}: wrong number of arguments")
-    positions = _matches(conditions, total)
+    positions, _ = _matches(conditions, total)
     cells = _reference(total)
     return selected_numbers([cells.rows[row][col] for row, col in positions])
 
 
 @function("COUNTIF", kind="raw")
 def countif(cells: Value, crit: Value) -> float:
-    return float(len(_matches((cells, crit))))
+    return countifs(cells, crit)
 
 
 @function("COUNTIFS", kind="raw")
 def countifs(*conditions: Value) -> float:
     if len(conditions) % 2:
         raise UncalculableError("COUNTIFS: wrong number of arguments")
-    return float(len(_matches(conditions)))
+    positions, blanks = _matches(conditions)
+    return float(len(positions) + blanks)
 
 
 @function("SUMIFS", kind="raw")
@@ -108,23 +116,37 @@ def _resized(engine: "Engine", node: Node | None, cells: RefGrid) -> RefGrid:
     return engine.reference(resized)
 
 
-def _conditional(engine: "Engine", cells: Node, crit: Node, total: Node | None) -> list[Scalar]:
+def _conditional(
+    engine: "Engine",
+    cells: Node,
+    crit: Node,
+    total: Node | None,
+    combine: Callable[[list[float]], float],
+) -> Value:
     source = _reference(engine.eval(cells))
-    test = criterion(engine.scalar(crit))
+    criteria = single_cell(engine.operand(crit, engine.array_mode))
     target = _resized(engine, total, source)
-    return [
-        target.rows[row][col]  # pyright: ignore[reportReturnType]
-        for row in range(source.height)
-        for col in range(source.width)
-        if test(source.rows[row][col])  # pyright: ignore[reportArgumentType]
-    ]
+
+    def result(value: Scalar) -> float:
+        test = criterion(value)
+        found = [
+            target.rows[row][col]
+            for row in range(source.height)
+            for col in range(source.width)
+            if test(source.rows[row][col])  # pyright: ignore[reportArgumentType]
+        ]
+        return combine(selected_numbers(found))
+
+    if engine.array_mode and isinstance(criteria, Grid):
+        return engine.lift(result, criteria, source, target)
+    return result(scalar(criteria))
 
 
 @function("SUMIF", kind="lazy")
-def sumif(engine: "Engine", cells: Node, crit: Node, total: Node | None = None) -> float:
-    return naive_sum(selected_numbers(_conditional(engine, cells, crit, total)))
+def sumif(engine: "Engine", cells: Node, crit: Node, total: Node | None = None) -> Value:
+    return _conditional(engine, cells, crit, total, naive_sum)
 
 
 @function("AVERAGEIF", kind="lazy")
-def averageif(engine: "Engine", cells: Node, crit: Node, total: Node | None = None) -> float:
-    return mean(selected_numbers(_conditional(engine, cells, crit, total)))
+def averageif(engine: "Engine", cells: Node, crit: Node, total: Node | None = None) -> Value:
+    return _conditional(engine, cells, crit, total, mean)

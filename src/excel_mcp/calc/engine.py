@@ -7,7 +7,9 @@ where a single value is expected is reduced to the formula cell's own row or col
 
 import logging
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import Any
 
 from openpyxl import Workbook
@@ -16,7 +18,9 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.calc import functions as functions
 from excel_mcp.calc.cells import CellKey, constant
+from excel_mcp.calc.costs import cells, text_length
 from excel_mcp.calc.dateparts import date_system
+from excel_mcp.calc.dynamic import SINGLE_VALUES
 from excel_mcp.calc.functions.lambdas import Lambda, run
 from excel_mcp.calc.operators import (
     apply_binary,
@@ -59,6 +63,7 @@ from excel_mcp.calc.values import (
     Scalar,
     UncalculableError,
     Value,
+    scalar,
 )
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.lazy_workbook import cell_count, extent
@@ -72,6 +77,12 @@ MAX_WORK = 4_000_000  # units of about a microsecond: cells read, built or walke
 TEXT_PER_UNIT = 16
 TERMS_PER_UNIT = 8  # terms of the distributions' series and fractions
 MAX_DEPTH = 30
+
+# Not calculated for each value of an array. Whether the first three take one value or each of them
+# depends on how a formula was entered, and the work of IRR is not known before it runs.
+_NOT_FOR_EACH = frozenset(["INDEX", "VLOOKUP", "HLOOKUP", "IRR"])
+# Excel gives errors for some arrays of match types and orders, so only the first argument is.
+_FIRST_FOR_EACH = frozenset(["MATCH", "RANK", "RANK.AVG", "RANK.EQ"])
 
 
 @dataclass
@@ -539,8 +550,10 @@ class Engine:
     def dispatch(self, spec: Function, args: tuple[Node, ...], array: bool) -> Value:
         if spec.kind == "lazy":
             # In an ordinary formula, IF and its like take single values even inside SUMPRODUCT,
-            # though not in the body of a LAMBDA.
-            in_arrays = array and (self.here.array or bool(self.scopes))
+            # though not in the body of a LAMBDA. SUMIF and AVERAGEIF do take several there.
+            in_arrays = array and (
+                self.here.array or bool(self.scopes) or spec.name in SINGLE_VALUES
+            )
             outer, self.array_mode = self.array_mode, in_arrays
             try:
                 return spec.call(self, *args)
@@ -554,6 +567,17 @@ class Engine:
         ]
         if spec.kind in ("scalar", "check"):
             return self.call_scalar(spec, values, array)
+        # An ordinary formula takes a single value for XLOOKUP, even inside SUMPRODUCT.
+        each = array and (self.here.array or spec.name != "XLOOKUP")
+        position = _lifted(spec.name, values) if each else None
+        if position is None:
+            return self.run(spec, values)
+        head, tail = values[:position], values[position + 1 :]
+        return self.lift(
+            lambda value: self.run(spec, [*head, value, *tail]), values[position], *head, *tail
+        )
+
+    def run(self, spec: Function, values: list[Value]) -> Value:
         if spec.cost is not None:
             self.charge(spec.cost(*values))
         if spec.kind == "eager":
@@ -565,6 +589,36 @@ class Engine:
             return spec.call(*values)
         finally:
             self.charge((terms() - before) // TERMS_PER_UNIT)
+
+    def lift(self, call: Callable[[Scalar], Value], array: Value, *others: Value) -> Value:
+        """The results of ``call`` for each value of an array given where one value is expected.
+
+        Every call goes through ``others``, the function's other arguments, so it counts them.
+        """
+        if isinstance(array, RefGrid) and (array.clipped_rows or array.clipped_cols):
+            raise UncalculableError("whole row or column where a single value is expected")
+        # A text criterion or search key can be compared with every cell of a range.
+        # For COUNTIFS and friends that includes criteria that aren't being lifted.
+        longest = max(cells(v) for v in others)
+        units = 1
+        for other in others:
+            count = cells(other)
+            repeats = longest if count == 1 else 1
+            units += count + repeats * (text_length(other) // TEXT_PER_UNIT)
+
+        @lru_cache(maxsize=None, typed=True)  # values such as departments repeat
+        def once(value: Scalar) -> Scalar:
+            comparisons = longest * (len(value) // TEXT_PER_UNIT) if isinstance(value, str) else 0
+            self.charge(units + comparisons)
+            try:
+                result = scalar(call(value))
+            except FormulaError as error:
+                return error.error
+            except OverflowError:
+                return NUM
+            return NUM if isinstance(result, float) and not math.isfinite(result) else result
+
+        return elementwise(lambda value: self.sized(once(value)), array)
 
     def call_scalar(self, spec: Function, values: list[Value], array: bool) -> Value:
         if not array:
@@ -590,6 +644,22 @@ class Engine:
                 self.charge((terms() - before) // TERMS_PER_UNIT)
 
         return elementwise(apply, *values)
+
+
+def _lifted(name: str, values: list[Value]) -> int | None:
+    """The position of an argument that is an array where the function takes a single value."""
+    if name in _NOT_FOR_EACH:
+        return None
+    singles = [i for i in SINGLE_VALUES.get(name, ()) if i < len(values) and _is_array(values[i])]
+    if len(singles) > 1 or (singles and singles[0] > 0 and name in _FIRST_FOR_EACH):
+        raise UncalculableError("an array where a single value is expected")
+    return singles[0] if singles else None
+
+
+def _is_array(value: Value) -> bool:
+    if isinstance(value, RefGrid):
+        return value.total_rows * value.total_cols > 1
+    return cells(value) > 1
 
 
 def _cell_of(grid: RefGrid, row: int, col: int) -> Scalar:

@@ -290,6 +290,11 @@ def _engine(formula: str) -> tuple[Engine, object]:
         ("=_xlfn.LET(_xlpm.x,A1:A5,_xlpm.x*2)", [[2], [4], [6], [8], [10]]),
         ("=_xlfn.LET(_xlpm.a,A1:A5,_xlpm.b,_xlpm.a*2,SUM(_xlpm.b))", [[30]]),
         ("=SUM(_xlfn.LET(_xlpm.x,A1:A5,_xlpm.x*2))", [[30]]),
+        ("=SMALL(B1:B5,{1;2;3})", [[10], [20], [30]]),
+        ("=COUNTIF(A1:A5,{1,9})", [[1, 0]]),
+        ("=SUMIF(A1:A5,A1:A3,B1:B5)", [[10], [20], [30]]),
+        ("=_xlfn.XLOOKUP(A2:A3,A1:A5,B1:B5)", [[20], [30]]),
+        ("=IFERROR(LARGE(A1:A5,{1,9}),0)", [[5, 0]]),
     ],
 )
 def test_the_calculator_evaluates_dynamic_arrays(

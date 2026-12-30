@@ -66,6 +66,12 @@ def _book(files: Path, cells: dict[str, Any]) -> None:
         ("=BETA.INV(0.3,1E16,1E16)", 100_000),
         ("=BINOM.DIST(500,1030,0.5,TRUE)", 1000),
         ("=NETWORKDAYS(40000,140000)", 10_000),
+        ("=SUMPRODUCT(COUNTIF(B1:B100,SEQUENCE(100)))", 100 * 100),
+        ("=SUMPRODUCT(SUMIF(B1:B100,SEQUENCE(100),C1:C100))", 100 * 200),
+        ('=SUMPRODUCT(COUNTIF(B1:B100,REPT("*",1600)&{"a","b"}))', 2 * 100 * 100),
+        ('=SUMPRODUCT(COUNTIFS(B1:B100,REPT("*",1600),C1:C100,{1,2}))', 2 * 100 * 100),
+        ('=SUMPRODUCT(MATCH(REPT("*",1600)&{"a","b"},B1:B100,0))', 2 * 100 * 100),
+        ('=SUMPRODUCT(LEN(LOOKUP(SEQUENCE(1000)^0,{1,2},REPT("a",1600)&{"","b"})))', 1000 * 100),
         ("=BESSELJ(500,200)", 10_000),
     ],
 )
@@ -73,6 +79,30 @@ def test_the_work_a_formula_does_is_counted(formula: str, least: int) -> None:
     _, work = evaluate(formula)
 
     assert work >= least
+
+
+@pytest.mark.parametrize("function", ["SUMIF", "AVERAGEIF"])
+def test_a_single_criterion_cell_does_not_charge_for_an_array(
+    function: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(engine_module, "MAX_WORK", 300)
+    value, _ = evaluate(
+        f"=SUMPRODUCT({function}(B1:B100,D1,C1:C100))", {"B1": 1, "C1": 10, "D1": 1}
+    )
+    assert value == 10
+
+
+def test_lifting_reuses_equal_criteria_but_distinguishes_booleans(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(engine_module, "MAX_WORK", 500)
+    value, _ = evaluate("=SUMPRODUCT(COUNTIF(B1:B100,{1,TRUE,1,TRUE,1,TRUE}))", {"B1": 1})
+    assert value == 3
+
+
+def test_a_whole_column_is_not_a_single_criterion_on_a_one_row_sheet() -> None:
+    with pytest.raises(UncalculableError, match="whole row or column"):
+        evaluate("=SUMPRODUCT(COUNTIF(B1,C:C))", {"B1": 0, "C1": 1})
 
 
 def test_an_array_built_in_a_loop_is_counted_each_time(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -236,6 +266,7 @@ def test_database_functions_count_records_times_criteria() -> None:
     [
         '=SEARCH(REPT("a",8000)&"b",REPT("a",16000))',
         '=COUNTIF(B1,"*"&REPT("a",8000)&"b*")',
+        "=SUMPRODUCT(PERCENTRANK({1,2},1,SEQUENCE(1000,1,100000)))",
         '=VALUE(REPT("1",30000)&"x")',
         '=VALUE(REPT("jan",10000))',
         '=IMABS(REPT("1",400)&"x")',
