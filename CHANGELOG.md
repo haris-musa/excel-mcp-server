@@ -12,6 +12,11 @@ All notable changes to this project are documented here. The format follows
   of the box, the fonts and colours of the text, and whether the note is always shown. An edit of any
   cell put all of them in a small plain box. A note written by `set_note` also keeps its size now
   (#457 by @Mort1d).
+- A form control, such as a button, no longer appears twice after an edit when another sheet has notes.
+- A macro-enabled workbook opens in Excel after a note with a picture is deleted or replaced, and after
+  notes are added to several sheets. Excel refused the saved file.
+- Copying a cell with a threaded comment leaves the thread on its cell and gives the copy a plain note.
+  The thread moved to the copy.
 
 ## [2.6.5] - 2026-12-30
 
