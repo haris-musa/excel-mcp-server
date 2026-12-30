@@ -98,10 +98,12 @@ class Restorer:
         )
         name = part.name if same else self.package.unique_name(part.name)
         self.placed[part] = name
+        # openpyxl copies the controls of a macro-enabled workbook without declaring their types.
+        self.package.content_types.declare(name, part.content_type, part.by_default)
+        rels = self._rels(part.links)
         if not same:
             self.package.write(name, data)
-            self.package.content_types.declare(name, part.content_type, part.by_default)
-            self.package.rels(name).extend(self._rels(part.links))
+            self.package.rels(name).extend(rels)
         return name
 
     def _rels(self, links: list[Link]) -> list[Rel]:

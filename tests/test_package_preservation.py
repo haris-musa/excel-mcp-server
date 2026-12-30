@@ -19,6 +19,7 @@ from tests.package_builders import (
 )
 from tests.package_support import (
     assert_package_is_consistent,
+    content_type,
     copy_fixture,
     read_parts,
     relationships,
@@ -150,6 +151,24 @@ async def test_form_controls_and_notes_share_the_vml_drawing(call: ToolCall, fil
     assert all(f"_x0000_s{number}" in vml for number in controls)
     assert sum(1 for k, _ in relationships(parts, part).values() if k == "ctrlProp") == 2
     assert "<legacyDrawing " in sheet and "<controls>" in sheet
+
+
+async def test_controls_of_a_macro_enabled_workbook_keep_their_types(
+    call: ToolCall, files: Path
+) -> None:
+    """Excel does not open a workbook that declares no type for the parts of its controls."""
+    path = copy_fixture(files, "excel_controls.xlsm", "book.xlsm")
+    before = read_parts(path)
+    parts = [name for name in before if re.match(r"xl/(activeX|ctrlProps)/[^/]*$", name)]
+    assert len(parts) == 3
+
+    await call("write_range", path="book.xlsm", sheet="Sheet1", at="A1", rows=[["y"]])
+
+    after = read_parts(path)
+    for name in parts:
+        assert after[name] == before[name]
+        assert content_type(after, name) == content_type(before, name)
+    assert_package_is_consistent(after)
 
 
 async def test_threaded_comments_survive_when_sheets_declare_r(call: ToolCall, files: Path) -> None:
