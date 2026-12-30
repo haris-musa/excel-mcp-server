@@ -270,14 +270,26 @@ async def test_a_shape_openpyxl_cannot_read_does_not_cost_the_charts(
     await _assert_an_edit_keeps_the_charts(call, book)
 
 
-async def test_a_picture_in_3d_does_not_cost_the_charts(
-    call: ToolCall, files: Path, book: Path
+_BLIP = rb"(<a:blip [^>]*)/>"
+
+
+@pytest.mark.parametrize(
+    ("tag", "with_effect"),
+    [
+        (rb"(</(?:xdr:)?spPr></(?:xdr:)?pic>)", rb'<a:sp3d z="9525"><a:bevelT/></a:sp3d>\1'),
+        (_BLIP, rb'\1><a:hsl sat="50000"/></a:blip>'),
+        (_BLIP, rb"\1><a:blur/></a:blip>"),
+        (_BLIP, rb"\1><a:alphaModFix/></a:blip>"),
+    ],
+    ids=["3-D", "saturation", "blur", "opacity"],
+)
+async def test_a_picture_with_an_effect_does_not_cost_the_charts(
+    call: ToolCall, files: Path, book: Path, tag: bytes, with_effect: bytes
 ) -> None:
     Image.new("RGB", (8, 8)).save(files / "logo.png")
     await call("insert_image", **BOOK, sheet="Data", image_path="logo.png", at="A20")
-    end = re.compile(rb"(?=</(?:xdr:)?spPr></(?:xdr:)?pic>)")
     drawing = _drawing(read_parts(book), "Data")
-    _change_part(book, drawing, lambda xml: end.sub(rb'<a:sp3d z="9525"><a:bevelT/></a:sp3d>', xml))
+    _change_part(book, drawing, lambda xml: re.sub(tag, with_effect, xml))
 
     await _assert_an_edit_keeps_the_charts(call, book)
 
@@ -290,8 +302,9 @@ async def test_a_picture_in_3d_does_not_cost_the_charts(
         ("</a:defRPr>", "<a:effectLst><a:reflection/></a:effectLst>"),
         ("</a:defRPr>", f"<a:effectLst><a:innerShdw>{_COLOR}</a:innerShdw></a:effectLst>"),
         ("</a:defRPr>", f"<a:effectLst><a:outerShdw>{_COLOR}</a:outerShdw></a:effectLst>"),
+        ("</a:defRPr>", f"<a:effectLst><a:glow>{_COLOR}</a:glow></a:effectLst>"),
     ],
-    ids=["bevel", "tab stop", "reflection", "inner shadow", "outer shadow"],
+    ids=["bevel", "tab stop", "reflection", "inner shadow", "outer shadow", "glow"],
 )
 async def test_a_chart_with_an_effect_openpyxl_cannot_read_is_kept(
     call: ToolCall, book: Path, place: str, effect: str

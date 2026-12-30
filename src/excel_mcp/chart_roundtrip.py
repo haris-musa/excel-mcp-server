@@ -31,8 +31,13 @@ from excel_mcp.package.shape_names import name_of
 # Excel leaves out at their defaults, here with the defaults of the DrawingML schema ...
 _SCHEMA_DEFAULTS = {
     geometry.Bevel: {"w": 76200, "h": 76200},
+    effect.AlphaModulateFixedEffect: {"amt": 100_000},
+    effect.BlurEffect: {"rad": 0},
+    effect.GlowEffect: {"rad": 0},
+    effect.HSLEffect: {"hue": 0, "sat": 0, "lum": 0},
     effect.InnerShadowEffect: {"blurRad": 0, "dist": 0, "dir": 0},
     effect.OuterShadow: {"algn": "b"},
+    effect.PresetShadowEffect: {"dist": 0, "dir": 0},
     effect.ReflectionEffect: {
         **dict.fromkeys(("blurRad", "stPos", "endA", "dist", "dir", "kx", "ky"), 0),
         **dict.fromkeys(("stA", "endPos", "sx", "sy"), 100_000),
@@ -62,9 +67,11 @@ _chart_frame = SpreadsheetDrawing._chart_frame
 def _read_charts_and_pictures(tree):
     """Read a drawing without its other shapes, which the package layer keeps. openpyxl drops
     them, but one it cannot read, such as a text box with tab stops, cost the sheet its charts."""
-    for anchor in list(tree):
-        if all(anchor.find(f"{{{SHEET_DRAWING_NS}}}{kind}") is None for kind in _MODELED):
-            tree.remove(anchor)
+    tree[:] = [
+        anchor
+        for anchor in tree
+        if any(anchor.find(f"{{{SHEET_DRAWING_NS}}}{kind}") is not None for kind in _MODELED)
+    ]
     return _read_drawing(tree)
 
 
