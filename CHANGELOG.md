@@ -48,6 +48,8 @@ All notable changes to this project are documented here. The format follows
 - `AGGREGATE` calculates `LARGE`, `SMALL`, `PERCENTILE` and `QUARTILE` (functions 14 to 19) over a
   calculated array, as in `AGGREGATE(15,6,A1:A9/(B1:B9="x"),1)`, instead of leaving the cell without
   a result.
+- A shape or button that links to a place in the workbook, such as `#Report!A1`, keeps its link when
+  the workbook is edited. Excel could not open the saved file, or the link did nothing.
 
 ## [2.6.4] - 2026-12-29
 
