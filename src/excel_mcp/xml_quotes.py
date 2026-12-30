@@ -7,6 +7,7 @@ rely on it.
 """
 
 import re
+from typing import overload
 
 # Where an unusual attribute could be. Two patterns that start with a literal search a large
 # sheet several times faster than one that starts with a class.
@@ -21,7 +22,15 @@ _MARKUP = re.compile(rb"<!--.*?(?:-->|\Z)|<!\[CDATA\[.*?(?:\]\]>|\Z)|" + _START_
 _ATTRIBUTE = re.compile(rb"""(?<!\s)(\s+[^\s=>/]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
 
 
-def double_quoted(data: bytes) -> bytes:
+@overload
+def double_quoted(data: bytes) -> bytes: ...
+
+
+@overload
+def double_quoted(data: bytes | bytearray) -> bytes | bytearray: ...
+
+
+def double_quoted(data: bytes | bytearray) -> bytes | bytearray:
     """``data`` with each attribute of its start tags written ``name="value"``."""
     has_after = any(needle in data for needle in _AFTER_NEEDLES) and _in_start_tag(data, _AFTER)
     has_before = (
@@ -34,7 +43,7 @@ def double_quoted(data: bytes) -> bytes:
     return _MARKUP.sub(_tag, data)
 
 
-def _in_start_tag(data: bytes, pattern: re.Pattern[bytes]) -> bool:
+def _in_start_tag(data: bytes | bytearray, pattern: re.Pattern[bytes]) -> bool:
     """Whether ``pattern`` is found in a start tag rather than in text or the XML declaration.
 
     The markup around a place starts at the last "<" before it. Each part of the data is

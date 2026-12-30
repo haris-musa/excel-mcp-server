@@ -20,7 +20,7 @@ from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.pivot_calc import CalcField
 from excel_mcp.operations.pivot_fields import FieldSetup, Shared
 from excel_mcp.operations.pivot_groups import Grouping
-from excel_mcp.operations.pivot_records import PivotRecords, SharedIndex
+from excel_mcp.operations.pivot_records import PivotRecords
 from excel_mcp.operations.pivot_source import Column, Value
 
 REFRESHED_BY = "excel-mcp-server"
@@ -166,9 +166,7 @@ def cache_value(item: object) -> Value:
 
 def _records(setup: FieldSetup) -> PivotRecords:
     columns = [
-        [SharedIndex(index) for index in setup.shared[position].index]
-        if position in setup.shared
-        else column.values
+        setup.shared[position].index if position in setup.shared else column.values
         for position, column in enumerate(setup.source.columns)
     ]
-    return PivotRecords(list(zip(*columns, strict=True)))
+    return PivotRecords(columns, set(setup.shared))

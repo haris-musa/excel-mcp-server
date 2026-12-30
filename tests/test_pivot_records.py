@@ -7,7 +7,7 @@ from openpyxl.pivot.fields import DateTimeField, Index, Missing, Number, Text
 from openpyxl.pivot.record import Record, RecordList
 from openpyxl.xml.constants import SHEET_MAIN_NS
 
-from excel_mcp.operations.pivot_records import PivotRecords, SharedIndex
+from excel_mcp.operations.pivot_records import PivotRecords
 from excel_mcp.package.lazy_records import LazyRecords
 
 
@@ -23,14 +23,15 @@ def _written(records: RecordList) -> str:
 def test_records_are_written_as_openpyxl_writes_them() -> None:
     moment = dt.datetime(2024, 3, 5, 7, 9, 11, 250000)
     rows = [
-        (SharedIndex(2), 'a<b>&"c"\n\t', 1.5, 7, moment, None),
-        (SharedIndex(0), "", -0.1, 2**70, dt.datetime(2020, 1, 1), None),
+        (2, 'a<b>&"c"\n\t', 1.5, 7, moment, None),
+        (0, "", -0.1, 2**70, dt.datetime(2020, 1, 1), None),
     ]
+    columns = [list(column) for column in zip(*rows, strict=True)]
     expected = RecordList(
         r=[
             Record(
                 _fields=[
-                    Index(v=int(row[0])),
+                    Index(v=row[0]),
                     Text(v=row[1]),
                     Number(v=row[2]),
                     Number(v=row[3]),
@@ -41,8 +42,9 @@ def test_records_are_written_as_openpyxl_writes_them() -> None:
             for row in rows
         ]
     )
-    assert PivotRecords(rows).count == expected.count == 2
-    assert _written(PivotRecords(rows)) == _written(expected)
+    records = PivotRecords(columns, {0})
+    assert records.count == expected.count == 2
+    assert _written(records) == _written(expected)
 
 
 RECORDS = (

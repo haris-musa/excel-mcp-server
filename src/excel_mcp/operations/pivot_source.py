@@ -108,11 +108,23 @@ def read_source(sheet: Worksheet, source_range: str, max_cells: int, results: Re
         "that. Use a smaller source, or raise --max-pivot-cells (environment variable "
         "EXCEL_MCP_MAX_PIVOT_CELLS).",
     )
-    if isinstance(sheet._cells, LazyCells) and (
-        stored := sheet._cells.stored_rows(area.min_row, area.max_row)
-    ):
-        budget.spend(sum(text_length(c[1]) for row in stored for c in row.values()))
-        return _read_stored(sheet, area, stored)
+    if isinstance(sheet._cells, LazyCells):
+        book = cast(Workbook, sheet.parent)
+        epoch = book.epoch
+        text_chars = 0
+
+        def convert(value: object, data_type: str) -> Value:
+            nonlocal text_chars
+            text_chars += text_length(value)
+            return ExcelError(str(value)) if data_type == "e" else _plain(value, epoch)
+
+        stored = sheet._cells.stored_columns(
+            area.min_row, area.max_row, area.min_col, area.max_col, convert
+        )
+        if stored is not None:
+            headers, raw_columns, styles = stored
+            budget.spend(text_chars + sum(text_length(h[0]) for h in headers if h is not None))
+            return _read_stored(sheet, area, headers, raw_columns, styles)
     rows = [
         list(row)
         for row in sheet.iter_rows(
@@ -135,9 +147,13 @@ def read_source(sheet: Worksheet, source_range: str, max_cells: int, results: Re
 
 
 def _read_stored(
-    sheet: Worksheet, area: CellRange, rows: list[dict[int, tuple[int, object, str]]]
+    sheet: Worksheet,
+    area: CellRange,
+    headers: list[tuple[object, str] | None],
+    raw_columns: list[list[Value]],
+    styles: list[set[int]],
 ) -> Source:
-    """`read_source` of a large sheet read as the file stores it (`LazyCells.stored_rows`):
+    """`read_source` of a large sheet read as the file stores it (`LazyCells.stored_columns`):
     the same columns, without making a cell of each of the sheet's millions."""
     book = cast(Workbook, sheet.parent)
     formats: dict[int, tuple[str, int]] = {}
@@ -149,33 +165,23 @@ def _read_stored(
         return formats[style]
 
     columns = []
-    for column in range(area.min_col, area.max_col + 1):
-        cells = [row.get(column) for row in rows]
-        title = cells[0]
-        if title is None or title[2] != "s" or not str(title[1]).strip():
+    for offset, (title, values, col_styles) in enumerate(
+        zip(headers, raw_columns, styles, strict=True)
+    ):
+        column = area.min_col + offset
+        if title is None or title[1] != "s" or not str(title[0]).strip():
             raise InvalidArgumentError(
                 f"Header cell {cell_name(area.min_row, column)} must contain text: the first row "
                 "of source is the header row, with one label per column."
             )
-        data = cells[1:]
-        # A position the file has no cell for is a blank cell of the default format.
-        used = {format_of(cell[0] if cell else 0) for cell in data}
+        used = {format_of(style) for style in col_styles}
         shared = used.pop() if len(used) == 1 else ("General", 0)
-        columns.append(
-            Column(str(title[1]), [_stored_value(cell, book.epoch) for cell in data], *shared)
-        )
+        columns.append(Column(str(title[0]), values, *shared))
     names = [column.name for column in columns]
     folded = [name.strip().casefold() for name in names]
     if len(set(folded)) < len(folded):
         raise InvalidArgumentError(f"Header names must be unique, got {names}.")
     return Source(sheet.title, str(area), columns, date_epoch(sheet))
-
-
-def _stored_value(cell: tuple[int, object, str] | None, epoch: dt.datetime) -> Value:
-    if cell is None:
-        return None
-    _, value, data_type = cell
-    return ExcelError(str(value)) if data_type == "e" else _plain(value, epoch)
 
 
 def _header(cell: Cell | MergedCell) -> str:

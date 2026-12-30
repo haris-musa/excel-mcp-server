@@ -8,7 +8,7 @@ cells and the hidden state of rows are loaded this way: that is all the calculat
 """
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from io import BytesIO
 from pathlib import Path
 from typing import IO, Any
@@ -17,14 +17,16 @@ from zipfile import ZipFile
 from openpyxl import Workbook
 from openpyxl.cell import Cell, MergedCell
 from openpyxl.reader.excel import ExcelReader
-from openpyxl.worksheet._reader import WorkSheetParser
+from openpyxl.worksheet._reader import DATA_TAG, DIMENSION_TAG, WorkSheetParser
+from openpyxl.worksheet.dimensions import SheetDimension
 from openpyxl.worksheet.worksheet import Worksheet
 from openpyxl.xml.constants import WORKSHEET_TYPE
+from openpyxl.xml.functions import iterparse
 
 from excel_mcp import inline_text, lazy_rows, lazy_shared
 from excel_mcp.cell_budget import CellBudget, spend_sheet
 from excel_mcp.errors import WorkbookError
-from excel_mcp.lazy_source import SheetSource, split_sheet
+from excel_mcp.lazy_source import SheetBytes, SheetSource, read_zip_member, split_sheet
 from excel_mcp.xml_quotes import double_quoted
 
 BLOCK_ROWS = 128
@@ -88,35 +90,67 @@ class LazyCells(dict[CellKey, Any]):
         for block in range(first // BLOCK_ROWS, last // BLOCK_ROWS + 1):
             self.load(block * BLOCK_ROWS)
 
-    def stored_rows(self, first: int, last: int) -> list[dict[int, tuple[int, Any, str]]] | None:
-        """Rows ``first`` to ``last`` as the file stores them: the last results of formulas, not
-        the formulas. Each row is its cells' style, value and type by column. Nothing is parsed
-        into cells, and the sheet is not changed.
+    def stored_columns(
+        self,
+        first_row: int,
+        last_row: int,
+        first_col: int,
+        last_col: int,
+        convert: Callable[[Any, str], Any] | None = None,
+    ) -> tuple[list[tuple[Any, str] | None], list[list[Any]], list[set[int]]] | None:
+        """Read ``first_row..last_row`` x ``first_col..last_col`` straight into column lists
+        without building openpyxl cells or per-row dicts: ``(headers, columns, styles)``.
 
         None where that is not what the sheet holds or means: a block of these rows was parsed
-        (it may have changed), a formula has no result, the first row has a formula, durations
+        (it may have changed), a formula has no result, the header row has a formula, durations
         are formatted (a result is not told from its format), or a row is in an unusual form.
         """
         book: Any = self.sheet.parent
         source = self.source
         if book._timedelta_formats or any(
-            block in self.loaded for block in range(first // BLOCK_ROWS, last // BLOCK_ROWS + 1)
+            block in self.loaded
+            for block in range(first_row // BLOCK_ROWS, last_row // BLOCK_ROWS + 1)
         ):
             return None
         reading = lazy_rows.Reading(self.strings, {}, book._date_formats, set(), book.epoch, True)
-        rows: list[dict[int, tuple[int, Any, str]]] = [{} for _ in range(last - first + 1)]
-        found = source.between(first, last)
-        for number, (start, stop) in zip(
-            source.row_numbers[found], source.spans[found], strict=True
-        ):
-            xml = source.data[start:stop]
-            if _UNCALCULATED.search(xml) or (number == first and b"<f" in xml):
+        width = last_col - first_col + 1
+        data_rows = last_row - first_row
+        headers: list[tuple[Any, str] | None] = [None] * width
+        columns: list[list[Any]] = [[None] * data_rows for _ in range(width)]
+        styles: list[set[int]] = [set() for _ in range(width)]
+        present = [0] * width
+        intern: dict[str, str] = {}
+        found = source.between(first_row, last_row)
+        offsets = source.offsets
+        data = source.data
+        for index in range(found.start, found.stop):
+            number = source.row_numbers[index]
+            xml = data[offsets[index] : offsets[index + 1]]
+            if _UNCALCULATED.search(xml) or (number == first_row and b"<f" in xml):
                 return None
             parsed = lazy_rows.read(xml, reading)
             if parsed is None:
                 return None
-            rows[number - first] = {c: (s, v, t) for c, s, v, t in parsed[1]}
-        return rows
+            if number == first_row:
+                for col, _, value, data_type in parsed[1]:
+                    if first_col <= col <= last_col:
+                        headers[col - first_col] = (value, data_type)
+            else:
+                row_idx = number - first_row - 1
+                for col, style, value, data_type in parsed[1]:
+                    if first_col <= col <= last_col:
+                        col_idx = col - first_col
+                        styles[col_idx].add(style)
+                        present[col_idx] += 1
+                        if isinstance(value, str):
+                            value = intern.setdefault(value, value)
+                        columns[col_idx][row_idx] = (
+                            convert(value, data_type) if convert is not None else value
+                        )
+        for col_idx in range(width):
+            if present[col_idx] < data_rows:
+                styles[col_idx].add(0)
+        return headers, columns, styles
 
     def count(self) -> int:
         """The number of cells, without parsing any."""
@@ -270,7 +304,7 @@ class LazyCells(dict[CellKey, Any]):
         first, last = block * BLOCK_ROWS, (block + 1) * BLOCK_ROWS - 1
         self._parse(self.source.spans[self.source.between(first, last)])
 
-    def _parse(self, spans: list[tuple[int, int]]) -> None:
+    def _parse(self, spans: Sequence[tuple[int, int]]) -> None:
         """Parse rows: those in the usual forms as text, the others with openpyxl's parser."""
         data = self.source.data
         # The rows and their cells, counted before they are parsed as `spend_sheet` counts a sheet.
@@ -336,8 +370,8 @@ class LazyCells(dict[CellKey, Any]):
         self.keep(cell)
 
 
-Parts = dict[str, tuple[bytes, SheetSource | None]]
-Splitter = Callable[[bytes], tuple[bytes, SheetSource] | None]
+Parts = dict[str, tuple[SheetBytes, SheetSource | None]]
+Splitter = Callable[[SheetBytes], tuple[bytes, SheetSource] | None]
 
 
 class _SheetArchive(ZipFile):
@@ -363,8 +397,7 @@ class _SheetArchive(ZipFile):
     def open(self, name: Any, mode: Any = "r", pwd: Any = None, **options: Any) -> IO[bytes]:
         name = getattr(name, "filename", name)
         if name not in self.parts:
-            with super().open(name, mode, pwd, **options) as part:
-                data = part.read()
+            data = read_zip_member(self, name, mode, pwd, **options)
             if name not in self.sheet_parts:
                 return BytesIO(data)
             data = double_quoted(data)
@@ -440,6 +473,22 @@ def cell_count(sheet: Worksheet) -> int:
     """The number of cells a sheet has, which loading a lazy sheet's rows must not."""
     cells = sheet._cells
     return cells.count() if isinstance(cells, LazyCells) else len(cells)
+
+
+def install_fast_dimensions() -> None:
+    """Stop openpyxl's dimension scan at ``<sheetData>``'s start tag instead of parsing all rows."""
+    WorkSheetParser.parse_dimensions = _parse_dimensions  # pyright: ignore[reportAttributeAccessIssue]
+
+
+def _parse_dimensions(self: WorkSheetParser) -> Any:
+    for _event, element in iterparse(self.source, events=("start",)):
+        if element.tag == DIMENSION_TAG:
+            dim = SheetDimension.from_tree(element)
+            return dim.boundaries if dim is not None else None
+        if element.tag == DATA_TAG:
+            break
+        element.clear()
+    return None
 
 
 def extent(sheet: Worksheet) -> tuple[int, int]:

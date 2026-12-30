@@ -121,7 +121,7 @@ def _rule_extensions(block: str, namespaces: dict[str, str]) -> dict[tuple[str, 
     return found
 
 
-def _marks(data: bytes, sheet: Worksheet) -> list[CellMark]:
+def _marks(data: bytes | bytearray, sheet: Worksheet) -> list[CellMark]:
     marks = []
     for found in _MARKED_CELL.finditer(data):
         values = attributes(found.group(0).decode("utf-8"))

@@ -12,7 +12,8 @@ formulas, as Excel splits it.
 """
 
 import re
-from collections.abc import Callable
+from array import array
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from functools import lru_cache
 from html import unescape
@@ -24,7 +25,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.formulas import storable_formula
 from excel_mcp.lazy_shared import SharedMaster
-from excel_mcp.lazy_source import SheetSource
+from excel_mcp.lazy_source import SheetBytes, SheetSource, offset_array
 from excel_mcp.lazy_workbook import CellKey, LazyCells
 from excel_mcp.package.lines import LineEdit
 from excel_mcp.refs import parse_range
@@ -39,7 +40,7 @@ _CELL_REF = re.compile(rb'<c\b[^>]*?\br="([A-Z]+)(\d+)"')
 _STYLE = re.compile(rb' s="(\d+)"')
 _SPANS = re.compile(rb' spans="[^"]*"')
 
-Row = tuple[int, bytes]
+Row = tuple[int, SheetBytes]
 
 
 def unshare(cells: LazyCells, host: str, rewriter: ReferenceRewriter, edit: LineEdit) -> None:
@@ -88,6 +89,8 @@ def rewrite_formulas(
     those that stay as they are (a copy of a sheet writes them all).
     """
     source = cells.source
+    if b"<f" not in source.data and not source.masters:
+        return
     cache: dict[str, str] = {}
 
     def rewrite(text: str) -> str:
@@ -105,14 +108,16 @@ def rewrite_formulas(
             return match[0]
         return b"<f%b>%b</f>" % (match[1], escape(moved).encode())
 
-    rows: list[Row] = []
-    for number, (start, stop) in zip(source.row_numbers, source.spans, strict=True):
-        row = source.data[start:stop]
-        if b"<f" in row and not cells.is_loaded(number):
-            row = _FORMULA.sub(replace_formula, row)
-        rows.append((number, row))
+    def rows() -> Iterable[Row]:
+        data = source.data
+        for number, (start, stop) in zip(source.row_numbers, source.spans, strict=True):
+            row = data[start:stop]
+            if data.find(b"<f", start, stop) >= 0 and not cells.is_loaded(number):
+                row = _FORMULA.sub(replace_formula, row)
+            yield number, row
+
     masters = {group: replace(m, text=rewrite(m.text)) for group, m in source.masters.items()}
-    cells.source = _assembled(source, rows, masters, source.hidden_rows)
+    cells.source = _assembled(source, rows(), masters, source.hidden_rows)
 
 
 def move_lines(
@@ -128,37 +133,57 @@ def move_lines(
     cell and of the one on its other side.
     """
     source = cells.source
-    rows: list[Row] = []
     hidden = source.hidden_rows
     parsed = cells.parsed_rows()
     if edit.axis == "rows":
         move_row = _row_mover(edit)
-        for number, (start, stop) in zip(source.row_numbers, source.spans, strict=True):
-            if (index := edit.index(number)) is not None and not cells.is_loaded(number):
-                rows.append((index, move_row(source.data[start:stop], index - number)))
+
+        def row_iter() -> Iterable[Row]:
+            data = source.data
+            for number, (start, stop) in zip(source.row_numbers, source.spans, strict=True):
+                if (index := edit.index(number)) is not None and not cells.is_loaded(number):
+                    yield index, move_row(data[start:stop], index - number)
+
         hidden = [index for row in hidden if (index := edit.index(row)) is not None]
         parsed = [span for first, last in parsed if (span := edit.span(first, last))]
     else:
         move_cells = _column_mover(edit, inherit)
-        for number, (start, stop) in zip(source.row_numbers, source.spans, strict=True):
-            if not cells.is_loaded(number):
-                rows.append((number, move_cells(source.data[start:stop])))
-    cells.replace(moved, _assembled(source, rows, _moved_masters(source, edit), hidden), parsed)
+
+        def row_iter() -> Iterable[Row]:
+            data = source.data
+            for number, (start, stop) in zip(source.row_numbers, source.spans, strict=True):
+                if not cells.is_loaded(number):
+                    yield number, move_cells(data[start:stop])
+
+    cells.replace(
+        moved, _assembled(source, row_iter(), _moved_masters(source, edit), hidden), parsed
+    )
 
 
 def copied(cells: LazyCells, sheet: Worksheet) -> LazyCells:
     """The cells of a copy of a sheet: the rows that are not parsed are shared with the original,
     which keeps the cells that are parsed."""
     source = cells.source
-    rows = [
-        (number, source.data[start:stop])
-        for number, (start, stop) in zip(source.row_numbers, source.spans, strict=True)
-        if not cells.is_loaded(number)
-    ]
     masters = dict(source.masters)
+    if not cells.loaded:
+        cloned = SheetSource(
+            source.data,
+            source.root,
+            source.row_numbers,
+            source.offsets,
+            list(source.hidden_rows),
+            masters,
+        )
+    else:
+        rows = (
+            (number, source.data[start:stop])
+            for number, (start, stop) in zip(source.row_numbers, source.spans, strict=True)
+            if not cells.is_loaded(number)
+        )
+        cloned = _assembled(source, rows, masters, source.hidden_rows)
     return LazyCells(
         sheet,
-        _assembled(source, rows, masters, source.hidden_rows),
+        cloned,
         cells.strings,
         cells.budget,
         rich_text=cells.rich_text,
@@ -187,28 +212,28 @@ def _ref_mover(edit: LineEdit) -> Callable[[re.Match[bytes]], bytes]:
     return move
 
 
-def _row_mover(edit: LineEdit) -> Callable[[bytes, int], bytes]:
+def _row_mover(edit: LineEdit) -> Callable[[SheetBytes, int], SheetBytes]:
     """A function that moves a row of XML down by some rows: its number, its cells, and the
     range of a shared formula it holds."""
     move_ref = _ref_mover(edit)
 
-    def move(row: bytes, delta: int) -> bytes:
+    def move(row: SheetBytes, delta: int) -> SheetBytes:
         if not delta:
             return row
-        row = _ROW_NUMBERS.sub(lambda m: m[1] + b"%d" % (int(m[2]) + delta) + m[3], row)
-        return _REF.sub(move_ref, row) if b" ref=" in row else row
+        moved = _ROW_NUMBERS.sub(lambda m: m[1] + b"%d" % (int(m[2]) + delta) + m[3], row)
+        return _REF.sub(move_ref, moved) if b" ref=" in moved else moved
 
     return move
 
 
 def _column_mover(
     edit: LineEdit, inherit: Callable[[int, int | None], int] | None
-) -> Callable[[bytes], bytes]:
+) -> Callable[[SheetBytes], SheetBytes]:
     """A function that moves the cells of a row of XML sideways: it drops those in deleted
     columns, renames the others and gives the cells inserted next to one its format."""
     move_ref = _ref_mover(edit)
 
-    def move(row: bytes) -> bytes:
+    def move(row: SheetBytes) -> SheetBytes:
         found = list(_CELLS.finditer(row))
         if not found:
             return row
@@ -256,12 +281,24 @@ def _style(cell: bytes) -> int:
 
 
 def _assembled(
-    source: SheetSource, rows: list[Row], masters: dict[str, SharedMaster], hidden: list[int]
+    source: SheetSource, rows: Iterable[Row], masters: dict[str, SharedMaster], hidden: list[int]
 ) -> SheetSource:
-    spans = []
-    offset = 0
-    for _, row in rows:
-        spans.append((offset, offset + len(row)))
-        offset += len(row)
-    data = b"".join(row for _, row in rows)
-    return SheetSource(data, source.root, [number for number, _ in rows], spans, hidden, masters)
+    numbers = array("I")
+    # Offsets can grow slightly past source.data (e.g. row numbers gaining a digit or added cells).
+    offsets = offset_array(len(source.data) * 2 + 1)
+    # Pre-size to avoid large realloc copies as the assembled XML grows.
+    capacity = len(source.data) + max(len(source.data) // 16, 1 << 16)
+    data = bytearray(capacity)
+    pos = 0
+    for number, row in rows:
+        numbers.append(number)
+        offsets.append(pos)
+        end = pos + len(row)
+        if end > len(data):
+            data.extend(bytes(end - len(data) + max(len(data) // 4, 1 << 16)))
+        data[pos:end] = row
+        pos = end
+    del data[pos:]
+    if numbers:
+        offsets.append(pos)
+    return SheetSource(data, source.root, numbers, offsets, hidden, masters)

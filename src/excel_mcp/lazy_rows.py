@@ -58,7 +58,7 @@ class Reading:
     data_only: bool
 
 
-def read(row: bytes, reading: Reading) -> tuple[int, list[Item]] | None:
+def read(row: bytes | bytearray, reading: Reading) -> tuple[int, list[Item]] | None:
     """The row number and cells of a row of XML; None if it is not in a form read here."""
     found = _ROW.search(row)
     if found is None:

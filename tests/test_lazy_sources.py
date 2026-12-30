@@ -109,10 +109,10 @@ def test_the_source_is_read_without_parsing_it_when_every_formula_has_a_result(
 
     with lazily(monkeypatch):
         book, _ = lazy_edit.load(files / "stored.xlsx", CellBudget(3_000_000))
-        assert book["Data"]._cells.stored_rows(1, RECORDS + 2) is not None
+        assert book["Data"]._cells.stored_columns(1, RECORDS + 2, 1, 7) is not None
         assert book["Data"]._cells.loaded == set()
         book, _ = lazy_edit.load(files / "calculated.xlsx", CellBudget(3_000_000))
-        assert book["Data"]._cells.stored_rows(1, RECORDS + 2) is None
+        assert book["Data"]._cells.stored_columns(1, RECORDS + 2, 1, 7) is None
 
 
 async def test_a_copy_of_a_large_sheet_is_the_copy_of_the_whole_sheet(

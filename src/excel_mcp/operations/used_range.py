@@ -8,9 +8,12 @@ parses the cells, which gives the same result.
 """
 
 import re
+from bisect import bisect_right
+from typing import cast
 
 from openpyxl.utils import column_index_from_string
 
+from excel_mcp.lazy_source import SheetBytes, offset_array
 from excel_mcp.refs import CellRange
 
 _ROW = re.compile(rb'<row r="(\d+)"')
@@ -18,29 +21,53 @@ _ROW = re.compile(rb'<row r="(\d+)"')
 _VALUE = re.compile(rb'<c r="([A-Z]+)\d+"[^>/]*>\s*(?:<f[\s>/]|<v>[^<]|<is[\s>/])')
 _EMPTY_DATA = re.compile(rb"<sheetData\s*/>")
 _EMPTY = CellRange(1, 1, 1, 1)
+_SCAN_CHUNK = 1 << 20
 
 
-def used_range_in(xml: bytes) -> CellRange | None:
+def used_range_in(xml: SheetBytes) -> CellRange | None:
     """The smallest range holding every cell with a value, or None for an unusual layout."""
     if _EMPTY_DATA.search(xml):
         return _EMPTY
     start, end = xml.find(b"<sheetData"), xml.find(b"</sheetData>")
     if start < 0 or end < start:
         return None
-    data = xml[start:end]
-    rows = [(int(match[1]), match.start()) for match in _ROW.finditer(data)]
-    numbers = [number for number, _ in rows]
-    if (
-        data.count(b"<row") != len(rows)
-        or numbers != sorted(set(numbers))
-        or data.count(b"<c ") + data.count(b"<c>") != data.count(b'<c r="')
-    ):
+    offsets = offset_array(end)
+    previous = -1
+    for match in _ROW.finditer(xml, start, end):
+        number = int(match[1])
+        if number <= previous:
+            return None
+        previous = number
+        offsets.append(match.start())
+    count = len(offsets)
+    if xml.count(b"<row", start, end) != count or xml.count(b"<c ", start, end) + xml.count(
+        b"<c>", start, end
+    ) != xml.count(b'<c r="', start, end):
         return None
-    starts = [offset for _, offset in rows] + [len(data)]
-    spans = [(rows[i][0], starts[i], starts[i + 1]) for i in range(len(rows))]
-    first = next((number for number, a, b in spans if _VALUE.search(data, a, b)), None)
+    offsets.append(end)
+    filled = (i for i in range(count) if _VALUE.search(xml, offsets[i], offsets[i + 1]))
+    first = next(filled, None)
     if first is None:
         return _EMPTY
-    last = next(number for number, a, b in reversed(spans) if _VALUE.search(data, a, b))
-    columns = {column_index_from_string(letters.decode()) for letters in set(_VALUE.findall(data))}
-    return CellRange(first, min(columns), last, max(columns))
+    last = next(
+        i for i in range(count - 1, -1, -1) if _VALUE.search(xml, offsets[i], offsets[i + 1])
+    )
+    letters: set[bytes] = set()
+    i = 0
+    while i < count:
+        pos = offsets[i]
+        j = bisect_right(offsets, pos + _SCAN_CHUNK, i + 1, count)
+        letters.update(_VALUE.findall(xml, pos, offsets[j]))
+        i = j
+    columns = {column_index_from_string(name.decode()) for name in letters}
+    return CellRange(
+        _row_number(xml, offsets[first]),
+        min(columns),
+        _row_number(xml, offsets[last]),
+        max(columns),
+    )
+
+
+def _row_number(xml: SheetBytes, start: int) -> int:
+    tag = cast(re.Match[bytes], _ROW.match(xml, start))
+    return int(tag[1])

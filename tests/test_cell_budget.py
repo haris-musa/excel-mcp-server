@@ -230,7 +230,7 @@ def test_cells_and_rows_are_numbered_by_position_when_the_file_gives_no_number()
     split = split_sheet(xml)
     assert split
     _, source = split
-    assert source.row_numbers == [1, 5, 6, 7]
+    assert list(source.row_numbers) == [1, 5, 6, 7]
     rows = [source.data[start:end].decode() for start, end in source.spans]
     assert rows[0] == '<row r="1"><c r="A1"><v>1</v></c><c r="B1"><v>2</v></c></row>'
     assert rows[1] == (

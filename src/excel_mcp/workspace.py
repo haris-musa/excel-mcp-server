@@ -44,7 +44,7 @@ from excel_mcp.errors import (
     WorkbookNotFoundError,
 )
 from excel_mcp.lazy_edit import LazyEdit
-from excel_mcp.lazy_workbook import Parts, held_cells, load_lazy
+from excel_mcp.lazy_workbook import Parts, held_cells, install_fast_dimensions, load_lazy
 from excel_mcp.package import lazy_records
 from excel_mcp.paths import BINARY_SUFFIXES, MACRO_SUFFIXES, TEMPLATE_SUFFIXES, PathPolicy
 from excel_mcp.process_lock import process_lock
@@ -78,6 +78,7 @@ class Workspace:
         shared_translator.install()
         lazy_records.install()
         xml_space.install()
+        install_fast_dimensions()
         self.paths = paths
         self.limits = limits
         self.allow_macro_workbooks = allow_macro_workbooks

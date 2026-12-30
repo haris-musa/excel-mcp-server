@@ -35,7 +35,7 @@ class Child:
 
 @dataclass(frozen=True)
 class Scan:
-    data: bytes
+    data: bytes | bytearray
     uri: str
     local: str
     namespaces: dict[str, str]
@@ -47,7 +47,7 @@ class Scan:
         return self.data[child.start : child.end].decode("utf-8")
 
 
-def scan(data: bytes, skip: str | None = None) -> Scan:
+def scan(data: bytes | bytearray, skip: str | None = None) -> Scan:
     """Locate the root element and each of its children.
 
     ``skip`` names a child (``sheetData``) to jump over instead of parsing: it can be
@@ -57,12 +57,12 @@ def scan(data: bytes, skip: str | None = None) -> Scan:
     root = _START_TAG.match(data, first.start()) if first else None
     closing = data.rfind(f"</{skip}>".encode()) if skip else -1
     if root is None or closing < 0:
-        return _scan(data, data, 0)
+        return _scan(data, bytes(data) if isinstance(data, bytearray) else data, 0)
     tail = closing + len(skip or "") + 3
-    return _scan(data, data[: root.end()] + data[tail:], tail - root.end())
+    return _scan(data, bytes(data[: root.end()]) + bytes(data[tail:]), tail - root.end())
 
 
-def _scan(data: bytes, document: bytes, shift: int) -> Scan:
+def _scan(data: bytes | bytearray, document: bytes, shift: int) -> Scan:
     parser = expat.ParserCreate(namespace_separator=" ")
     namespaces: dict[str, str] = {}
     children: list[Child] = []

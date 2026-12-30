@@ -3,10 +3,13 @@
 import io
 import posixpath
 import re
+import shutil
 import zipfile
 from collections.abc import Callable
+from copy import copy
 from dataclasses import dataclass
 from itertools import count
+from typing import IO
 from xml.sax.saxutils import quoteattr
 
 from excel_mcp.errors import WorkbookError
@@ -17,6 +20,9 @@ TYPES_NS = "http://schemas.openxmlformats.org/package/2006/content-types"
 REL_BASE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
 CONTENT_TYPES = "[Content_Types].xml"
 XML_DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+_STREAM_CHUNK = 1 << 18
+
+Writer = Callable[[IO[bytes]], None]
 
 
 @dataclass
@@ -150,7 +156,7 @@ class Package:
     def __init__(self, data: bytes) -> None:
         self._source = zipfile.ZipFile(io.BytesIO(data))
         self._source_names = set(self._source.namelist())
-        self._changes: dict[str, bytes] = {}
+        self._changes: dict[str, bytes | Writer] = {}
         self._rels: dict[str, list[Rel]] = {}
         self.content_types = ContentTypes(self.read(CONTENT_TYPES))
 
@@ -161,12 +167,21 @@ class Package:
         return name in self._changes or name in self._source_names
 
     def read(self, name: str) -> bytes:
-        if name in self._changes:
-            return self._changes[name]
-        return self._source.read(name)
+        content = self._changes.get(name)
+        if content is None:
+            return self._source.read(name)
+        if isinstance(content, bytes):
+            return content
+        stream = io.BytesIO()
+        content(stream)
+        return stream.getvalue()
 
     def write(self, name: str, data: bytes) -> None:
         self._changes[name] = data
+
+    def write_stream(self, name: str, writer: Writer) -> None:
+        """Replace or add ``name`` by streaming its bytes directly into the output zip."""
+        self._changes[name] = writer
 
     def rels(self, part: str) -> list[Rel]:
         """The relationships of a part, as a list that is saved when the package is."""
@@ -196,13 +211,24 @@ class Package:
         self._changes[CONTENT_TYPES] = self.content_types.to_bytes()
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as target:
-            for name in self._source.namelist():
-                content = self._changes.get(name)
-                if content is None:
-                    target.writestr(self._source.getinfo(name), self._source.read(name))
-                elif content:
-                    target.writestr(name, content)
+            for info in self._source.infolist():
+                content = self._changes.get(info.filename)
+                if content is not None:
+                    _add(target, info.filename, content)
+                else:
+                    with self._source.open(info) as part, target.open(copy(info), "w") as copied:
+                        shutil.copyfileobj(part, copied, _STREAM_CHUNK)
             for name, content in self._changes.items():
-                if content and name not in self._source_names:
-                    target.writestr(name, content)
+                if name not in self._source_names:
+                    _add(target, name, content)
         return output.getvalue()
+
+
+def _add(target: zipfile.ZipFile, name: str, content: bytes | Writer) -> None:
+    """Add a part; empty content is a removed part."""
+    if isinstance(content, bytes):
+        if content:
+            target.writestr(name, content)
+        return
+    with target.open(name, "w", force_zip64=True) as stream:
+        content(stream)
