@@ -36,6 +36,8 @@ def fill_range(
     ``stop`` fills as far as the stop value allows. Returns the range filled.
     """
     down = direction == "down"
+    if series != "copy" and not math.isfinite(step):
+        raise InvalidArgumentError("A series step is a finite number.")
     if series == "copy":
         return _copy_fill(sheet, area, down, max_cells)
     if area.size == 1:
@@ -109,8 +111,17 @@ def _extend(
     count = len(_values(seed.value, series, step, unit, max_cells + 1, limit))
     if count > max_cells:
         raise InvalidArgumentError(f"The series would fill more than {max_cells:,} cells.")
-    last_row = min(area.min_row + count - 1, MAX_ROW) if down else area.min_row
-    last_col = area.min_col if down else min(area.min_col + count - 1, MAX_COLUMN)
+    if count < 2:
+        raise InvalidArgumentError(
+            "The stop value leaves nothing to fill: it is already reached or passed "
+            "by the seed cell in the direction of the step."
+        )
+    if down and area.min_row + count - 1 > MAX_ROW:
+        raise InvalidArgumentError("The series would run past the last row of the sheet.")
+    if not down and area.min_col + count - 1 > MAX_COLUMN:
+        raise InvalidArgumentError("The series would run past the last column of the sheet.")
+    last_row = area.min_row + count - 1 if down else area.min_row
+    last_col = area.min_col if down else area.min_col + count - 1
     return CellRange(area.min_row, area.min_col, last_row, last_col)
 
 
