@@ -293,6 +293,18 @@ async def test_series_right_and_single_cell_with_stop(call: ToolCall, book: Path
     assert [data(book).cell(1, col).value for col in range(8, 13)] == [10, 12, 14, 16, None]
 
 
+@pytest.mark.parametrize(
+    ("start", "direction", "expected"),
+    [("A1048575", "down", "A1048575:A1048576"), ("XFC1", "right", "XFC1:XFD1")],
+)
+async def test_a_series_ends_at_the_edge_of_the_sheet(
+    call: ToolCall, book: Path, start: str, direction: str, expected: str
+) -> None:
+    await call("write_range", **BOOK, at=start, rows=[[1]])
+    filled = await fill(call, start, direction=direction, series="linear", stop=5)
+    assert filled["range"] == expected
+
+
 async def test_single_cell_growth_and_date_series_stop_before_overflow(
     call: ToolCall, book: Path
 ) -> None:
@@ -377,6 +389,11 @@ async def test_float_overflow_series_returns_clear_error(
         ("H1:H3", {"direction": "down", "series": "linear", "stop": "x"}, "stop is a number"),
         ("H1:J1", {"direction": "right", "series": "date", "stop": "soon"}, "stop is a date"),
         ("H1:H3", {"direction": "down", "text_qualifier": "'"}, "does not use text_qualifier"),
+        ("H1", {"direction": "down", "series": "linear", "stop": 0}, "Nothing to fill"),
+        ("H1", {"direction": "down", "series": "linear", "stop": 1}, "Nothing to fill"),
+        ("H1", {"direction": "down", "series": "linear", "step": -1, "stop": 5}, "Nothing to fill"),
+        ("H1:H3", {"direction": "down", "series": "date", "step": "NaN"}, "finite number"),
+        ("H1:H3", {"direction": "down", "series": "date", "step": "Infinity"}, "finite number"),
     ],
 )
 async def test_invalid_fills_are_rejected(

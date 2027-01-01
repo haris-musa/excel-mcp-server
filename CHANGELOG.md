@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A series filled from one cell says there is nothing to fill when the cell is already past the stop or at
+  the edge of the sheet, and a step that is not a finite number is refused with a clear message.
+
 ## [2.6.6] - 2026-12-30
 
 ### Security
