@@ -18,11 +18,6 @@
   <a href="https://trendshift.io/repositories/13975" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/13975" alt="haris-musa%2Fexcel-mcp-server | Trendshift" width="250" height="55"/></a>
 </p>
 
-<p align="center">
-  <b>Sponsor:</b> <a href="https://browser302.com/?ref=excel_mcp"><b>Browser302</b></a>: cloud browsers for AI agents, with a remote MCP server.<br>
-  <sub>Paid placement. The maintainer earns a commission on sign-ups through this link.</sub>
-</p>
-
 # Excel MCP Server
 
 An open-source [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets
@@ -32,6 +27,19 @@ Excel**, and runs on Windows, macOS and Linux.
 
 **Install and try it at [excelmcpserver.com](https://excelmcpserver.com)**, or see
 [Quick start](#quick-start) below.
+
+## Sponsor
+
+<table>
+  <tr>
+    <td width="25%" align="center" valign="middle">
+      <a href="https://browser302.com/?ref=excel_mcp"><img src="https://browser302.com/favicon-192x192.png" alt="Browser302" width="80"></a>
+    </td>
+    <td valign="middle">
+      <a href="https://browser302.com/?ref=excel_mcp"><b>Browser302</b></a> runs cloud browsers for AI agents. Connect Claude, Cursor or another MCP client to its remote MCP server, and your agent can work on the web while Excel MCP Server handles the spreadsheets.
+    </td>
+  </tr>
+</table>
 
 ## Features
 
