@@ -43,7 +43,7 @@ def column(path: Path, letter: str) -> list[object]:
 
 def stored(path: Path, cell: str) -> str:
     """The cell's XML."""
-    found = re.search(rf'<c r="{cell}"[^>]*?(?:/>|>.*?</c>)', text(read_parts(path), SHEET))
+    found = re.search(rf'<c r="{cell}"[^>]*?(?:/>|>.*?</c>)', text(read_parts(path), SHEET), re.S)
     assert found
     return found[0]
 
@@ -114,31 +114,33 @@ def put_cells(path: Path, *cells: str) -> None:
     write_parts(path, parts)
 
 
+@pytest.mark.parametrize("gap", ["", "\n  "], ids=["as_excel", "indented"])
 async def test_an_edit_elsewhere_keeps_text_results(
-    call: ToolCall, save: Callable[..., Path], monkeypatch: pytest.MonkeyPatch
+    call: ToolCall, save: Callable[..., Path], monkeypatch: pytest.MonkeyPatch, gap: str
 ) -> None:
     path = save(lambda sheet: None)
     kinds = [
-        ('"a"&amp;"b"', ' t="str"', "ab"),
-        ("1=1", ' t="b"', "1"),
-        ("1/0", ' t="e"', "#DIV/0!"),
-        ("1+1", "", "2"),
-        ('""', ' t="str"', ""),
+        ('"a"&amp;"b"', ' t="str"', "<v>ab</v>"),
+        ("1=1", ' t="b"', "<v>1</v>"),
+        ("1/0", ' t="e"', "<v>#DIV/0!</v>"),
+        ("1+1", "", "<v>2</v>"),
+        ('""', ' t="str"', "<v></v>"),
+        ('" a"', ' t="str"', '<v xml:space="preserve"> a</v>'),
     ]
     cells = [
-        f'<c r="A{row}"{kind}><f>{formula}</f><v>{value}</v></c>'
+        f'<c r="A{row}"{kind}>{gap}<f>{formula}</f>{gap}{value}{gap}</c>'
         for row, (formula, kind, value) in enumerate(kinds * 2, start=1)
     ]
     put_cells(path, *cells)
-    expected = [["ab"], [True], ["#DIV/0!"], [2], [""]] * 2
-    assert (await call("read_range", **BOOK, range="A1:A10"))["values"] == expected
+    expected = [["ab"], [True], ["#DIV/0!"], [2], [""], [" a"]] * 2
+    assert (await call("read_range", **BOOK, range="A1:A12"))["values"] == expected
 
     with lazily(monkeypatch):
         await call("write_range", **BOOK, at="C1", rows=[["note"]])
-        assert stored(path, "A6") == '<c r="A6"><f>"a"&amp;"b"</f></c>'
-        assert (await call("read_range", **BOOK, range="A1:A10"))["values"] == expected
-        await call("copy_range", **BOOK, range="A6:A10", at="D6", paste="values")
-        assert column(path, "D")[5:] == ["ab", True, "#DIV/0!", 2, None]
+        assert re.sub(r"\s+<", "<", stored(path, "A7")) == '<c r="A7"><f>"a"&amp;"b"</f></c>'
+        assert (await call("read_range", **BOOK, range="A1:A12"))["values"] == expected
+        await call("copy_range", **BOOK, range="A7:A12", at="D7", paste="values")
+        assert column(path, "D")[6:] == ["ab", True, "#DIV/0!", 2, None, " a"]
 
 
 @pytest.mark.parametrize("unusual", [False, True], ids=["as_text", "by_openpyxl"])
@@ -207,8 +209,10 @@ async def test_an_array_formula_that_cannot_be_calculated_is_reported(
 ) -> None:
     def fill(sheet: Worksheet) -> None:
         sheet["C1"] = ArrayFormula("C1:C4", '=CUBEVALUE("x")')
+        sheet["D1"] = "=C2+10"
 
     save(fill)
+    assert "D1" in (await call("read_range", **BOOK, range="D1"))["uncalculated"]
     assert list((await call("read_range", **BOOK, range="C2:C4"))["uncalculated"]) == [
         "C2",
         "C3",
@@ -226,6 +230,73 @@ async def test_pasting_values_of_a_part_of_an_array_formula(
     sheet = load_workbook(path)["Data"]
     assert [[cell.value for cell in row] for row in sheet["H1:I2"]] == [[6, 3.5], [8, "#N/A"]]
     assert sheet["I2"].data_type == "e"
+
+
+async def test_cells_missing_beside_stored_results_of_an_array_formula(
+    call: ToolCall, save: Callable[..., Path]
+) -> None:
+    """Earlier versions stored no result for a text without characters in such a cell."""
+    path = save(lambda sheet: None)
+    formula = '<f t="array" ref="A1:A4">IF(ROW(A1:A4)=2,"",ROW(A1:A4))</f>'
+    put_cells(path, f'<c r="A1">{formula}<v>1</v></c>', "", "", '<c r="A4"><v>4</v></c>')
+    assert (await call("read_range", **BOOK, range="A1:A4"))["values"] == [[1], [""], [3], [4]]
+
+
+async def test_a_pivot_table_of_cells_of_an_array_formula(
+    call: ToolCall, save: Callable[..., Path]
+) -> None:
+    def fill(sheet: Worksheet) -> None:
+        sheet["A1"] = ArrayFormula("A1:A4", '="k"')
+        sheet["B2"], sheet["B3"], sheet["B4"] = 1, 2, 3
+        sheet["A2"], sheet["B2"] = "Key", "Value"
+
+    path = save(fill)
+    fields = {"row_fields": ["Key"], "value_fields": [{"field": "Value"}]}
+    arguments = {"source": "A2:B4", "at": "E1", **fields}
+    await call("create_pivot_table", **BOOK, **arguments)
+    assert "k" in column(path, "E")
+
+
+async def test_calculated_text_counts_against_the_limit_of_a_call(
+    files: Path, save: Callable[..., Path]
+) -> None:
+    from mcp import Client
+
+    save(lambda sheet: sheet.__setitem__("A1", ArrayFormula("A1:A3", '=REPT("x",500)')))
+    async with Client(server_for([files], limits=Limits(max_cells=3))) as client:
+        arguments = {**BOOK, "range": "A2:A3", "at": "C1", "paste": "values"}
+        result = await client.call_tool("copy_range", arguments)
+    assert result.is_error
+    assert "more than 768 characters of text" in str(result.content)
+
+
+async def test_overlapping_array_formulas_are_refused(
+    call_error: ToolCall, save: Callable[..., Path]
+) -> None:
+    def fill(sheet: Worksheet) -> None:
+        for row in range(1, 4):
+            sheet.cell(row, 1, ArrayFormula("A1:A9", "=1"))
+
+    save(fill)
+    assert "overlap" in await call_error("read_range", **BOOK, range="A1:A9")
+
+
+async def test_rows_with_a_part_of_an_array_formula_do_not_move(
+    call_error: ToolCall, save: Callable[..., Path]
+) -> None:
+    def fill(sheet: Worksheet) -> None:
+        for row in (["k", "j", "v"], [None, None, 20], [None, None, 21], [None, None, 40]):
+            sheet.append(row)
+        sheet["A2"] = ArrayFormula("A2:B4", "={1,2;1,2;1,4}")
+
+    path = save(fill)
+    before = path.read_bytes()
+    transform = {"operation": "remove_duplicates", "columns": ["j"]}
+    error = await call_error("transform_range", **BOOK, range="B1:C4", transform=transform)
+    assert "the array formula in A2:B4" in error
+    error = await call_error("sort_range", **BOOK, range="B1:C4", sort_by=[{"column": "j"}])
+    assert "the array formula in A2:B4" in error
+    assert path.read_bytes() == before
 
 
 # -- dates that Python has no date for -----------------------------------------------------
@@ -310,3 +381,18 @@ async def test_the_first_day_of_1904_as_stored(call: ToolCall, save: Callable[..
 
     save(fill)
     assert (await call("read_range", **BOOK))["values"] == [["00:00:00", "12:00:00", "12:00:00"]]
+
+
+async def test_filtering_for_the_first_day_of_1904(
+    call: ToolCall, save: Callable[..., Path]
+) -> None:
+    def fill(sheet: Worksheet) -> None:
+        for row, value in enumerate(["Day", 0, 1, "=0"], start=1):
+            sheet.cell(row, 1, value).number_format = "yyyy-mm-dd"
+
+    path = save(fill, mac=True)
+    criteria = {"column": "Day", "type": "values", "values": ["1904-01-01"]}
+    layout = {"auto_filter": {"range": "A1:A4", "filters": [criteria]}}
+    await call("set_sheet_layout", **BOOK, layout=layout)
+    rows = load_workbook(path)["Data"].row_dimensions
+    assert [rows[row].hidden for row in (2, 3, 4)] == [False, True, False]

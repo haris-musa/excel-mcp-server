@@ -7,18 +7,17 @@ from typing import cast
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import Cell, MergedCell
-from openpyxl.utils.datetime import MAC_EPOCH, to_excel
+from openpyxl.utils.datetime import MAC_EPOCH
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 from pydantic import BaseModel
 
-from excel_mcp.calc.numberformat import shows_date
 from excel_mcp.config import Limits
-from excel_mcp.date_cells import Moment
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.lazy_source import read_zip_member
 from excel_mcp.lazy_workbook import LazyCells, held_cells
+from excel_mcp.operations.comparison import with_day
 from excel_mcp.operations.date_width import FITTED_WIDTHS, widen_for_dates
 from excel_mcp.operations.hyperlinks import Link, set_link
 from excel_mcp.operations.spill import spill_formulas
@@ -112,7 +111,7 @@ def used_range(sheet: Worksheet) -> CellRange:
 def streamed_cells(sheet: ReadOnlyWorksheet) -> Iterator[tuple[int, int, object]]:
     """Cells that hold a value as (row, column, value), row by row, in constant memory."""
     if isinstance(sheet, BinaryWorksheet):
-        yield from sheet.stored_values()
+        yield from ((cell.row, cell.column, cell.value) for cell in sheet.stored_cells())
         return
     # A wrong <dimension> in the file would otherwise cut the pass short.
     sheet.reset_dimensions()
@@ -169,22 +168,10 @@ def read_window(ref: str | None, used_range: Callable[[], CellRange]) -> CellRan
     return parse_clamped_range(ref, used_range)
 
 
-def dated(moment: Moment | float, number_format: str, epoch: dt.datetime) -> CellValue:
-    """What a serial number stands for, as JSON. Number 0 is a day in the 1904 date system, where
-    openpyxl reads a time without a date; the cell's format tells whether it shows the day."""
-    if (
-        isinstance(moment, dt.time)
-        and epoch == MAC_EPOCH
-        and shows_date(float(to_excel(moment)), number_format)
-    ):
-        return to_json(dt.datetime.combine(epoch, moment))
-    return to_json(moment)
-
-
 def _shown(cell: Cell | MergedCell | BinaryCell, epoch: dt.datetime) -> CellValue:
     """A cell as JSON: dates as the cell shows them, formulas as they are typed."""
     if isinstance(cell.value, dt.time) and epoch == MAC_EPOCH:
-        return dated(cell.value, cell.number_format or "General", epoch)
+        return to_json(with_day(cell.value, cell.number_format or "General", epoch))
     value = to_json(cell.value)
     if cell.data_type == "f" and isinstance(value, str) and value.startswith("="):
         return display_formula(value)
@@ -197,6 +184,10 @@ def _shown_cells(sheet: ReadOnlyWorksheet) -> Iterator[tuple[int, int, CellValue
     if workbook.data_only and workbook.epoch != MAC_EPOCH:  # the values alone tell everything
         for row_number, col_number, value in streamed_cells(sheet):
             yield row_number, col_number, to_json(value)
+        return
+    if isinstance(sheet, BinaryWorksheet):
+        for cell in sheet.stored_cells():
+            yield cell.row, cell.column, _shown(cell, workbook.epoch)
         return
     sheet.reset_dimensions()
     for row_number, row in enumerate(sheet.iter_rows(max_row=MAX_ROW), start=1):

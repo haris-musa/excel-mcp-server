@@ -36,7 +36,7 @@ _ATTRIBUTED_ROW = re.compile(rb"<row\b[^>]*\s(?!r=|spans=|[\w.-]+:)[\w.-]+=[^>]*
 _NEEDS_PARSER = re.compile(rb"<[^\s<>/:]++:(?:row|c|f)[\s/>]|<f\b[^<>&]*+(?:&|>[^<]*+<!)")
 # An array formula over several cells that is not followed by a result.
 _UNCALCULATED_ARRAY = re.compile(
-    rb'<f\b(?=[^<>]*\bt="array")[^<>]*\bref="(\w+:\w+)"[^<>]*>[^<]*</f>(?!<v>[^<])'
+    rb'<f\b(?=[^<>]*\bt="array")[^<>]*\bref="(\w+:\w+)"[^<>]*>[^<]*</f>(?!\s*<v\b[^>/]*>[^<])'
 )
 _ROOT = re.compile(rb'<worksheet\b[^<>]*?\bxmlns="([^"]+)"[^<>]*>')
 _SCAN_CHUNK = 1 << 20

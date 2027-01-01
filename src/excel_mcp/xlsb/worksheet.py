@@ -90,12 +90,12 @@ class BinaryWorksheet(ReadOnlyWorksheet):
             if source.read(len(_BEGIN_SHEET)) != _BEGIN_SHEET:
                 raise DamagedError(f"sheet {self.title!r} is not in the binary format")
 
-    def stored_values(self) -> Iterator[tuple[int, int, object]]:
-        """The cells that hold a value as (row, column, value), without filling the gaps."""
+    def stored_cells(self) -> Iterator[BinaryCell]:
+        """The cells that hold a value, without filling the gaps."""
         for _, cells in self._rows(1, MAX_ROW):
             for cell in cells:
                 if cell.value is not None:
-                    yield cell.row, cell.column, cell.value
+                    yield cell
 
     def _cells_by_row(
         self,

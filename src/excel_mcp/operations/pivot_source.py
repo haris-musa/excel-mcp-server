@@ -90,7 +90,8 @@ class Source:
 
 
 def read_source(sheet: Worksheet, source_range: str, max_cells: int, results: Results) -> Source:
-    """Read the block; ``results`` gives the results of its formulas (when it has any)."""
+    """Read the block; ``results`` gives the results of its formulas (read when a cell may have
+    one)."""
     area = parse_range(source_range)
     if area.size > max_cells:
         raise LimitExceededError(
@@ -137,7 +138,7 @@ def read_source(sheet: Worksheet, source_range: str, max_cells: int, results: Re
     if len(set(folded)) < len(folded):
         raise InvalidArgumentError(f"Header names must be unique, got {names}.")
     calculated: FormulaResults = {}
-    if any(cell.data_type == "f" for row in rows[1:] for cell in row):
+    if any(has_result(cell) for row in rows[1:] for cell in row):
         calculated = results(sheet, area)
     columns = [
         _column(name, [row[index] for row in rows[1:]], calculated, date_epoch(sheet))

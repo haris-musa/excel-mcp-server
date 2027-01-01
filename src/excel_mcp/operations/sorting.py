@@ -20,6 +20,7 @@ from excel_mcp.formulas import storable_formula
 from excel_mcp.inputs import InputModel
 from excel_mcp.operations.columns import find_column
 from excel_mcp.operations.comparison import date_epoch
+from excel_mcp.package.arrays import legacy_ranges
 from excel_mcp.refs import CellRange, parse_range
 from excel_mcp.shared_translator import SharedTranslator
 from excel_mcp.text_budget import TextBudget
@@ -75,6 +76,7 @@ def sort_range(
     if first_row >= area.max_row:
         raise InvalidArgumentError(f"{area} has fewer than two rows to sort.")
     visible = []
+    reject_array_parts(sheet, area)
     for row in range(first_row, area.max_row + 1):
         dimension = sheet.row_dimensions.get(row)
         if dimension is None or not dimension.hidden:
@@ -176,6 +178,15 @@ def _text_key(text: str) -> tuple[object, ...]:
     # would, in a string rather than an object per character.
     base = "".join(("1" if c.isalnum() else "0") + c for c in kept if not unicodedata.combining(c))
     return base, kept, len(decomposed) - len(kept)
+
+
+def reject_array_parts(sheet: Worksheet, area: CellRange) -> None:
+    """Refuse to move rows of cells that an array formula fills, as Excel does."""
+    for array in legacy_ranges(sheet):
+        if area.overlaps(array):
+            raise InvalidArgumentError(
+                f"{area} has cells of the array formula in {array}, which only move together."
+            )
 
 
 def _array_error(origin: str) -> InvalidArgumentError:

@@ -52,10 +52,11 @@ _ROW_NUMBER = re.compile(rb'\br="(\d+)"')
 _DIMENSION = re.compile(rb'<dimension\s+ref="[^"]*"\s*/>')
 _CELL_COLUMN = re.compile(rb'<c\b[^>]*?\br="([A-Z]+)\d')
 # What a formula stored as its result when Excel last calculated it, which an edit makes stale.
-_RESULT = re.compile(rb"(</f>|<f\b[^>]*/>)(?:<v>[^<]*</v>|<v\s*/>)")
+_VALUE = rb"(?:<v\b[^>]*/>|<v\b[^>]*>[^<]*</v>)"
+_RESULT = re.compile(rb"(</f>|<f\b[^>]*/>)\s*" + _VALUE)
 # The type of that result, which would mean nothing without it.
 _RESULT_TYPE = re.compile(
-    rb' t="\w+"(?=[^<>]*>(?:<f\b[^>]*/>|<f\b[^>]*>[^<]*</f>)(?:<v>[^<]*</v>|<v\s*/>|</c>))'
+    rb' t="\w+"(?=[^<>]*>\s*(?:<f\b[^>]*/>|<f\b[^>]*>[^<]*</f>)\s*(?:' + _VALUE + rb"|</c>))"
 )
 
 

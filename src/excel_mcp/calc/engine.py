@@ -208,16 +208,19 @@ class Engine:
             raise UncalculableError("a cell of an array formula that is not calculated")
         arrays = self.arrays_without_results(sheet)
         self.charge(len(arrays) // ARRAYS_PER_UNIT)
-        for array in arrays:
-            if array.contains(row, col):
-                top, left = array.min_row, array.min_col
-                anchor = sheet._cells.get((top, left))
-                if anchor is None or not isinstance(anchor.value, ArrayFormula):
-                    return None
-                self.cell_value(sheet, top, left)  # with the guards every formula has
-                grid = self.spill_of(sheet, top, left, str(anchor.value.text))
-                return self.sized(legacy_item(grid, row - top, col - left))
-        return None
+        array = next((array for array in arrays if array.contains(row, col)), None)
+        return None if array is None else self.array_member(sheet, array, row, col)
+
+    def array_member(self, sheet: Worksheet, array: CellRange, row: int, col: int) -> Scalar:
+        """What the legacy array formula entered in ``array`` gives one of its cells."""
+        top, left = array.min_row, array.min_col
+        anchor = sheet._cells.get((top, left))
+        if anchor is None or not isinstance(anchor.value, ArrayFormula):
+            return None
+        self.areas[sheet.title, top, left] = array
+        self.cell_value(sheet, top, left)  # with the guards every formula has
+        grid = self.spill_of(sheet, top, left, str(anchor.value.text))
+        return self.sized(legacy_item(grid, row - top, col - left))
 
     def arrays_without_results(self, sheet: Worksheet) -> list[CellRange]:
         """The ranges of the legacy array formulas that the file stores no results for. An edit

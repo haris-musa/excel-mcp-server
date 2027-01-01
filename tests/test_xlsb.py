@@ -267,14 +267,17 @@ async def test_long_number_formats_are_refused(
     assert "number format 164 is too long" in message
 
 
+@pytest.mark.parametrize("date_1904", [False, True])
 async def test_searching_and_measuring_do_not_fill_wide_rows(
-    call: ToolCall, files: Path, monkeypatch: pytest.MonkeyPatch
+    call: ToolCall, files: Path, monkeypatch: pytest.MonkeyPatch, date_1904: bool
 ) -> None:
     def filled(*_: object) -> None:
         raise AssertionError("the empty cells of a row were filled in")
 
     rows = [row(index, number(16_384, index)) for index in range(1, 6)]
-    write_xlsb(files / "wide.xlsb", {"S": sheet(*rows)})
+    write_xlsb(
+        files / "wide.xlsb", {"S": sheet(*rows)}, workbook=workbook(["S"], date_1904=date_1904)
+    )
     monkeypatch.setattr(worksheet.BinaryWorksheet, "_cells_by_row", filled)
     info = await call("describe_workbook", path="wide.xlsb")
     assert info["sheets"][0]["used_range"] == "XFD1:XFD5"
