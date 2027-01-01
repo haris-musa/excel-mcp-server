@@ -137,7 +137,6 @@ _XLFN = [
     "SEQUENCE",
     "SHEET",
     "SHEETS",
-    "SINGLE",
     "SKEW.P",
     "SORTBY",
     "STDEV.P",
@@ -181,7 +180,8 @@ FUTURE_FUNCTIONS: dict[str, str] = {
 }
 
 
-_PREFIXES = re.compile(r"^(@*)(?:_xl(?:fn|ws|pm)\.)+")
+# _xlfn.SINGLE(), which Excel stores for "@", keeps its prefix: SINGLE alone is not a function.
+_PREFIXES = re.compile(r"^(@*)(?!_xlfn\.SINGLE\()(?:_xl(?:fn|ws|pm)\.)+")
 _COLUMN = re.compile(r"\$?[A-Za-z]{1,3}")
 
 
@@ -232,8 +232,7 @@ def add_prefixes(formula: str) -> str:
         ):
             called = _called(token)
             stored = _mark_names(token.value, calls)
-            prefix = FUTURE_FUNCTIONS.get(called)
-            if prefix and not _is_declared(f"{called}(", calls):
+            if prefix := FUTURE_FUNCTIONS.get(called):
                 start = len(stored) - len(called) - 1
                 stored = stored[:start] + prefix + stored[start:]
             changed = changed or stored != token.value
@@ -302,8 +301,7 @@ def _is_column(text: str) -> bool:
 def _is_declared(name: str, calls: list[_Call]) -> bool:
     if name.endswith("("):
         name = name.removesuffix("(")
-        # A function keeps its meaning. SINGLE is how "@" is stored, not one people call.
-        if name.upper() in KNOWN_FUNCTIONS or name.upper() in FUTURE_FUNCTIONS.keys() - {"SINGLE"}:
+        if name.upper() in KNOWN_FUNCTIONS or name.upper() in FUTURE_FUNCTIONS:
             return False
     return any(name.casefold() in call.names for call in calls)
 

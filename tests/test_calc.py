@@ -499,7 +499,6 @@ def test_functions_excel_stores_without_a_prefix(formula: str) -> None:
         ("=LET(r,A1:A3,@r)", "=_xlfn.LET(_xlpm.r,A1:A3,@_xlpm.r)"),
         ("=@UNIQUE(A1:A3)", "=@_xlfn.UNIQUE(A1:A3)"),
         ("=SUM(@SORT(A1:A3))", "=SUM(@_xlfn._xlws.SORT(A1:A3))"),
-        ("=SUM(SINGLE(A1:A3))", "=SUM(_xlfn.SINGLE(A1:A3))"),
     ],
 )
 def test_names_and_functions_next_to_an_operator_are_prefixed(formula: str, stored: str) -> None:
@@ -524,6 +523,13 @@ def test_names_and_functions_next_to_an_operator_are_prefixed(formula: str, stor
 )
 def test_prefixes_are_completed_and_not_doubled(formula: str, stored: str) -> None:
     assert add_prefixes(formula) == stored
+
+
+def test_single_is_only_what_excel_stores_for_an_at_sign_with_its_prefix() -> None:
+    stored = "=SUM(_xlfn.SINGLE(A1:A3))"
+    assert display_formula(stored) == stored
+    assert add_prefixes(stored) == stored
+    assert add_prefixes("=single(2,3)") == "=single(2,3)"  # a LAMBDA the workbook names
 
 
 def test_sheet_names_keep_what_looks_like_a_prefix() -> None:
