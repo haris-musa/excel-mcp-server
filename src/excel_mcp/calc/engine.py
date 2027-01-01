@@ -122,6 +122,7 @@ class Engine:
         self.names: dict[tuple[str, str, str, int, int], tuple[Node, int]] = {}
         self.spills: dict[CellKey, Grid] = {}
         self.areas: dict[CellKey, CellRange] = {}  # of legacy array formulas over several cells
+        self.unknown: set[CellKey] = set()  # cells array formulas fill with results not known
         self.extents: dict[str, tuple[int, tuple[int, int]]] = {}
         self.active: set[CellKey] = set()
         self.work = 0
@@ -164,6 +165,8 @@ class Engine:
             return None
         if cell.data_type != "f":
             value = constant(cell)
+            if value is None and (sheet.title, row, col) in self.unknown:
+                raise UncalculableError("a cell of an array formula that is not calculated")
             return self.sized(value) if isinstance(value, str) else value
         key = (sheet.title, row, col)
         if key in self.memo:

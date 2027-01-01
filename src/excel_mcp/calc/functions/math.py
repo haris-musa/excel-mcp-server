@@ -16,11 +16,13 @@ from excel_mcp.calc.values import (
     VALUE,
     ExcelError,
     FormulaError,
+    RefGrid,
     Scalar,
     UncalculableError,
     Value,
     flush,
     is_number,
+    single_cell,
     to_int,
     to_number,
 )
@@ -110,9 +112,6 @@ def sumsq(*args: Value) -> float:
 
 
 def _product(*items: Scalar) -> Scalar:
-    for item in items:
-        if isinstance(item, ExcelError):
-            return item
     return flush(math.prod(float(i) if is_number(i) else 0.0 for i in items))
 
 
@@ -122,18 +121,16 @@ def sumproduct(*arrays: Value) -> float:
     first = grids[0]
     if any(g.total_rows != first.total_rows or g.total_cols != first.total_cols for g in grids):
         raise FormulaError(VALUE)
+    if any(isinstance(a, RefGrid) and single_cell(a) is None for a in arrays):
+        raise FormulaError(VALUE)  # though blank cells of a larger range are 0
+    for grid in grids:
+        numbers([grid.with_edge() if isinstance(grid, WholeArray) else grid])  # raises its errors
     if any(
         isinstance(g, WholeArray) or (g.height, g.width) != (first.height, first.width)
         for g in grids
     ):
         return sum_(elementwise(_product, *grids))
-    total = 0.0
-    for items in zip(*(g.flat() for g in grids), strict=True):
-        for item in items:
-            if isinstance(item, ExcelError):
-                raise FormulaError(item)
-        total += flush(math.prod(float(i) if is_number(i) else 0.0 for i in items))
-    return total
+    return naive_sum(map(_product, *(g.flat() for g in grids)))  # pyright: ignore[reportArgumentType]
 
 
 @function("ROUND", kind="scalar")

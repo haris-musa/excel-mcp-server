@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 def _reference(value: Value) -> RefGrid:
     if isinstance(value, ExcelError):
         raise FormulaError(value)
-    if not isinstance(value, RefGrid):
+    if not isinstance(value, RefGrid) or value.sheets > 1:
         raise FormulaError(VALUE)
     return value
 
@@ -119,7 +119,7 @@ def _resized(engine: "Engine", node: Node | None, cells: RefGrid) -> RefGrid:
         right,
         node.relative,
     )
-    return engine.reference(resized)
+    return _reference(engine.reference(resized))
 
 
 def _conditional(

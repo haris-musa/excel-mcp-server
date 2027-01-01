@@ -61,16 +61,29 @@ class _Refresh:
         self.max_cells = max_cells
         self.work_left = REFRESH_WORK
         self.areas = legacy_areas(workbook)
+        self.unknown: set[CellKey] = set()
 
     def dynamic(self, anchor: Cell) -> str:
         formula, grid = self._calculate(anchor)
-        _store(cast(Worksheet, anchor.parent), anchor, formula, grid, self.max_cells)
+        sheet = cast(Worksheet, anchor.parent)
+        if grid is None:
+            marks = state_of(self.workbook).sheet(sheet).marks
+            spilled = [cell for mark in marks if mark.cell is anchor for cell, _ in mark.spill]
+            self.unknown |= {(sheet.title, cell.row, cell.column) for cell in spilled}
+        _store(sheet, anchor, formula, grid, self.max_cells)
         return repr(grid.rows if grid else None)
 
     def legacy(self, anchor: Cell, area: CellRange) -> str:
         self.work_left -= area.size
         _, grid = self._calculate(anchor)
-        _fill_legacy(cast(Worksheet, anchor.parent), anchor, area, grid)
+        sheet = cast(Worksheet, anchor.parent)
+        _fill_legacy(sheet, anchor, area, grid)
+        if grid is None:
+            self.unknown |= {
+                (sheet.title, row, col)
+                for row in range(area.min_row, area.max_row + 1)
+                for col in range(area.min_col, area.max_col + 1)
+            }
         return repr(grid.rows if grid else None)
 
     def _calculate(self, anchor: Cell) -> tuple[str, Grid | None]:
@@ -80,6 +93,7 @@ class _Refresh:
             return formula, None
         engine = Engine(Workbook(), self.workbook, max_work=min(self.work_left, MAX_WORK))
         engine.areas = self.areas
+        engine.unknown = self.unknown
         try:
             grid = engine.spill(cast(Worksheet, anchor.parent), anchor.row, anchor.column, formula)
         except UncalculableError:
@@ -91,14 +105,15 @@ class _Refresh:
         return formula, grid
 
 
-def refresh_spills(workbook: Workbook, limits: Limits) -> None:
+def refresh_spills(workbook: Workbook, limits: Limits) -> set[CellKey]:
     """Recalculate the stored results of every array formula in the workbook.
 
     Their values are cached in the cells, so they are stale once anything they use changed.
     A dynamic array formula's result is calculated again and its spill range resized as Excel
     does, including #SPILL! where cells are in the way; a legacy (Ctrl+Shift+Enter) formula
     fills its declared range. A result the calculator cannot reproduce, or has no work left
-    for, is dropped: Excel calculates it when it opens the file.
+    for, is dropped: Excel calculates it when it opens the file. Returns the cells that were
+    emptied for that, where formulas that use them have no result either.
     """
     dynamic = arrays.dynamic_anchors(workbook)
     legacy = [
@@ -113,8 +128,9 @@ def refresh_spills(workbook: Workbook, limits: Limits) -> None:
         results = [refresh.dynamic(cell) for cell in dynamic]
         results += [refresh.legacy(cell, area) for cell, area in legacy]
         if len(results) < 2 or results == previous:
-            return
+            break
         previous = results
+    return refresh.unknown
 
 
 def legacy_areas(workbook: Workbook) -> dict[CellKey, CellRange]:

@@ -166,6 +166,16 @@ def _small(formula: str) -> Scalar:
         ('=SUM(1/IF(S!1:2="",0,{1;"x"}))', "#DIV/0!"),
         ("=SUM(MAP({1,2},LAMBDA(x,T!1:1+x)))", "#CALC!"),
         ("=SUM(S:T!A:A)", 9),
+        ('=SUMIF(S:T!1:1,">0",Blank!1:2)', "#VALUE!"),
+        ('=SUMIF(S!A1:A2,">0",S:T!A1:A2)', "#VALUE!"),
+        ("=COUNTIFS(S:T!A:A,5)", "#VALUE!"),
+        ("=COUNTIF(XLOOKUP({1},S!A1:A2,S!B1:B2),2)", "#VALUE!"),
+        ("=COUNTIF(XLOOKUP(1,S!A1:A2,S!B1:B2),2)", 1),
+        ("=SUMPRODUCT(IF(T!1:1=5,1,#REF!),T!1:1/0)", "#REF!"),
+        ("=SUMPRODUCT({1,#REF!},{#DIV/0!,1})", "#REF!"),
+        ("=SUMPRODUCT(XLOOKUP(5,T!A:A,T!B:B))", "#VALUE!"),
+        ("=SUMPRODUCT(S!A1,Blank!A1)", "#VALUE!"),
+        ("=SUMPRODUCT(Blank!A1:A2)", 0),
     ],
 )
 def test_sheets_of_different_sizes(formula: str, expected: Scalar) -> None:

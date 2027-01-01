@@ -214,7 +214,8 @@ def xlookup(
         rows = [[results.at(row, found)] for row in range(results.height)]
     else:
         rows = [[results.at(found, col) for col in range(results.width)]]
-    if isinstance(results, RefGrid):
+    searched_for_an_array = isinstance(lookup, Grid) and not isinstance(lookup, RefGrid)
+    if isinstance(results, RefGrid) and not searched_for_an_array:
         top, left = results.top, results.left
         top, left = (top, left + found) if by_row else (top + found, left)
         return RefGrid(rows, top, left, 1, sheet=results.sheet)  # pyright: ignore[reportArgumentType]

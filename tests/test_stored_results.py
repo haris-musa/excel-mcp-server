@@ -184,3 +184,17 @@ async def test_a_spill_over_a_whole_row_is_left_to_excel(call: ToolCall, book: P
     await _write(call, "A1", [[5]], sheet="Other")
     await _write(call, "D4", [["=Other!1:1+1"], ["=COLUMNS(D4#)"]])
     assert not {"D4", "D5"} & set(_results(book))
+
+
+async def test_formulas_that_use_a_dropped_array_result_store_none(
+    call: ToolCall, book: Path
+) -> None:
+    workbook = load_workbook(book)
+    sheet = workbook["S"]
+    sheet["B1"] = ArrayFormula("B1:B3", "=Other!A:A+1")
+    sheet["C1"], sheet["C2"] = "=B2+10", "=SUM(B1:B3)"
+    workbook.save(book)
+
+    await _write(call, "A1", [[1], [3]], sheet="Other")
+
+    assert not {"B1", "B2", "C1", "C2"} & set(_results(book))
