@@ -1,6 +1,7 @@
 """What edits keep of the charts Excel saved (tests/fixtures/excel_charts.xlsx)."""
 
 import re
+import shutil
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -100,6 +101,41 @@ async def test_a_chart_inside_alternate_content_survives_an_edit(
     ]
     await call("insert_rows_or_columns", **BOOK, sheet="Data", axis="rows", start=3, count=2)
     assert "Data!$D$2:$D$7" in _references(read_parts(book), "Data")[0]
+
+
+def _grouped(drawing: bytes) -> bytes:
+    """Each chart in a group of its own, as Excel groups it with a shape."""
+    group = (
+        rb'<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id="99" name="Group"/><xdr:cNvGrpSpPr/>'
+        rb"</xdr:nvGrpSpPr><xdr:grpSpPr/>\g<0></xdr:grpSp>"
+    )
+    return re.sub(rb"<xdr:graphicFrame\b.*?</xdr:graphicFrame>", group, drawing, flags=re.S)
+
+
+async def test_a_grouped_chart_follows_its_cells_like_any_other(call: ToolCall, book: Path) -> None:
+    grouped = book.with_name("grouped.xlsx")
+    shutil.copy(book, grouped)
+    _change_part(grouped, _drawing(read_parts(book), "Data"), _grouped)
+
+    for path in ("book.xlsx", "grouped.xlsx"):
+        await call("insert_rows_or_columns", path=path, sheet="Data", axis="rows", start=3, count=2)
+        await call("copy_sheet", path=path, sheet="Data", new_name="Copy")
+        await call("rename_sheet", path=path, sheet="Data", new_name="Facts")
+
+    expected, found = read_parts(book), read_parts(grouped)
+    for sheet in ("Facts", "Copy"):
+        assert _references(found, sheet) == _references(expected, sheet)
+    assert not any("Facts" in ref for ref in _references(found, "Copy")[0])
+    styles = [
+        target
+        for sheet in ("Facts", "Copy")
+        for chart in _chart_parts(found, sheet)
+        for kind, target in relationships(found, chart).values()
+        if kind == "chartStyle"
+    ]
+    assert styles
+    assert len(set(styles)) == len(styles)
+    assert_package_is_consistent(found)
 
 
 async def test_references_of_labels_and_filtered_series_follow_an_insertion(

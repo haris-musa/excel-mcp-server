@@ -202,7 +202,7 @@ def _copy_drawings(
         target.add_chart(clone)
         state.sheet(target).place(clone, position)
     chartex.copy(source, target, refs)
-    copy_shapes(workbook, source, target, refs)
+    copy_shapes(workbook, source, target, refs, copied)
 
 
 def _copy_pivots(source: Worksheet, target: Worksheet) -> None:

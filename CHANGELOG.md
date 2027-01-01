@@ -13,6 +13,8 @@ All notable changes to this project are documented here. The format follows
   Copied slicers stay visible in Excel.
 - Editing a workbook keeps charts whose graphic is wrapped in `mc:AlternateContent`. They disappeared
   even after an edit on another sheet.
+- A chart in a group follows its cells when rows or columns are inserted, deleted or a sheet is renamed,
+  and in a copied sheet it draws the data of the copy.
 - Splitting text into columns with `merge_delimiters` keeps an empty field in quotes (`a,"",b`) in its own
   column, as Excel does.
 - Transposing a formula with a name that looks like a cell past the edge of the sheet (`A12345678`) keeps the

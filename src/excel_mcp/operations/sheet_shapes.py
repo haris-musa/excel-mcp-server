@@ -13,6 +13,7 @@ from excel_mcp.operations.drawings import is_picture
 from excel_mcp.operations.sheet_refs import SheetCopyRefs
 from excel_mcp.operations.slicer_xml import PIVOT_SLICERS, TABLE_SLICERS, TIMELINES
 from excel_mcp.package import PackageState, Part, SheetPackage, state_of
+from excel_mcp.package.charts import CHART, rewrite_part
 from excel_mcp.package.consistency import THREADED_COMMENTS
 from excel_mcp.package.extensions import CONDITIONAL_FORMATS, SPARKLINES, new_guid
 from excel_mcp.package.model import cloned
@@ -43,7 +44,11 @@ _NUMBERS = (
 
 
 def copy_shapes(
-    workbook: Workbook, source: Worksheet, target: Worksheet, refs: SheetCopyRefs
+    workbook: Workbook,
+    source: Worksheet,
+    target: Worksheet,
+    refs: SheetCopyRefs,
+    chart_reference: Callable[[str], str],
 ) -> None:
     """Give the copy of a sheet the shapes and form controls of the original, with the
     pictures they use. What a control reads or sets on the original it does on the copy."""
@@ -64,10 +69,23 @@ def copy_shapes(
         anchor = _shifted(anchor, shift) if found else anchor
         copy.place(_CREATION_ID.sub(_new_id, anchor), position)
         used |= relationship_ids(anchor, package.drawing_namespaces)
-    copy.drawing_links += cloned([link for link in package.drawing_links if link.id in used])
+    links = cloned([link for link in package.drawing_links if link.id in used])
+    for link in links:
+        if isinstance(link.target, Part) and link.target.content_type == CHART:
+            _own_chart(link.target, chart_reference)
+    copy.drawing_links += links
     if controls:
         repoint = lambda text: refs.operand(text, target.title)  # noqa: E731
         _copy_controls(package, copy, controls, shift, repoint)
+
+
+def _own_chart(chart: Part, reference: Callable[[str], str]) -> None:
+    """Point the copy of a grouped chart at the copied sheet, with a style of its own: Excel
+    refuses a file where two charts share one."""
+    rewrite_part(chart, reference)
+    for link in chart.links:
+        if isinstance(link.target, Part):
+            link.target.unique = True
 
 
 def _control_ids(package: SheetPackage) -> set[str]:
