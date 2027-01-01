@@ -10,6 +10,8 @@ All notable changes to this project are documented here. The format follows
 
 - Splitting text into columns with `merge_delimiters` keeps an empty field in quotes (`a,"",b`) in its own
   column, as Excel does.
+- Transposing a formula with a name that looks like a cell past the edge of the sheet (`A12345678`) keeps the
+  name instead of refusing.
 - A row number of thousands of digits, in a span or in a formula of the workbook, no longer makes an edit
   fail with an internal error.
 
