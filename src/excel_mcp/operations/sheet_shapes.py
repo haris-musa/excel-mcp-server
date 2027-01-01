@@ -80,9 +80,10 @@ def copy_shapes(
 
 
 def _own_chart(chart: Part, reference: Callable[[str], str]) -> None:
-    """Point the copy of a grouped chart at the copied sheet, with a style of its own: Excel
-    refuses a file where two charts share one."""
+    """Point the copy of a grouped chart at the copied sheet, with parts of its own: Excel
+    refuses a file where two drawings share a chart, or two charts a style."""
     rewrite_part(chart, reference)
+    chart.unique = True
     for link in chart.links:
         if isinstance(link.target, Part):
             link.target.unique = True

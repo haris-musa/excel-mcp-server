@@ -138,6 +138,34 @@ async def test_a_grouped_chart_follows_its_cells_like_any_other(call: ToolCall, 
     assert_package_is_consistent(found)
 
 
+@pytest.mark.parametrize("source", ["Data", "Input"])
+async def test_a_copied_sheet_of_grouped_charts_shares_no_part_with_the_original(
+    call: ToolCall, book: Path, source: str
+) -> None:
+    """With data on another sheet, the copy of a chart is the same as the original."""
+    _change_part(book, _drawing(read_parts(book), "Data"), _grouped)
+    if source == "Input":
+        for chart in _chart_parts(read_parts(book), "Data"):
+            _change_part(book, chart, lambda xml: xml.replace(b">Data!", b">Input!"))
+
+    await call("copy_sheet", **BOOK, sheet="Data", new_name="Copy")
+
+    parts = read_parts(book)
+    drawings = [_drawing(parts, sheet) for sheet in ("Data", "Copy")]
+    charts = [chart for sheet in ("Data", "Copy") for chart in _chart_parts(parts, sheet)]
+    shapes = [
+        target
+        for chart in charts
+        for kind, target in relationships(parts, chart).values()
+        if kind == "chartUserShapes"
+    ]
+    assert shapes
+    used = [*drawings, *charts, *shapes]
+    assert len(set(used)) == len(used)
+    if source == "Data":
+        assert _text_box_cell(parts, "Copy") == "'Copy'!$E$1"
+
+
 async def test_references_of_labels_and_filtered_series_follow_an_insertion(
     call: ToolCall, book: Path
 ) -> None:

@@ -155,6 +155,7 @@ def _drawing(restorer: "Restorer", sheet_part: str, package: SheetPackage) -> st
         rels.append(rel)
         files.content_types.declare(name, _DRAWING_TYPE)
         data, created = _EMPTY_DRAWING.encode(), f'<drawing xmlns:r="{REL_NS}" r:id="{rel.id}"/>'
+        files.write(name, data)  # takes the name before a chart's own drawing gets one
     else:
         data, created = files.read(rel.target), None
     scope = package.drawing_namespaces
