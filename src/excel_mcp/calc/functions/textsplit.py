@@ -184,7 +184,7 @@ def _shown(value: Scalar, strict: bool) -> str:
         return value.code
     if isinstance(value, str):
         if strict and len(value) + value.count('"') + 2 > MAX_TEXT:
-            raise FormulaError(VALUE)
+            raise FormulaError(CALC)
         return '"' + value.replace('"', '""') + '"' if strict else value
     return to_text(value)
 
@@ -210,9 +210,9 @@ def arraytotext(array: Value, form: Scalar = 0) -> str:
         items = [_shown(item, strict) for item in row]  # pyright: ignore[reportArgumentType]
         length += joined_length(joiner, items)
         if length > MAX_TEXT:
-            raise FormulaError(VALUE)  # refused before a text longer than a cell is built
+            raise FormulaError(CALC)  # refused before a text longer than a cell is built
         rows.append(joiner.join(items))
     text = ("{" + ";".join(rows) + "}") if strict else ", ".join(rows)
     if len(text) > MAX_TEXT:
-        raise FormulaError(VALUE)
+        raise FormulaError(CALC)
     return text

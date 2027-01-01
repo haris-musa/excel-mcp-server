@@ -151,7 +151,9 @@ async def test_substitute_with_instance_enforces_cell_text_limit(
     assert data["values"] == [["#VALUE!"], ["#VALUE!"], [32767], [32767], [32767], [32767]]
 
 
-async def test_valuetotext_strict_enforces_cell_text_limit(call: ToolCall, files: Path) -> None:
+async def test_valuetotext_and_arraytotext_enforce_cell_text_limit(
+    call: ToolCall, files: Path
+) -> None:
     make_workbook(files / "calc.xlsx", {"B1": '=REPT("a",32766)'})
     formulas = [
         '=VALUETOTEXT(REPT("a",32766),1)',
@@ -161,19 +163,21 @@ async def test_valuetotext_strict_enforces_cell_text_limit(call: ToolCall, files
         '=LEN(VALUETOTEXT(REPT("""",16382)&"a",1))',
         '=LEN(VALUETOTEXT(REPT("a",32767),0))',
         "=ARRAYTOTEXT(B1:B1,1)",
+        '=ARRAYTOTEXT(VSTACK(REPT("a",20000),REPT("b",12766)),0)',
     ]
     await call("write_range", path="calc.xlsx", sheet="Data", at="A1", rows=[[f] for f in formulas])
 
-    data = await read_values(call, "A1:A7")
+    data = await read_values(call, "A1:A8")
 
     assert data["values"] == [
-        ["#VALUE!"],
-        ["#VALUE!"],
-        ["#VALUE!"],
+        ["#CALC!"],
+        ["#CALC!"],
+        ["#CALC!"],
         [32767],
         [32767],
         [32767],
-        ["#VALUE!"],
+        ["#CALC!"],
+        ["#CALC!"],
     ]
 
 
