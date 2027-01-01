@@ -6,7 +6,8 @@ from dataclasses import dataclass, replace
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
 
 from excel_mcp import plain_refs
-from excel_mcp.formulas import split_top_level, unquote
+from excel_mcp.formula_tokens import split_top_level
+from excel_mcp.formulas import unquote
 from excel_mcp.package.lines import LineEdit
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, row_number
 from excel_mcp.rewrite import ReferenceRewriter

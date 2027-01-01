@@ -8,7 +8,8 @@ from openpyxl.formula.tokenizer import Token, TokenizerError
 from openpyxl.utils.cell import column_index_from_string
 
 from excel_mcp.calc.values import ERRORS, REF, UncalculableError, number_literal
-from excel_mcp.formula_tokens import FormulaTokenizer
+from excel_mcp.formula_tokens import FormulaTokenizer, split_top_level
+from excel_mcp.range_ends import range_ends
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, row_number
 from excel_mcp.structured import StructuredRef, parse_structured
 
@@ -137,16 +138,21 @@ _RANGE = re.compile(rf"{_CELL}(:{_CELL})?", re.ASCII)
 _COLUMNS = re.compile(r"(\$?)([A-Za-z]{1,3}):(\$?)([A-Za-z]{1,3})")
 _ROWS = re.compile(r"(\$?)(\d+):(\$?)(\d+)", re.ASCII)
 _FUNCTION_PREFIXES = ("_xlfn.", "_xlws.", "_xlpm.", "_xludf.", "_xleta.")
+# Also after an operator that is read as part of the name, as in "@_xlfn.UNIQUE".
+_STORAGE_PREFIXES = re.compile(r"(^|[:@])(?:_XL(?:FN|WS|PM|UDF|ETA)\.)+")
 
 
-def parse(formula: str) -> Node:
+def parse(formula: str, *, open_ranges: bool = False) -> Node:
+    """The syntax tree of a formula. A range that starts with a function, as in
+    ``INDEX(...):A9``, or has an end that LET or LAMBDA names cannot be calculated;
+    ``open_ranges`` gives its tree anyway."""
     if len(formula) > MAX_FORMULA_LENGTH:
         raise UncalculableError("formula too long")
     try:
         tokens = _with_intersections(FormulaTokenizer(formula).items)
     except TokenizerError:
         raise UncalculableError("unparseable formula") from None
-    parser = _Parser(tokens)
+    parser = _Parser(tokens, open_ranges)
     node = parser.expression(0)
     if parser.position != len(tokens):
         raise UncalculableError("unparseable formula")
@@ -180,8 +186,9 @@ def _starts_operand(token: Token) -> bool:
 
 
 class _Parser:
-    def __init__(self, tokens: list[Token]) -> None:
+    def __init__(self, tokens: list[Token], open_ranges: bool) -> None:
         self.tokens = tokens
+        self.open_ranges = open_ranges
         self.position = 0
         self.depth = 0
 
@@ -227,6 +234,15 @@ class _Parser:
             self.take()
             return self.nested(lambda: Unary(token.value, self.unary()))
         node = self.primary()
+        # The tokenizer leaves the ":" after a function in the next token, as in "INDEX(...):A9".
+        while (
+            self.open_ranges
+            and (token := self.peek())
+            and token.value.startswith(":")
+            and _starts_operand(token)
+        ):
+            self.tokens[self.position] = Token(token.value[1:], token.type, token.subtype)
+            node = Binary(":", node, self.primary())
         outer = self.depth
         while (token := self.peek()) and token.type == Token.OP_POST:
             self.take()
@@ -238,6 +254,8 @@ class _Parser:
     def primary(self) -> Node:
         token = self.take()
         if token.type == Token.OPERAND:
+            if self.open_ranges and is_range_of_names(token.value):
+                return Name(None, token.value)
             return _operand(token)
         if token.type == Token.FUNC and token.subtype == Token.OPEN:
             return self.nested(lambda: self.call(token))
@@ -298,10 +316,7 @@ class _Parser:
 
 
 def normalize_name(raw: str) -> str:
-    name = raw.upper()
-    while name.lower().startswith(_FUNCTION_PREFIXES):
-        name = name.split(".", 1)[1]
-    return name
+    return _STORAGE_PREFIXES.sub(r"\1", raw.upper())
 
 
 def _operand(token: Token) -> Node:
@@ -317,17 +332,29 @@ def _operand(token: Token) -> Node:
     return parse_reference(text)
 
 
+def is_range_of_names(text: str) -> bool:
+    """Whether the text is a range from or to a name of LET or LAMBDA, as ``_xlpm.a:A3``."""
+    if "_xlpm." not in text or ":" not in text:
+        return False
+    parts = [part.lstrip("@") for part in split_top_level(text, ":")]
+    return any(part.startswith("_xlpm.") and "!" not in part for part in parts)
+
+
 def parse_reference(text: str) -> Node:
+    if text.upper().endswith("#REF!"):
+        return ErrorLiteral(REF.code)
+    if is_range_of_names(text):
+        raise UncalculableError("range between names or sheets")
+    if len(ends := range_ends(text)) > 1 and all(ends):
+        return _spanned([parse_reference(end) for end in ends])
     if "[" in text:
         found = parse_structured(text)
         if found is None:
             raise UncalculableError("structured reference")
         return TableRef(found)
     qualifier, body = split_sheet(text)
-    if "#" in body.replace("#REF!", ""):
+    if "#" in body:
         raise UncalculableError("structured reference")
-    if body.upper() == "#REF!":
-        return ErrorLiteral(REF.code)
     sheets = _sheets(qualifier) if qualifier is not None else ()
     ref = _cells(sheets, body)
     # Letters and digits past the last column or row can be a defined name, such as ZIP1.
@@ -336,6 +363,24 @@ def parse_reference(text: str) -> Node:
     if text.upper() in ERRORS:
         return ErrorLiteral(text.upper())
     return Name(sheets[0] if sheets else None, body.removeprefix("_xlpm."))
+
+
+def _spanned(ends: list[Node]) -> Node:
+    """The range from the first to the last of some references: ``Data!A2:Data!A10``."""
+    for end in ends:
+        if isinstance(end, ErrorLiteral):
+            return end
+    areas = [end for end in ends if isinstance(end, Ref) and end.top and end.left]
+    if len(areas) < len(ends) or len({str(area.sheets).casefold() for area in areas}) > 1:
+        raise UncalculableError("range between names or sheets")
+    return Ref(
+        areas[0].sheets,
+        min(area.top or 1 for area in areas),
+        min(area.left or 1 for area in areas),
+        max(area.bottom or 1 for area in areas),
+        max(area.right or 1 for area in areas),
+        any(area.relative for area in areas),
+    )
 
 
 def _cells(sheets: tuple[str, ...], body: str) -> Ref | None:

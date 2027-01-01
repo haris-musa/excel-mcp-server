@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.worksheet.formula import ArrayFormula
 
 from tests.conftest import ToolCall
 
@@ -23,6 +24,55 @@ def book(files: Path) -> Path:
     path = files / "book.xlsx"
     workbook.save(path)
     return path
+
+
+async def test_ranges_to_a_lambda_parameter(call: ToolCall, book: Path) -> None:
+    running_total = "=MAP(A1:A3,LAMBDA(c,SUM(A1:c)))"
+    first_two = "=LET(a,A1,SUM(a:A2))"
+    await call(
+        "write_range", path="book.xlsx", sheet="Data", at="E1", rows=[[running_total, first_two]]
+    )
+
+    sheet = load_workbook(book)["Data"]
+    # An array formula, so that Excel spills it.
+    assert sheet["E1"].value.text == ("=_xlfn.MAP(A1:A3,_xlfn.LAMBDA(_xlpm.c,SUM(A1:_xlpm.c)))")
+    assert sheet["F1"].value == "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:A2))"
+    data = await call("read_range", path="book.xlsx", sheet="Data", range="E1:F1")
+    assert data["uncalculated"].keys() == {"E1", "F1"}  # rather than a wrong #NAME?
+
+    await call(
+        "insert_rows_or_columns", path="book.xlsx", sheet="Data", axis="rows", start=1, count=1
+    )
+    moved = load_workbook(book)["Data"]
+    assert moved["E2"].value.text == "=_xlfn.MAP(A2:A4,_xlfn.LAMBDA(_xlpm.c,SUM(A2:_xlpm.c)))"
+    assert moved["F2"].value == "=_xlfn.LET(_xlpm.a,A2,SUM(_xlpm.a:A3))"
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "=LET(a,A1,b,A3,a:b)",
+        "=LET(a,A1,a:INDEX(A1:A3,2))",
+        "=LET(b,A2,INDEX(A1:A3,1):b)",
+        "=XLOOKUP(3,A1:A3,A1:A3):XLOOKUP(2,A1:A3,A1:A3)",
+    ],
+)
+async def test_ranges_between_names_and_functions_spill(
+    call: ToolCall, book: Path, formula: str
+) -> None:
+    await call("write_range", path="book.xlsx", sheet="Data", at="E1", rows=[[formula]])
+
+    assert isinstance(load_workbook(book)["Data"]["E1"].value, ArrayFormula)
+    data = await call("read_range", path="book.xlsx", sheet="Data", range="E1")
+    assert data["uncalculated"].keys() == {"E1"}
+
+
+async def test_a_single_value_from_a_range_does_not_spill(call: ToolCall, book: Path) -> None:
+    await call(
+        "write_range", path="book.xlsx", sheet="Data", at="E1", rows=[["=@INDEX(A1:A3,1):A3"]]
+    )
+
+    assert load_workbook(book)["Data"]["E1"].value == "=@INDEX(A1:A3,1):A3"
 
 
 async def test_conditional_format_formulas(call: ToolCall, book: Path) -> None:
