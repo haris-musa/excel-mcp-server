@@ -9,7 +9,8 @@ import pytest
 from openpyxl import Workbook, load_workbook
 from openpyxl.workbook.defined_name import DefinedName
 
-from excel_mcp.xlfn import add_prefixes
+from excel_mcp.calc.engine import Engine
+from excel_mcp.xlfn import add_prefixes, display_formula
 from tests.conftest import ToolCall
 from tests.package_support import read_parts, write_parts
 
@@ -429,6 +430,115 @@ def test_functions_added_after_excel_2007_get_their_prefixes() -> None:
     assert add_prefixes("=FORECAST.ETS.STAT(A1:A5,B1:B5,1)") == (
         "=_xlfn.FORECAST.ETS.STAT(A1:A5,B1:B5,1)"
     )
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "=NETWORKDAYS.INTL(DATE(2025,1,1),DATE(2025,1,10),1)",
+        "=WORKDAY.INTL(DATE(2025,1,1),5,1)",
+        "=ISO.CEILING(A1)",
+        "=ECMA.CEILING(A1,2)",
+    ],
+)
+def test_functions_excel_stores_without_a_prefix(formula: str) -> None:
+    """Excel 16 saves these names bare, although it added them after 2007 (#465)."""
+    assert add_prefixes(formula) == formula
+
+
+@pytest.mark.parametrize(
+    ("formula", "stored"),
+    [
+        # As Excel stores the formulas.
+        ("=LET(a,A1,b,A3,SUM(a:b))", "=_xlfn.LET(_xlpm.a,A1,_xlpm.b,A3,SUM(_xlpm.a:_xlpm.b))"),
+        ("=LET(a,A1,SUM(a:A3))", "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:A3))"),
+        ("=LET(b,A3,SUM(Data!A1:b))", "=_xlfn.LET(_xlpm.b,A3,SUM(Data!A1:_xlpm.b))"),
+        (
+            "=LET(a,A1,SUM(a:INDEX(A1:A3,2)))",
+            "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:INDEX(A1:A3,2)))",
+        ),
+        ("=LET(b,A3,SUM(INDEX(A:A,2):b))", "=_xlfn.LET(_xlpm.b,A3,SUM(INDEX(A:A,2):_xlpm.b))"),
+        (
+            "=MAP(A1:A3,LAMBDA(c,SUM(A1:c)))",
+            "=_xlfn.MAP(A1:A3,_xlfn.LAMBDA(_xlpm.c,SUM(A1:_xlpm.c)))",
+        ),
+        (
+            "=LET(a,A1,LET(b,A3,SUM(a:b)))",
+            "=_xlfn.LET(_xlpm.a,A1,_xlfn.LET(_xlpm.b,A3,SUM(_xlpm.a:_xlpm.b)))",
+        ),
+        (
+            "=SUM(XLOOKUP(1,A:A,B:B):XLOOKUP(3,A:A,B:B))",
+            "=SUM(_xlfn.XLOOKUP(1,A:A,B:B):_xlfn.XLOOKUP(3,A:A,B:B))",
+        ),
+        # Only the names that are bound already: not in the value of the name itself.
+        ("=LET(a,SUM(A:A),a)", "=_xlfn.LET(_xlpm.a,SUM(A:A),_xlpm.a)"),
+        ("=LET(b,a,a,b,a+b)", "=_xlfn.LET(_xlpm.b,a,_xlpm.a,_xlpm.b,_xlpm.a+_xlpm.b)"),
+        (
+            "=LET(v,{1,2},last,A3,SUM(A1:last))",
+            "=_xlfn.LET(_xlpm.v,{1,2},_xlpm.last,A3,SUM(A1:_xlpm.last))",
+        ),
+        ("=LET(a,A1,SUM(a:Data!A3))", "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:Data!A3))"),
+        # Functions keep their meaning, although a name is declared that is the same.
+        (
+            "=LET(index,2,SUM(A1:INDEX(A1:A3,index)))",
+            "=_xlfn.LET(_xlpm.index,2,SUM(A1:INDEX(A1:A3,_xlpm.index)))",
+        ),
+        ("=LET(sum,2,SUM(A1:A3,sum))", "=_xlfn.LET(_xlpm.sum,2,SUM(A1:A3,_xlpm.sum))"),
+        # Columns, although a name is declared that looks like one.
+        ("=LET(a,A1,SUM($A:A))", "=_xlfn.LET(_xlpm.a,A1,SUM($A:A))"),
+        ("=LET(a,A1,SUM(A:$A))", "=_xlfn.LET(_xlpm.a,A1,SUM(A:$A))"),
+        ("=LET(a,A1,SUM(A:C))", "=_xlfn.LET(_xlpm.a,A1,SUM(A:C))"),
+        ("=LET(b,A2,SUM(A:B))", "=_xlfn.LET(_xlpm.b,A2,SUM(A:B))"),
+        ("=LET(a,A1,SUM(a:$B$3))", "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:$B$3))"),
+        # ZZZ is past the last column, so it is a name of the workbook.
+        ("=LET(b,A3,SUM(zzz:b))", "=_xlfn.LET(_xlpm.b,A3,SUM(zzz:_xlpm.b))"),
+        ("=LET(a,A1,SUM(Data!a:a))", "=_xlfn.LET(_xlpm.a,A1,SUM(Data!a:a))"),
+        ("=LET(a,A1,SUM($a:$a))", "=_xlfn.LET(_xlpm.a,A1,SUM($a:$a))"),
+        # Excel writes _xlfn.SINGLE() for "@", and reads both.
+        ("=LET(r,A1:A3,@r)", "=_xlfn.LET(_xlpm.r,A1:A3,@_xlpm.r)"),
+        ("=@UNIQUE(A1:A3)", "=@_xlfn.UNIQUE(A1:A3)"),
+        ("=SUM(@SORT(A1:A3))", "=SUM(@_xlfn._xlws.SORT(A1:A3))"),
+    ],
+)
+def test_names_and_functions_next_to_an_operator_are_prefixed(formula: str, stored: str) -> None:
+    assert add_prefixes(formula) == stored
+    assert add_prefixes(stored) == stored
+    assert display_formula(stored) == formula
+
+
+@pytest.mark.parametrize(
+    ("formula", "stored"),
+    [
+        (
+            "=_xlfn.LET(a,A1,b,A3,SUM(a:b))",
+            "=_xlfn.LET(_xlpm.a,A1,_xlpm.b,A3,SUM(_xlpm.a:_xlpm.b))",
+        ),
+        ("=_xlfn.LET(_xlpm.a,A1,SUM(a:A3))", "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:A3))"),
+        (
+            "=LET(single,LAMBDA(x,x),single(4))",
+            "=_xlfn.LET(_xlpm.single,_xlfn.LAMBDA(_xlpm.x,_xlpm.x),_xlpm.single(4))",
+        ),
+    ],
+)
+def test_prefixes_are_completed_and_not_doubled(formula: str, stored: str) -> None:
+    assert add_prefixes(formula) == stored
+
+
+def test_single_is_only_what_excel_stores_for_an_at_sign_with_its_prefix() -> None:
+    stored = "=SUM(_xlfn.SINGLE(A1:A3))"
+    assert display_formula(stored) == stored
+    assert add_prefixes(stored) == stored
+    assert add_prefixes("=single(2,3)") == "=single(2,3)"  # a LAMBDA the workbook names
+
+
+def test_sheet_names_keep_what_looks_like_a_prefix() -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet.title = "Q_xlpm.Data"
+    sheet["A1"], sheet["A2"] = 1, 2
+    sheet["B1"] = "=SUM('Q_xlpm.Data'!A1:A2)"
+    assert Engine(Workbook(), workbook).calculate(sheet, 1, 2) == 3
+    assert display_formula("=SUM(Data:_xlpm.End!A1)") == "=SUM(Data:_xlpm.End!A1)"
 
 
 def test_lambdas_called_by_the_name_a_let_gave_them_are_prefixed() -> None:

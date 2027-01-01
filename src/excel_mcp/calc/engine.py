@@ -448,6 +448,9 @@ class Engine:
                     if not defined.attr_text:
                         raise UncalculableError(f"name {name} without a definition")
                     return "=" + defined.attr_text
+        # The parser reads "@A1" as a name.
+        if name.startswith("@"):
+            raise UncalculableError("operator @")
         raise FormulaError(NAME)
 
     # -- expressions -----------------------------------------------------------------------
