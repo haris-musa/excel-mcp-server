@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.worksheet.formula import ArrayFormula
 
 from tests.conftest import ToolCall
 
@@ -38,6 +39,25 @@ async def test_ranges_to_a_lambda_parameter(call: ToolCall, book: Path) -> None:
     assert sheet["F1"].value == "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:A2))"
     data = await call("read_range", path="book.xlsx", sheet="Data", range="E1:F1")
     assert data["uncalculated"].keys() == {"E1", "F1"}  # rather than a wrong #NAME?
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "=LET(a,A1,b,A3,a:b)",
+        "=LET(a,A1,a:INDEX(A1:A3,2))",
+        "=LET(b,A2,INDEX(A1:A3,1):b)",
+        "=XLOOKUP(3,A1:A3,A1:A3):XLOOKUP(2,A1:A3,A1:A3)",
+    ],
+)
+async def test_ranges_between_names_and_functions_spill(
+    call: ToolCall, book: Path, formula: str
+) -> None:
+    await call("write_range", path="book.xlsx", sheet="Data", at="E1", rows=[[formula]])
+
+    assert isinstance(load_workbook(book)["Data"]["E1"].value, ArrayFormula)
+    data = await call("read_range", path="book.xlsx", sheet="Data", range="E1")
+    assert data["uncalculated"].keys() == {"E1"}
 
 
 async def test_conditional_format_formulas(call: ToolCall, book: Path) -> None:

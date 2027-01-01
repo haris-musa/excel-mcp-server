@@ -39,6 +39,8 @@ All notable changes to this project are documented here. The format follows
   `=SUM(XLOOKUP(1,A:A,B:B):XLOOKUP(3,A:A,B:B))` and `=SUM(@SORT(A1:A9))`, are stored as Excel does.
   They showed `#NAME?`, summed whole columns (`a:b`) or made a file that Excel could not open.
   Reading shows them without the storage prefixes, and `@` is no longer calculated as `#NAME?`.
+- `LET` formulas whose name is also a column or a function, such as `=LET(sum,2,SUM(A1:A3,sum))`, or that
+  hold an array constant before a name, are stored as Excel does.
 
 ## [2.6.6] - 2026-12-30
 

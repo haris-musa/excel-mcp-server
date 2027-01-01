@@ -189,7 +189,10 @@ class _Analysis:
                 for step in chain:
                     right = self.array(step.right, scope)
                     # The common cells of two ranges are a range, and need no array evaluation.
-                    shape = shape or right if step.op == " " else self._operator(shape, right)
+                    if step.op == " ":
+                        shape = shape or right
+                    else:
+                        shape = step.op == ":" or self._operator(shape, right)
                 return shape
             case Call():
                 return self._call(node, scope)
@@ -233,6 +236,8 @@ class _Analysis:
         if name == "LET":
             return self._let(node, scope)
         shapes = [self.array(argument, scope) for argument in node.args]
+        if ":" in name:  # a range to the result of a function, such as "A1:INDEX(...)"
+            return not name.startswith("@")
         spec = FUNCTIONS.get(name)
         if name in _EVALUATED_AS_ARRAYS or (name in ("ROW", "COLUMN") and any(shapes)):
             self.needs_arrays = True

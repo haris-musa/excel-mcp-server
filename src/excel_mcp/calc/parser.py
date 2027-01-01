@@ -229,6 +229,10 @@ class _Parser:
             self.take()
             return self.nested(lambda: Unary(token.value, self.unary()))
         node = self.primary()
+        # The tokenizer leaves the ":" after a function in the next token, as in "INDEX(...):A9".
+        while (token := self.peek()) and token.value.startswith(":") and _starts_operand(token):
+            self.tokens[self.position] = Token(token.value[1:], token.type, token.subtype)
+            node = Binary(":", node, self.primary())
         outer = self.depth
         while (token := self.peek()) and token.type == Token.OP_POST:
             self.take()

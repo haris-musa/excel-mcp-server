@@ -470,7 +470,23 @@ def test_functions_excel_stores_without_a_prefix(formula: str) -> None:
             "=SUM(XLOOKUP(1,A:A,B:B):XLOOKUP(3,A:A,B:B))",
             "=SUM(_xlfn.XLOOKUP(1,A:A,B:B):_xlfn.XLOOKUP(3,A:A,B:B))",
         ),
+        # Only the names that are bound already: not in the value of the name itself.
+        ("=LET(a,SUM(A:A),a)", "=_xlfn.LET(_xlpm.a,SUM(A:A),_xlpm.a)"),
+        ("=LET(b,a,a,b,a+b)", "=_xlfn.LET(_xlpm.b,a,_xlpm.a,_xlpm.b,_xlpm.a+_xlpm.b)"),
+        (
+            "=LET(v,{1,2},last,A3,SUM(A1:last))",
+            "=_xlfn.LET(_xlpm.v,{1,2},_xlpm.last,A3,SUM(A1:_xlpm.last))",
+        ),
+        ("=LET(a,A1,SUM(a:Data!A3))", "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:Data!A3))"),
+        # Functions keep their meaning, although a name is declared that is the same.
+        (
+            "=LET(index,2,SUM(A1:INDEX(A1:A3,index)))",
+            "=_xlfn.LET(_xlpm.index,2,SUM(A1:INDEX(A1:A3,_xlpm.index)))",
+        ),
+        ("=LET(sum,2,SUM(A1:A3,sum))", "=_xlfn.LET(_xlpm.sum,2,SUM(A1:A3,_xlpm.sum))"),
         # Columns, although a name is declared that looks like one.
+        ("=LET(a,A1,SUM($A:A))", "=_xlfn.LET(_xlpm.a,A1,SUM($A:A))"),
+        ("=LET(b,A2,SUM(A:B))", "=_xlfn.LET(_xlpm.b,A2,SUM(A:B))"),
         ("=LET(a,A1,SUM(Data!a:a))", "=_xlfn.LET(_xlpm.a,A1,SUM(Data!a:a))"),
         ("=LET(a,A1,SUM($a:$a))", "=_xlfn.LET(_xlpm.a,A1,SUM($a:$a))"),
         # Excel writes _xlfn.SINGLE() for "@", and reads both.
@@ -484,6 +500,10 @@ def test_names_and_functions_next_to_an_operator_are_prefixed(formula: str, stor
     assert add_prefixes(formula) == stored
     assert add_prefixes(stored) == stored
     assert display_formula(stored) == formula
+
+
+def test_sheet_names_keep_what_looks_like_a_prefix() -> None:
+    assert display_formula("=SUM(Data:_xlpm.End!A1)") == "=SUM(Data:_xlpm.End!A1)"
 
 
 def test_lambdas_called_by_the_name_a_let_gave_them_are_prefixed() -> None:
