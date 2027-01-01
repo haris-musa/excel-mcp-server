@@ -300,6 +300,52 @@ async def test_series_right_and_single_cell_with_stop(call: ToolCall, book: Path
     assert [data(book).cell(1, col).value for col in range(8, 13)] == [10, 12, 14, 16, None]
 
 
+@pytest.mark.parametrize(
+    ("start", "direction", "expected"),
+    [("A1048575", "down", "A1048575:A1048576"), ("XFC1", "right", "XFC1:XFD1")],
+)
+async def test_a_series_ends_at_the_edge_of_the_sheet(
+    call: ToolCall, book: Path, start: str, direction: str, expected: str
+) -> None:
+    await call("write_range", **BOOK, at=start, rows=[[1]])
+    filled = await fill(call, start, direction=direction, series="linear", stop=2_000_000)
+    assert filled["range"] == expected
+    values = await call("read_range", **BOOK, range=expected)
+    assert [value for row in values["values"] for value in row] == [1, 2]
+
+
+@pytest.mark.parametrize(
+    ("seed", "series", "step", "stop"),
+    [
+        (1, "linear", 1, 0),
+        (1, "linear", 1, 1),
+        (1, "linear", -1, 5),
+        (5, "linear", 0, 10),
+        (0, "growth", 2, 0),
+        (0, "growth", 2, 100),
+        (5, "growth", 1, 10),
+        (4, "growth", 0.5, 0),
+        (4, "growth", -2, -100),
+    ],
+)
+async def test_a_series_that_never_reaches_the_stop_fills_nothing(
+    call: ToolCall,
+    call_error: ToolCall,
+    book: Path,
+    seed: float,
+    series: str,
+    step: float,
+    stop: float,
+) -> None:
+    await call("write_range", **BOOK, at="H1", rows=[[seed, "keep"]])
+    before = book.read_bytes()
+    spec = {"operation": "fill", "direction": "right", "series": series, "step": step, "stop": stop}
+    assert "Nothing to fill" in await call_error(
+        "transform_range", **BOOK, range="H1", transform=spec
+    )
+    assert book.read_bytes() == before
+
+
 async def test_single_cell_growth_and_date_series_stop_before_overflow(
     call: ToolCall, book: Path
 ) -> None:
@@ -384,6 +430,8 @@ async def test_float_overflow_series_returns_clear_error(
         ("H1:H3", {"direction": "down", "series": "linear", "stop": "x"}, "stop is a number"),
         ("H1:J1", {"direction": "right", "series": "date", "stop": "soon"}, "stop is a date"),
         ("H1:H3", {"direction": "down", "text_qualifier": "'"}, "does not use text_qualifier"),
+        ("H1:H3", {"direction": "down", "series": "date", "step": "NaN"}, "finite number"),
+        ("H1:H3", {"direction": "down", "series": "date", "step": "Infinity"}, "finite number"),
     ],
 )
 async def test_invalid_fills_are_rejected(

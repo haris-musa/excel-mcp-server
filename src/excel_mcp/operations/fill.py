@@ -106,12 +106,30 @@ def _extend(
 ) -> CellRange:
     seed = sheet.cell(area.min_row, area.min_col)
     limit = _limit(series, stop)
-    count = len(_values(seed.value, series, step, unit, max_cells + 1, limit))
+    room = 1 + (MAX_ROW - area.min_row if down else MAX_COLUMN - area.min_col)
+    values = _values(seed.value, series, step, unit, min(room, max_cells + 1), limit)
+    count = len(values)
+    if count < 2 or not _approaches(values[0], series, step, stop):
+        raise InvalidArgumentError(
+            "Nothing to fill: the first cell is at the edge of the sheet, or its series does "
+            "not move towards the stop."
+        )
     if count > max_cells:
         raise InvalidArgumentError(f"The series would fill more than {max_cells:,} cells.")
-    last_row = min(area.min_row + count - 1, MAX_ROW) if down else area.min_row
-    last_col = area.min_col if down else min(area.min_col + count - 1, MAX_COLUMN)
+    last_row = area.min_row + count - 1 if down else area.min_row
+    last_col = area.min_col if down else area.min_col + count - 1
     return CellRange(area.min_row, area.min_col, last_row, last_col)
+
+
+def _approaches(
+    first: int | float | dt.date, series: Series, step: float, stop: str | float
+) -> bool:
+    """Whether a series that is not past ``stop`` gets there. Excel fills nothing if it does not."""
+    if series != "growth" or isinstance(first, dt.date):
+        return step != 0
+    # Multiplying by a positive step never changes the sign.
+    same_sign = min(first, float(stop)) > 0 or max(first, float(stop)) < 0
+    return step > 0 and step != 1 and same_sign
 
 
 def _limit(series: Series, stop: str | float | None) -> float | None:

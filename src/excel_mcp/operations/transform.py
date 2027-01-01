@@ -54,7 +54,9 @@ class Transform(InputModel):
         description="fill: copy repeats the first line; the others continue it.",
     )
     step: float = Field(
-        default=1, description="fill series: added (linear, date) or multiplied by (growth)."
+        default=1,
+        allow_inf_nan=False,
+        description="fill series: added (linear, date) or multiplied by (growth).",
     )
     stop: str | float | None = Field(
         default=None, description="fill series: last value, dates '2026-12-31'."
