@@ -533,3 +533,23 @@ async def test_paste_values_calculates_a_formula_whose_stored_error_was_removed(
     await call("copy_range", path="typed.xlsx", sheet="Sheet", range="A1", at="B1", paste="values")
     pasted = load_workbook(files / "typed.xlsx")["Sheet"]["B1"]
     assert (pasted.value, pasted.data_type) == (2, "n")
+
+
+@pytest.mark.parametrize(
+    ("formula", "at", "copied"),
+    [
+        ("=XFC5+1", "E5", "=#REF!+1"),
+        ("=A1048575", "C7", "=#REF!"),
+        ("=SUM(Data!XFC1:XFD1)", "D5", "=SUM(Data!#REF!)"),
+        ("=SUM(Data!XFC1:Data!XFD1)", "D5", "=SUM(Data!XFD1:Data!#REF!)"),
+        ("=SUM(1048575:1048576)", "C6", "=SUM(#REF!)"),
+        ("=A4", "B5", "=#REF!"),
+        ("=C3", "C1", "=#REF!"),
+    ],
+)
+async def test_references_copied_off_the_sheet_become_errors(
+    call: ToolCall, book: Path, formula: str, at: str, copied: str
+) -> None:
+    await call("write_range", **BOOK, at="C5", rows=[[formula]])
+    await copy(call, range="C5", at=at)
+    assert data(book)[at].value == copied

@@ -1,5 +1,6 @@
 """Re-pointing references when a sheet is copied, as Excel does."""
 
+from collections.abc import Container
 from dataclasses import dataclass
 
 from openpyxl.utils import quote_sheetname
@@ -18,6 +19,7 @@ class SheetCopyRefs(ReferenceRewriter):
     target: str
     tables: dict[str, str]
     """Lower-case source table name to the copy's table name."""
+    sheets: Container[str] | None
 
     def formula(self, formula: str, host: str) -> str:
         if "!" not in formula and "[" not in formula:  # Nothing in it names a sheet or a table.
@@ -40,6 +42,7 @@ class SheetRenameRefs(ReferenceRewriter):
 
     old: str
     new: str
+    sheets: Container[str] | None
 
     def formula(self, formula: str, host: str) -> str:
         if "!" not in formula:  # Nothing in it names a sheet.

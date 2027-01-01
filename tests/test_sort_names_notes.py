@@ -395,3 +395,33 @@ async def test_sort_uses_the_workbooks_date_system(call: ToolCall, dates_1904: P
     await call("sort_range", **where, sort_by=[{"column": "Key"}])
     first, second = dt.datetime(2024, 1, 1), dt.datetime(2024, 1, 2)
     assert column(dates_1904, "Data", "A", 4) == ["Key", first, 43831, second]
+
+
+@pytest.mark.parametrize(
+    ("formula", "down", "up"),
+    [
+        ("=Data!A5+A5", "=Data!A5+A7", "=Data!A5+A3"),
+        ("=SUM(Data!A5:Data!B5)", "=SUM(Data!A5:Data!B5)", "=SUM(Data!A5:Data!B5)"),
+        ("=SUM(A5:Data!B5)", "=SUM(A7:Data!B5)", "=SUM(A3:Data!B5)"),
+        ("=SUM(Other!5:5)", "=SUM(Other!5:5)", "=SUM(Other!5:5)"),
+        ("=A2", "=A4", "=#REF!"),
+        ("=SUM(1048575:1048575)", "=SUM(#REF!)", "=SUM(1048573:1048573)"),
+    ],
+)
+async def test_sorted_formulas_are_what_excel_makes_them(
+    call: ToolCall, files: Path, formula: str, down: str, up: str
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet.title = "Data"
+    workbook.create_sheet("Other")
+    for row, number in zip(range(3, 8), (5, 4, 3, 2, 1), strict=True):
+        sheet[f"A{row}"] = number
+    sheet["D5"] = formula
+    workbook.save(files / "sort.xlsx")
+    sort = {"path": "sort.xlsx", "sheet": "Data", "has_header": False}
+    await call("sort_range", **sort, range="A5:D7", sort_by=[{"column": "A"}])
+    assert load_workbook(files / "sort.xlsx")["Data"]["D7"].value == down
+    workbook.save(files / "sort.xlsx")
+    await call("sort_range", **sort, range="A3:D5", sort_by=[{"column": "A"}])
+    assert load_workbook(files / "sort.xlsx")["Data"]["D3"].value == up

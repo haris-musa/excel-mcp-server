@@ -341,7 +341,10 @@ class Engine:
             return [self.here.sheet]
         name = ref.sheets[0]
         if name.casefold() not in self.sheets and ":" in name:
-            first, last = (self.find_sheet(part) for part in name.split(":", 1))
+            start, end = name.split(":", 1)
+            if start.casefold() not in self.sheets:  # Start:Data!A10 can start at a name.
+                raise UncalculableError("range between names or sheets")
+            first, last = self.find_sheet(start), self.find_sheet(end)
             order = list(self.sheets.values())
             low, high = sorted((order.index(first), order.index(last)))
             return order[low : high + 1]

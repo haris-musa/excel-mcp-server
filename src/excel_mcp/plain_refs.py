@@ -17,9 +17,9 @@ from functools import lru_cache
 
 from openpyxl.utils import column_index_from_string, get_column_letter
 
-from excel_mcp.refs import MAX_COLUMN, MAX_ROW, row_number
+from excel_mcp.refs import COLUMN, ROW, row_number
 
-_CELL = r"(\$?)([A-Za-z]{1,3})(\$?)([0-9]+)"
+_CELL = rf"(\$?)({COLUMN})(\$?)({ROW})"
 _BEFORE = r"(?<![^=+\-*/^&<>,(%\s])"
 _AFTER = r"(?![^=+\-*/^&<>,)%\s])"
 _REFERENCE = rf"{_BEFORE}{_CELL}(?::{_CELL})?{_AFTER}"
@@ -57,24 +57,19 @@ def _column_number(letters: str) -> int:
     return column_index_from_string(letters.upper())
 
 
-def _cell(match: Match, offset: int) -> Cell | None:
-    column = _column_number(match[offset + 2])
-    row = row_number(match[offset + 4])
-    if column > MAX_COLUMN or not 1 <= row <= MAX_ROW:
-        return None
-    return Cell(column, bool(match[offset + 1]), row, bool(match[offset + 3]))
+def _cell(match: Match, offset: int) -> Cell:
+    return Cell(
+        _column_number(match[offset + 2]),
+        bool(match[offset + 1]),
+        row_number(match[offset + 4]),
+        bool(match[offset + 3]),
+    )
 
 
-def references(match: Match) -> list[Cell] | None:
-    """The ends of the reference a `sub` callback is given; None if it is not a reference
-    (a name such as ``ZZZ1``), which stays as it is."""
+def references(match: Match) -> list[Cell]:
+    """The ends of the reference a `sub` callback is given."""
     first = _cell(match, 0)
-    if first is None:
-        return None
-    if match[6] is None:
-        return [first]
-    last = _cell(match, 4)
-    return None if last is None else [first, last]
+    return [first] if match[6] is None else [first, _cell(match, 4)]
 
 
 def sub(formula: str, replace: Callable[[Match], str]) -> str | None:
@@ -108,15 +103,10 @@ def shape(formula: str) -> str | None:
 
 def topology(formula: str) -> str | None:
     """The formula with every plain reference replaced by one of the same shape (``A1``,
-    ``A1:A2``, ``A1:B1`` or ``A1:B2``), or None if it holds anything non-plain or out of grid."""
-    invalid = False
+    ``A1:A2``, ``A1:B1`` or ``A1:B2``), or None if it holds anything non-plain."""
 
     def replace(match: Match) -> str:
-        nonlocal invalid
         ends = references(match)
-        if ends is None:
-            invalid = True
-            return ""
         if len(ends) == 1:
             return "A1"
         first, last = ends
@@ -130,5 +120,4 @@ def topology(formula: str) -> str | None:
             return "A1:B1"
         return "A1:B2"
 
-    done = sub(formula, replace)
-    return None if invalid else done
+    return sub(formula, replace)

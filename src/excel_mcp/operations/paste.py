@@ -28,8 +28,7 @@ from excel_mcp.refs import (
     parse_range,
     row_number,
 )
-from excel_mcp.rewrite import ReferenceRewriter
-from excel_mcp.shared_translator import SharedTranslator
+from excel_mcp.rewrite import Mover, ReferenceRewriter
 from excel_mcp.workspace import sheet_names
 
 PasteMode = Literal["all", "values", "formulas", "formats"]
@@ -210,11 +209,9 @@ def _serial(value: dt.date | dt.time | dt.timedelta, epoch: dt.datetime) -> floa
 def _moved_formula(
     formula: str, origin: tuple[int, int], destination: tuple[int, int], transpose: bool
 ) -> str:
-    start = f"{get_column_letter(origin[1])}{origin[0]}"
-    end = f"{get_column_letter(destination[1])}{destination[0]}"
-    if not transpose:
-        return SharedTranslator(formula, origin=start).translate_formula(end)
-    return _Transposer(origin, destination).formula(formula, "")
+    if transpose:
+        return _Transposer(origin, destination).formula(formula, "")
+    return Mover(destination[0] - origin[0], destination[1] - origin[1]).formula(formula, "")
 
 
 @dataclass

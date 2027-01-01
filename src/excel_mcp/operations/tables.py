@@ -1,6 +1,7 @@
 """Native Excel tables."""
 
 import re
+from itertools import count
 
 from openpyxl.workbook import Workbook
 from openpyxl.worksheet.filters import AutoFilter
@@ -12,7 +13,8 @@ from excel_mcp.operations.table_options import TableOptions, apply_options, refu
 from excel_mcp.refs import parse_range
 from excel_mcp.values import plain_value
 
-_TABLE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,254}")
+_MAX_NAME = 255
+_TABLE_NAME = re.compile(rf"[A-Za-z_][A-Za-z0-9_.]{{0,{_MAX_NAME - 1}}}")
 _CELL_LIKE = re.compile(r"[A-Za-z]{1,3}[0-9]+|[RrCc]([0-9]*|[Rr]?[0-9]*[Cc][0-9]*)")
 DEFAULT_STYLE = "TableStyleMedium2"
 _BUILTIN_STYLE = re.compile(
@@ -31,7 +33,7 @@ def create_table(
     area = parse_range(ref)
     if area.rows < 2:
         raise InvalidArgumentError("A table needs a header row and at least one data row.")
-    table_name = name or _next_table_name(workbook)
+    table_name = name or _new_table_name(workbook)
     _validate_table_name(workbook, table_name)
     if options.style is not None and not _BUILTIN_STYLE.fullmatch(options.style):
         raise InvalidArgumentError(
@@ -96,12 +98,21 @@ def taken_names(workbook: Workbook) -> set[str]:
     return table_names(workbook) | {name.casefold() for scope in scopes for name in scope}
 
 
-def _next_table_name(workbook: Workbook) -> str:
+def _new_table_name(workbook: Workbook) -> str:
     existing = taken_names(workbook)
     number = 1
     while f"table{number}" in existing:
         number += 1
     return f"Table{number}"
+
+
+def next_table_name(name: str, taken: set[str]) -> str:
+    """The name for a copy of a table, Excel-style: followed by the next free number, with an
+    underscore in between where that would be a cell (``Tbl_2``, not ``Tbl2``)."""
+    separator = "_" if _CELL_LIKE.fullmatch(f"{name}2") else ""
+    endings = (f"{separator}{number}" for number in count(2))
+    copies = (name[: _MAX_NAME - len(ending)] + ending for ending in endings)
+    return next(copy for copy in copies if copy.casefold() not in taken)
 
 
 def _validate_table_name(workbook: Workbook, name: str) -> None:
