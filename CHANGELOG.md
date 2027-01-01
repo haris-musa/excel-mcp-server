@@ -89,6 +89,10 @@ All notable changes to this project are documented here. The format follows
   is renamed or copied.
 - `GROUPBY`, `PIVOTBY`, `PERCENTOF`, `TRIMRANGE`, `REGEXTEST`, `REGEXEXTRACT` and `REGEXREPLACE` are stored with
   the prefix Excel expects. Without it, an Excel that has these functions shows `#NAME?`.
+- `SUBTOTAL` and `AGGREGATE` with `COUNT` (2/102) or `COUNTA` (3/103) no longer turn ranges with
+  error cells into errors: `COUNT` skips errors and `COUNTA` counts them unless `AGGREGATE` is set
+  to ignore errors. `SUBTOTAL` rejects negative function numbers instead of wrapping them modulo
+  100, and both `SUBTOTAL` and `AGGREGATE` return `#VALUE!` for 3-D references as Excel does.
 
 ## [2.6.6] - 2026-12-30
 
