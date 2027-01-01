@@ -169,6 +169,28 @@ async def test_written_formulas_get_storage_prefixes(call: ToolCall, sample: Pat
     assert data["values"] == [["a", 3], [25, 5], [None, 7], [None, 10]]
 
 
+async def test_the_newest_functions_are_stored_with_a_prefix_and_read_without(
+    call: ToolCall, sample: Path
+) -> None:
+    formulas = [
+        "=GROUPBY(Data!A2:A5,Data!C2:C5,LAMBDA(x,SUM(x)))",
+        "=PIVOTBY(Data!A2:A5,Data!B2:B5,Data!C2:C5,LAMBDA(x,SUM(x)))",
+        "=PERCENTOF(Data!C2:C3,Data!C2:C5)",
+        "=TRIMRANGE(Data!A1:C9)",
+        '=REGEXTEST(Data!A2,"[a-z]")',
+        '=REGEXEXTRACT(Data!A2,"[a-z]+")',
+        '=REGEXREPLACE(Data!A2,"[a-z]","-")',
+    ]
+    rows = [[formula] for formula in formulas]
+    await call("write_range", path="sales.xlsx", sheet="Report", at="A1", rows=rows)
+
+    sheet = load_workbook(sample)["Report"]
+    for row, formula in enumerate(formulas, start=1):
+        assert str(sheet.cell(row, 1).value).startswith(f"=_xlfn.{formula[1:].partition('(')[0]}(")
+    data = await call("read_range", path="sales.xlsx", sheet="Report", mode="formulas")
+    assert data["values"] == rows
+
+
 @pytest.mark.parametrize(
     ("formula", "expected"),
     [
