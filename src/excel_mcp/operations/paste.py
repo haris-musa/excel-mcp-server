@@ -20,7 +20,15 @@ from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.formulas import storable_formula
 from excel_mcp.operations.cells import store_value, writable_cell
 from excel_mcp.operations.comparison import FormulaResults, date_epoch
-from excel_mcp.refs import MAX_COLUMN, MAX_ROW, CellRange, cell_name, parse_cell, parse_range
+from excel_mcp.refs import (
+    MAX_COLUMN,
+    MAX_ROW,
+    CellRange,
+    cell_name,
+    parse_cell,
+    parse_range,
+    row_number,
+)
 from excel_mcp.shared_translator import SharedTranslator
 from excel_mcp.workspace import sheet_names
 
@@ -238,7 +246,7 @@ def _transposed_reference(
         if column_fixed or row_fixed:
             moved.append(corner)
             continue
-        column, row = column_index_from_string(letters.upper()), int(digits)
+        column, row = column_index_from_string(letters.upper()), row_number(digits)
         new_row = destination[0] + column - origin[1]
         new_col = destination[1] + row - origin[0]
         if not (1 <= new_row <= MAX_ROW and 1 <= new_col <= MAX_COLUMN):

@@ -142,19 +142,18 @@ def parse_clamped_range(ref: str, used: Callable[[], CellRange]) -> CellRange:
         return CellRange(area.min_row, first, area.max_row, last)
     row_span = _ROW_SPAN.fullmatch(text)
     if row_span:
-        first, last = sorted(_row_number(number) for number in row_span.groups())
+        first, last = sorted(row_number(number) for number in row_span.groups())
         _check_rows(first, last)
         area = used()
         return CellRange(first, area.min_col, last, area.max_col)
     return parse_range(ref)
 
 
-def _row_number(number: str) -> int:
-    """A row span endpoint, refusing digit counts int() itself would reject."""
-    digits = number.lstrip("0") or "0"
-    if len(digits) > len(str(MAX_ROW)):
-        raise InvalidArgumentError(f"A row past {MAX_ROW}, the last row, is not valid.")
-    return int(digits)
+def row_number(digits: str) -> int:
+    """The row ``digits`` stand for; for more digits than a row has (int() refuses thousands of
+    them), one past the last row."""
+    digits = digits.lstrip("0") or "0"
+    return int(digits) if len(digits) <= len(str(MAX_ROW)) else MAX_ROW + 1
 
 
 def _check_rows(first: int, last: int) -> None:

@@ -70,6 +70,16 @@ def test_delete_columns(formula: str, expected: str) -> None:
     assert shifter("columns", 2, 1, delete=True).formula(formula, "S") == expected
 
 
+@pytest.mark.parametrize("reference", ["A{}", "A1:A{}", "1:{}", "S!A{}"])
+def test_a_row_number_of_thousands_of_digits(reference: str) -> None:
+    """int() refuses more than 4,300 digits."""
+    shift = shifter("rows", 1)
+    formula = f"=SUM({reference.format('9' * 5000)})"
+    assert shift.formula(formula, "S") == formula
+    zeros = f"=SUM({reference.format('0' * 5000 + '5')})"
+    assert shift.formula(zeros, "S") == shift.formula(f"=SUM({reference.format(5)})", "S")
+
+
 def test_references_on_other_sheets_are_left_alone() -> None:
     assert shifter("rows", 1).formula("=A5+S!A5", "Other") == "=A5+S!A6"
     assert shifter("rows", 1).operand("S!$A$1:$B$5", "") == "S!$A$2:$B$6"

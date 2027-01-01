@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Splitting text into columns with `merge_delimiters` keeps an empty field in quotes (`a,"",b`) in its own
+  column, as Excel does.
+- A row number of thousands of digits, in a span or in a formula of the workbook, no longer makes an edit
+  fail with an internal error.
+
 ## [2.6.6] - 2026-12-30
 
 ### Security
