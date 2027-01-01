@@ -110,6 +110,9 @@ def _pieces(
     quoted = False
     at_start = True
     first = True
+    # A quoted empty field ('""') is a real field, not a gap between
+    # delimiters, so merge_delimiters must not drop it and shift the rest.
+    field_started = False
     index = 0
     while index < len(text):
         char = text[index]
@@ -124,16 +127,18 @@ def _pieces(
         elif at_start and qualifier and char == qualifier:
             quoted = True
             at_start = False
+            field_started = True
         elif char in separators:
-            if field or first or not merge_delimiters:
+            if field or field_started or first or not merge_delimiters:
                 yield field
             first = False
-            field, at_start = "", True
+            field, at_start, field_started = "", True, False
         else:
             field += char
             at_start = False
+            field_started = True
         index += 1
-    if field or first or not merge_delimiters:
+    if field or field_started or first or not merge_delimiters:
         yield field
 
 

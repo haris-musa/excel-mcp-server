@@ -23,7 +23,14 @@ def parse_span(text: str, axis: Axis) -> tuple[int, int]:
         raise InvalidArgumentError(f"Invalid {axis} span {text!r}. Use {example}.")
     ends = [match[1], match[2] or match[1]]
     if axis == "rows":
-        first, last = (int(end) for end in ends)
+        # Refuse digit counts int() itself would reject, as refs._row_number
+        # does, instead of leaking its ValueError as an internal error.
+        # Normalise leading zeros first: int() counts them too, so a long
+        # run of zeros would still trip its digit limit.
+        digits = [end.lstrip("0") or "0" for end in ends]
+        if any(len(end) > len(str(MAX_ROW)) for end in digits):
+            raise InvalidArgumentError(f"The {axis} span {text!r} is outside the worksheet.")
+        first, last = (int(end) for end in digits)
         limit = MAX_ROW
     else:
         first, last = (column_index_from_string(end.upper()) for end in ends)

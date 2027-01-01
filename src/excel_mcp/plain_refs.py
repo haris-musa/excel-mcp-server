@@ -59,7 +59,10 @@ def _column_number(letters: str) -> int:
 
 def _cell(match: Match, offset: int) -> Cell | None:
     column = _column_number(match[offset + 2])
-    row = int(match[offset + 4])
+    digits = match[offset + 4].lstrip("0") or "0"
+    if len(digits) > len(str(MAX_ROW)):  # int() would reject absurd digit counts
+        return None
+    row = int(digits)
     if column > MAX_COLUMN or not 1 <= row <= MAX_ROW:
         return None
     return Cell(column, bool(match[offset + 1]), row, bool(match[offset + 3]))
