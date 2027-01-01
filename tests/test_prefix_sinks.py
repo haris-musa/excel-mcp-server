@@ -25,6 +25,21 @@ def book(files: Path) -> Path:
     return path
 
 
+async def test_ranges_to_a_lambda_parameter(call: ToolCall, book: Path) -> None:
+    running_total = "=MAP(A1:A3,LAMBDA(c,SUM(A1:c)))"
+    first_two = "=LET(a,A1,SUM(a:A2))"
+    await call(
+        "write_range", path="book.xlsx", sheet="Data", at="E1", rows=[[running_total, first_two]]
+    )
+
+    sheet = load_workbook(book)["Data"]
+    # An array formula, so that Excel spills it.
+    assert sheet["E1"].value.text == ("=_xlfn.MAP(A1:A3,_xlfn.LAMBDA(_xlpm.c,SUM(A1:_xlpm.c)))")
+    assert sheet["F1"].value == "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:A2))"
+    data = await call("read_range", path="book.xlsx", sheet="Data", range="E1:F1")
+    assert data["uncalculated"].keys() == {"E1", "F1"}  # rather than a wrong #NAME?
+
+
 async def test_conditional_format_formulas(call: ToolCall, book: Path) -> None:
     await call(
         "add_conditional_format",

@@ -4,7 +4,8 @@ from dataclasses import dataclass
 
 from openpyxl.utils import quote_sheetname
 
-from excel_mcp.formulas import split_top_level, unquote
+from excel_mcp.formula_tokens import split_top_level
+from excel_mcp.formulas import unquote
 from excel_mcp.operations.tables import is_valid_name
 from excel_mcp.rewrite import ReferenceRewriter, within_limit
 

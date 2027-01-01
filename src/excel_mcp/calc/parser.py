@@ -137,6 +137,8 @@ _RANGE = re.compile(rf"{_CELL}(:{_CELL})?", re.ASCII)
 _COLUMNS = re.compile(r"(\$?)([A-Za-z]{1,3}):(\$?)([A-Za-z]{1,3})")
 _ROWS = re.compile(r"(\$?)(\d+):(\$?)(\d+)", re.ASCII)
 _FUNCTION_PREFIXES = ("_xlfn.", "_xlws.", "_xlpm.", "_xludf.", "_xleta.")
+# Also after an operator that is read as part of the name, as in "@_xlfn.UNIQUE".
+_STORAGE_PREFIXES = re.compile(r"(^|[:@])(?:_XL(?:FN|WS|PM|UDF|ETA)\.)+")
 
 
 def parse(formula: str) -> Node:
@@ -298,10 +300,7 @@ class _Parser:
 
 
 def normalize_name(raw: str) -> str:
-    name = raw.upper()
-    while name.lower().startswith(_FUNCTION_PREFIXES):
-        name = name.split(".", 1)[1]
-    return name
+    return _STORAGE_PREFIXES.sub(r"\1", raw.upper())
 
 
 def _operand(token: Token) -> Node:
@@ -335,7 +334,9 @@ def parse_reference(text: str) -> Node:
         return ref
     if text.upper() in ERRORS:
         return ErrorLiteral(text.upper())
-    return Name(sheets[0] if sheets else None, body.removeprefix("_xlpm."))
+    # A range such as "_xlpm.a:A3" keeps its prefixes, which tell it from one between columns.
+    name = body if ":" in body else body.removeprefix("_xlpm.")
+    return Name(sheets[0] if sheets else None, name)
 
 
 def _cells(sheets: tuple[str, ...], body: str) -> Ref | None:

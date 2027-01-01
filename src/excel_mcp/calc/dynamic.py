@@ -203,6 +203,8 @@ class _Analysis:
     def _name(self, node: Name, scope: dict[str, bool]) -> bool:
         if node.name.casefold() in scope:
             return scope[node.name.casefold()]
+        if "_xlpm." in node.name and not node.name.startswith("@"):
+            return True  # a range from or to a name of LET or LAMBDA, such as "_xlpm.a:A3"
         known = (node.sheet, node.name.casefold(), self.depth)
         if known in self.names:
             shape, needs = self.names[known]

@@ -7,11 +7,12 @@ declares, and the parameters of LAMBDA, are stored with a ``_xlpm.`` prefix.
 """
 
 import re
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 from openpyxl.formula.tokenizer import Token, TokenizerError
 
-from excel_mcp.formula_tokens import FormulaTokenizer
+from excel_mcp.formula_tokens import FormulaTokenizer, split_top_level
 from excel_mcp.spill import show_spills
 
 _XLFN = [
@@ -134,6 +135,7 @@ _XLFN = [
     "SEQUENCE",
     "SHEET",
     "SHEETS",
+    "SINGLE",
     "SKEW.P",
     "SORTBY",
     "STDEV.P",
@@ -177,7 +179,8 @@ FUTURE_FUNCTIONS: dict[str, str] = {
 }
 
 
-_PREFIXES = re.compile(r"^(?:_xl(?:fn|ws|pm)\.)+")
+_PREFIXES = re.compile(r"^(@*)(?:_xl(?:fn|ws|pm)\.)+")
+_COLUMN = re.compile(r"\$?[A-Za-z]{1,3}")
 
 
 @dataclass
@@ -195,13 +198,15 @@ def add_prefixes(formula: str) -> str:
     tokenizer = FormulaTokenizer(formula)
     tokens = tokenizer.items
     changed = False
-    names: set[int] = set()
+    declared: defaultdict[int, set[str]] = defaultdict(set)
     stack: list[_Call] = []
     for index, token in enumerate(tokens):
         if token.type == Token.FUNC and token.subtype == Token.OPEN:
-            name = token.value.removesuffix("(").upper()
+            called = _called(token)
+            name = called.upper()
             if prefix := FUTURE_FUNCTIONS.get(name):
-                token.value = prefix + token.value
+                before = token.value.removesuffix(f"{called}(")
+                token.value = f"{before}{prefix}{called}("
                 changed = True
             if stack:
                 stack[-1].args[-1].append(index)
@@ -209,19 +214,18 @@ def add_prefixes(formula: str) -> str:
         elif token.type == Token.FUNC and token.subtype == Token.CLOSE and stack:
             call = stack.pop()
             if call.name in _DECLARING:
-                declared = _declared_names(tokens, call)
-                names.update(
-                    position
-                    for position in range(call.start, index)
-                    if _declared_use(tokens[position]) in declared
-                )
+                names = _declared_names(tokens, call)
+                for position in range(call.start, index):
+                    declared[position] |= names
         elif token.type == Token.SEP and token.subtype == Token.ARG and stack:
             stack[-1].args.append([])
         elif stack:
             stack[-1].args[-1].append(index)
-    for position in names:
-        tokens[position].value = "_xlpm." + tokens[position].value
-        changed = True
+    for position, names in declared.items():
+        token = tokens[position]
+        if _can_use_names(token) and (marked := _mark_names(token.value, names)) != token.value:
+            token.value = marked
+            changed = True
     return tokenizer.render() if changed else formula
 
 
@@ -230,15 +234,40 @@ def remove_prefixes(formula: str) -> str:
     tokenizer = FormulaTokenizer(formula)
     for token in tokenizer.items:
         if token.type == Token.FUNC or token.subtype == Token.RANGE:
-            token.value = _PREFIXES.sub("", token.value)
+            parts = split_top_level(token.value, ":")
+            token.value = ":".join(_PREFIXES.sub(r"\1", part) for part in parts)
     return tokenizer.render()
 
 
-def _declared_use(token: Token) -> str | None:
-    """The lower-case name a token uses, whether as a value or as a called function."""
-    if token.type == Token.FUNC and token.subtype == Token.OPEN:
-        return token.value.removesuffix("(").casefold()
-    return token.value.casefold() if _is_name(token) else None
+def _called(token: Token) -> str:
+    """The function a token calls: the tokenizer reads ``A1:IFS(`` and ``@IFS(`` as one token."""
+    return token.value.removesuffix("(").rpartition(":")[2].lstrip("@")
+
+
+def _can_use_names(token: Token) -> bool:
+    return token.subtype == Token.RANGE or (
+        token.type == Token.FUNC and token.subtype == Token.OPEN
+    )
+
+
+def _mark_names(text: str, names: set[str]) -> str:
+    """Prefix the declared names in a token, which can be a whole range such as ``@a:b``."""
+    parts = split_top_level(text, ":")
+    marked = []
+    for index, part in enumerate(parts):
+        name = part.lstrip("@")
+        if name.removesuffix("(").casefold() in names and not _is_qualified(parts, index):
+            part = f"{part.removesuffix(name)}_xlpm.{name}"
+        marked.append(part)
+    return ":".join(marked)
+
+
+def _is_qualified(parts: list[str], index: int) -> bool:
+    """Whether a part belongs to a sheet: the last column in ``Data!A:B``, or the first sheet
+    in ``Jan:Mar!A1``."""
+    *sheet, column = split_top_level(parts[index - 1], "!") if index else [""]
+    after = parts[index + 1] if index + 1 < len(parts) else ""
+    return bool(sheet and _COLUMN.fullmatch(column)) or len(split_top_level(after, "!")) > 1
 
 
 def _is_name(token: Token) -> bool:

@@ -19,3 +19,31 @@ class FormulaTokenizer(Tokenizer):
                 self.token.append(self.formula[self.offset : match.end()])
                 return match.end() - self.offset
         raise TokenizerError(f"Encountered unmatched '[' in {self.formula}")
+
+
+def split_top_level(text: str, separator: str) -> list[str]:
+    """Split at ``separator`` outside quoted sheet names and outside brackets.
+
+    Brackets hold table columns ("Table1[[Col1]:[Col2]]") or a workbook ("[1]"),
+    and inside them "'" escapes the next character.
+    """
+    parts = []
+    start = depth = 0
+    quoted = escaped = False
+    for index, character in enumerate(text):
+        if escaped:
+            escaped = False
+        elif quoted:
+            quoted = character != "'"
+        elif depth:
+            escaped = character == "'"
+            depth += {"[": 1, "]": -1}.get(character, 0)
+        elif character == "'":
+            quoted = True
+        elif character == "[":
+            depth = 1
+        elif character == separator:
+            parts.append(text[start:index])
+            start = index + 1
+    parts.append(text[start:])
+    return parts

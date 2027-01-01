@@ -12,7 +12,8 @@ from openpyxl.workbook import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.errors import InvalidArgumentError
-from excel_mcp.formulas import split_top_level, unquote
+from excel_mcp.formula_tokens import split_top_level
+from excel_mcp.formulas import unquote
 from excel_mcp.operations.sparkline_style import SparklineInfo, SparklineStyle, check_style
 from excel_mcp.operations.sparkline_xml import build_group, read_groups
 from excel_mcp.operations.x14_xml import X14, XM, sheet_prefix

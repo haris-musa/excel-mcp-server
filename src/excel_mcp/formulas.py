@@ -26,7 +26,7 @@ from openpyxl.formula.tokenizer import Token, TokenizerError
 from excel_mcp import plain_refs
 from excel_mcp.errors import InvalidFormulaError, UnsafeFormulaError
 from excel_mcp.formula_syntax import check_syntax, invalid_formula
-from excel_mcp.formula_tokens import FormulaTokenizer
+from excel_mcp.formula_tokens import FormulaTokenizer, split_top_level
 from excel_mcp.spill import store_spills
 from excel_mcp.text import quoted
 from excel_mcp.xlfn import add_prefixes
@@ -260,34 +260,6 @@ def _qualifiers(reference: str) -> Iterator[str]:
         # An unquoted 3D reference such as "Sheet1:Sheet3!A1" starts in the part before.
         if previous is not None and len(split_top_level(previous, "!")) == 1:
             yield unquote(previous)
-
-
-def split_top_level(text: str, separator: str) -> list[str]:
-    """Split at ``separator`` outside quoted sheet names and outside brackets.
-
-    Brackets hold table columns ("Table1[[Col1]:[Col2]]") or a workbook ("[1]"),
-    and inside them "'" escapes the next character.
-    """
-    parts = []
-    start = depth = 0
-    quoted = escaped = False
-    for index, character in enumerate(text):
-        if escaped:
-            escaped = False
-        elif quoted:
-            quoted = character != "'"
-        elif depth:
-            escaped = character == "'"
-            depth += {"[": 1, "]": -1}.get(character, 0)
-        elif character == "'":
-            quoted = True
-        elif character == "[":
-            depth = 1
-        elif character == separator:
-            parts.append(text[start:index])
-            start = index + 1
-    parts.append(text[start:])
-    return parts
 
 
 def unquote(name: str) -> str:
