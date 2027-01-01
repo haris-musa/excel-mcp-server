@@ -293,9 +293,9 @@ async def test_rows_with_a_part_of_an_array_formula_do_not_move(
     before = path.read_bytes()
     transform = {"operation": "remove_duplicates", "columns": ["j"]}
     error = await call_error("transform_range", **BOOK, range="B1:C4", transform=transform)
-    assert "the array formula in A2:B4" in error
+    assert "A2 holds an array" in error
     error = await call_error("sort_range", **BOOK, range="B1:C4", sort_by=[{"column": "j"}])
-    assert "the array formula in A2:B4" in error
+    assert "A2 holds an array" in error
     assert path.read_bytes() == before
 
 

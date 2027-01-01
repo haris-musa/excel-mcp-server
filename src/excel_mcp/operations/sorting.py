@@ -75,8 +75,8 @@ def sort_range(
     first_row = area.min_row + has_header
     if first_row >= area.max_row:
         raise InvalidArgumentError(f"{area} has fewer than two rows to sort.")
-    visible = []
     reject_array_parts(sheet, area)
+    visible = []
     for row in range(first_row, area.max_row + 1):
         dimension = sheet.row_dimensions.get(row)
         if dimension is None or not dimension.hidden:
@@ -86,8 +86,8 @@ def sort_range(
             raise InvalidArgumentError(
                 f"{area} has hidden rows in an outline group; sorting cannot keep groups together."
             )
-        # Writing the visible rows back rejects array formulas there; one anchored in a hidden
-        # row can fill visible cells.
+        # Writing the visible rows back rejects dynamic array formulas there; one anchored in a
+        # hidden row can fill visible cells.
         for (cell,) in sheet.iter_cols(area.min_col, area.max_col, row, row):
             if cell.data_type == "f" and not isinstance(cell.value, str):
                 raise _array_error(cell.coordinate)
@@ -184,9 +184,7 @@ def reject_array_parts(sheet: Worksheet, area: CellRange) -> None:
     """Refuse to move rows of cells that an array formula fills, as Excel does."""
     for array in legacy_ranges(sheet):
         if area.overlaps(array):
-            raise InvalidArgumentError(
-                f"{area} has cells of the array formula in {array}, which only move together."
-            )
+            raise _array_error(array.top_left)
 
 
 def _array_error(origin: str) -> InvalidArgumentError:
