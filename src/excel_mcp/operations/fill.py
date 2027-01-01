@@ -5,11 +5,13 @@ import datetime as dt
 import math
 from typing import Literal
 
+from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.utils.datetime import to_excel
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.operations.cells import writable_cell
+from excel_mcp.operations.comparison import date_epoch, with_day
 from excel_mcp.operations.paste import copy_range
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, CellRange, cell_name
 from excel_mcp.values import parse_iso_date
@@ -45,10 +47,13 @@ def fill_range(
     count = area.rows if down else area.cols
     if count < 2:
         raise InvalidArgumentError(f"Select at least two {'rows' if down else 'columns'} to fill.")
-    limit = _limit(series, stop)
+    epoch = date_epoch(sheet)
+    limit = _limit(series, stop, epoch)
     for first_row, first_col in _seed_positions(area, down):
         seed = sheet.cell(first_row, first_col)
-        for index, value in enumerate(_values(seed.value, series, step, unit, count, limit)):
+        for index, value in enumerate(
+            _values(_seed_value(seed, epoch), series, step, unit, count, limit, epoch)
+        ):
             if index:
                 row, col = (
                     (first_row + index, first_col) if down else (first_row, first_col + index)
@@ -104,10 +109,13 @@ def _extend(
     unit: DateUnit,
     max_cells: int,
 ) -> CellRange:
+    epoch = date_epoch(sheet)
     seed = sheet.cell(area.min_row, area.min_col)
-    limit = _limit(series, stop)
+    limit = _limit(series, stop, epoch)
     room = 1 + (MAX_ROW - area.min_row if down else MAX_COLUMN - area.min_col)
-    values = _values(seed.value, series, step, unit, min(room, max_cells + 1), limit)
+    values = _values(
+        _seed_value(seed, epoch), series, step, unit, min(room, max_cells + 1), limit, epoch
+    )
     count = len(values)
     if count < 2 or not _approaches(values[0], series, step, stop):
         raise InvalidArgumentError(
@@ -132,14 +140,33 @@ def _approaches(
     return step > 0 and step != 1 and same_sign
 
 
-def _limit(series: Series, stop: str | float | None) -> float | None:
+def _earliest(epoch: dt.datetime) -> dt.date:
+    return max(dt.date(1900, 1, 1), epoch.date())
+
+
+def _day(value: dt.date) -> dt.date:
+    return value.date() if isinstance(value, dt.datetime) else value
+
+
+def _seed_value(cell: Cell | MergedCell, epoch: dt.datetime) -> object:
+    if isinstance(cell.value, dt.time):
+        return with_day(cell.value, cell.number_format, epoch)
+    return cell.value
+
+
+def _limit(series: Series, stop: str | float | None, epoch: dt.datetime) -> float | None:
     if stop is None:
         return None
     if series == "date":
         date = parse_iso_date(stop) if isinstance(stop, str) else None
         if date is None:
             raise InvalidArgumentError("For a date series, stop is a date such as '2026-12-31'.")
-        return float(to_excel(date))
+        earliest = _earliest(epoch)
+        if date < earliest:
+            raise InvalidArgumentError(
+                f"For a date series, stop cannot be earlier than {earliest.isoformat()}."
+            )
+        return float(to_excel(date, epoch))
     if isinstance(stop, str):
         raise InvalidArgumentError("For a number series, stop is a number.")
     value = float(stop)
@@ -149,7 +176,13 @@ def _limit(series: Series, stop: str | float | None) -> float | None:
 
 
 def _values(
-    seed: object, series: Series, step: float, unit: DateUnit, count: int, limit: float | None
+    seed: object,
+    series: Series,
+    step: float,
+    unit: DateUnit,
+    count: int,
+    limit: float | None,
+    epoch: dt.datetime,
 ) -> list[int | float | dt.date]:
     """The seed and its successors, up to ``count`` values and not past ``limit``."""
     values: list[int | float | dt.date] = []
@@ -157,13 +190,13 @@ def _values(
     rising = True
     for index in range(count):
         try:
-            value = _term(seed, series, step, unit, index)
+            value = _term(seed, series, step, unit, index, epoch)
         except InvalidArgumentError:
-            # The seed was fine, so this term is too large for a cell and past any limit.
+            # The seed was fine, so this term is outside the range of a cell and past any limit.
             if index == 0 or limit is None:
                 raise
             break
-        number = float(to_excel(value)) if isinstance(value, dt.date) else value
+        number = float(to_excel(value, epoch)) if isinstance(value, dt.date) else value
         if index == 0:
             first = number
         elif index == 1:
@@ -178,7 +211,12 @@ def _values(
 
 
 def _term(
-    seed: object, series: Series, step: float, unit: DateUnit, index: int
+    seed: object,
+    series: Series,
+    step: float,
+    unit: DateUnit,
+    index: int,
+    epoch: dt.datetime,
 ) -> int | float | dt.date:
     if series == "date":
         if not isinstance(seed, dt.date):
@@ -186,11 +224,18 @@ def _term(
         if step != int(step):
             raise InvalidArgumentError("A date series needs a whole-number step.")
         try:
-            return _add_dates(seed, unit, int(step) * index)
+            result = _add_dates(seed, unit, int(step) * index)
         except (OverflowError, ValueError):
+            if step < 0:
+                raise InvalidArgumentError(
+                    "The series goes before the earliest date a cell can hold."
+                ) from None
             raise InvalidArgumentError(
                 "The series goes past the last date a cell can hold."
             ) from None
+        if _day(result) < _earliest(epoch):
+            raise InvalidArgumentError("The series goes before the earliest date a cell can hold.")
+        return result
     if isinstance(seed, bool) or not isinstance(seed, int | float):
         raise InvalidArgumentError("A number series starts from a number cell.")
     if series == "growth" and step == 0:

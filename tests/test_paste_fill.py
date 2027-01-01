@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Font, PatternFill
+from openpyxl.utils.datetime import MAC_EPOCH
 from openpyxl.worksheet.worksheet import Worksheet
 
 from tests.conftest import ToolCall
@@ -553,3 +554,126 @@ async def test_references_copied_off_the_sheet_become_errors(
     await call("write_range", **BOOK, at="C5", rows=[[formula]])
     await copy(call, range="C5", at=at)
     assert data(book)[at].value == copied
+
+
+@pytest.mark.parametrize(
+    ("unit", "step"),
+    [("day", -1), ("weekday", -1), ("month", -1), ("year", -1), ("year", -10000)],
+)
+async def test_date_series_refuses_dates_before_1900(
+    call: ToolCall, call_error: ToolCall, book: Path, unit: str, step: int
+) -> None:
+    await call("write_range", **BOOK, at="H1", rows=[["1900-01-02"]])
+    before = book.read_bytes()
+    message = await call_error(
+        "transform_range",
+        **BOOK,
+        range="H1:H3",
+        transform={
+            "operation": "fill",
+            "direction": "down",
+            "series": "date",
+            "unit": unit,
+            "step": step,
+        },
+    )
+    assert "earliest date" in message
+    assert book.read_bytes() == before
+
+
+async def test_date_series_with_stop_stops_at_earliest_date(
+    call: ToolCall, call_error: ToolCall, book: Path
+) -> None:
+    await call("write_range", **BOOK, at="H1", rows=[["1900-01-05", "1900-01-02"]])
+    filled = await fill(call, "H1", direction="down", series="date", step=-2, stop="1900-01-01")
+    assert filled == {"sheet": "Data", "range": "H1:H3"}
+    values = await call("read_range", **BOOK, range="H1:H3")
+    assert values["values"] == [["1900-01-05"], ["1900-01-03"], ["1900-01-01"]]
+
+    message = await call_error(
+        "transform_range",
+        **BOOK,
+        range="I1",
+        transform={
+            "operation": "fill",
+            "direction": "down",
+            "series": "date",
+            "step": -10,
+            "stop": "1900-01-01",
+        },
+    )
+    assert "Nothing to fill" in message
+
+
+async def test_date_series_in_1904_workbook_uses_workbook_epoch(
+    call: ToolCall, call_error: ToolCall, files: Path
+) -> None:
+    path = files / "mac1904.xlsx"
+    workbook = Workbook()
+    workbook.epoch = MAC_EPOCH
+    sheet = workbook.worksheets[0]
+    sheet.title = "Data"
+    sheet["A1"] = dt.date(1904, 1, 1)
+    sheet["A1"].number_format = "yyyy-mm-dd"
+    sheet["B1"] = dt.date(1904, 1, 2)
+    sheet["B1"].number_format = "yyyy-mm-dd"
+    sheet["C1"] = dt.time(0, 0)
+    sheet["C1"].number_format = "hh:mm:ss"
+    workbook.save(path)
+    mac_book = {"path": "mac1904.xlsx", "sheet": "Data"}
+
+    # Serial 0 in a 1904 workbook with a date format is 1904-01-01, a valid seed cell.
+    filled = await call(
+        "transform_range",
+        **mac_book,
+        range="A1",
+        transform={
+            "operation": "fill",
+            "direction": "down",
+            "series": "date",
+            "step": 1,
+            "stop": "1904-01-03",
+        },
+    )
+    assert filled == {"sheet": "Data", "range": "A1:A3"}
+    assert (await call("read_range", **mac_book, range="A1:A3"))["values"] == [
+        ["1904-01-01"],
+        ["1904-01-02"],
+        ["1904-01-03"],
+    ]
+
+    # Filling backwards past 1904-01-01 is refused without modifying the file.
+    before = path.read_bytes()
+    message = await call_error(
+        "transform_range",
+        **mac_book,
+        range="B1:B3",
+        transform={"operation": "fill", "direction": "down", "series": "date", "step": -1},
+    )
+    assert "earliest date" in message
+    assert path.read_bytes() == before
+
+    # A stop date before 1904-01-01 is refused in a 1904 workbook.
+    stop_error = await call_error(
+        "transform_range",
+        **mac_book,
+        range="B1",
+        transform={
+            "operation": "fill",
+            "direction": "down",
+            "series": "date",
+            "step": -1,
+            "stop": "1903-12-31",
+        },
+    )
+    assert "1904-01-01" in stop_error
+    assert path.read_bytes() == before
+
+    # A plain time cell at midnight is still not treated as a date seed.
+    time_error = await call_error(
+        "transform_range",
+        **mac_book,
+        range="C1:C3",
+        transform={"operation": "fill", "direction": "down", "series": "date", "step": 1},
+    )
+    assert "date cell" in time_error
