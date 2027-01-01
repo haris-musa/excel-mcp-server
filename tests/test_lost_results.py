@@ -185,7 +185,9 @@ async def test_formulas_that_use_the_cells_of_an_array_formula(
     def fill(sheet: Worksheet) -> None:
         sheet["A1"], sheet["A2"], sheet["A3"] = 1, 2, 3
         sheet["B1"] = ArrayFormula("B1:B3", "=A1:A3*2")
-        for row, formula in enumerate(["=SUM(B1:B3)", "=LET(a,1,B3+a)", "=SUM(E:E)"], start=1):
+        for row, formula in enumerate(
+            ["=SUM(B1:B3)", "=_xlfn.LET(_xlpm.a,1,B3+_xlpm.a)", "=SUM(E:E)"], start=1
+        ):
             sheet.cell(row, 3, formula)
         sheet["E2"] = ArrayFormula("E2:E6", "=B2")
 
