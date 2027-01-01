@@ -12,7 +12,7 @@ from excel_mcp.calc.cells import CellKey
 from excel_mcp.calc.dynamic import is_dynamic_array
 from excel_mcp.calc.engine import MAX_WORK, Engine
 from excel_mcp.calc.parser import Name
-from excel_mcp.calc.values import NA, ExcelError, Grid, Scalar, UncalculableError
+from excel_mcp.calc.values import ExcelError, Grid, Scalar, UncalculableError, legacy_item
 from excel_mcp.config import Limits
 from excel_mcp.errors import LimitExceededError
 from excel_mcp.package import CellMark, arrays, state_of
@@ -171,16 +171,6 @@ def _fill_legacy(sheet: Worksheet, anchor: Cell, area: CellRange, grid: Grid | N
                 target.value = None
                 continue
             _store_item(target, legacy_item(grid, row - area.min_row, col - area.min_col))
-
-
-def legacy_item(grid: Grid, row: int, col: int) -> Scalar:
-    """What a legacy array formula gives the cell ``row`` rows below and ``col`` columns right of
-    its first one: a single row or column is repeated, and any other array that is smaller
-    leaves #N/A."""
-    line = 0 if grid.total_rows == 1 else row
-    place = 0 if grid.total_cols == 1 else col
-    held = line < grid.total_rows and place < grid.total_cols
-    return grid.at(line, place) if held else NA
 
 
 def _has_new_errors(grid: Grid) -> bool:

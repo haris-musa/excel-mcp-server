@@ -2,6 +2,7 @@
 
 import datetime as dt
 import logging
+from collections.abc import Iterator
 from contextlib import suppress
 from typing import cast
 
@@ -19,7 +20,7 @@ from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.operations import cells
 from excel_mcp.operations.cells import RangeData
 from excel_mcp.operations.comparison import FormulaResults, date_epoch
-from excel_mcp.operations.spill import is_free, legacy_item
+from excel_mcp.operations.spill import is_free
 from excel_mcp.package.arrays import legacy_anchors
 from excel_mcp.refs import CellRange, cell_name, parse_range
 from excel_mcp.text_budget import CHARS_PER_CELL
@@ -63,13 +64,11 @@ def read_calculated(
     if binary:  # every formula cell of an .xlsb file holds a result
         return data
     with workspace.stream(path) as formulas:
-        formula_cells, entered, anchors = _formulas(get_streamed_sheet(formulas, sheet), area)
+        formula_cells, anchors = _formulas(get_streamed_sheet(formulas, sheet), area)
     missing = [(row, col) for row, col in formula_cells if _stored(data, area, row, col) is None]
-    if entered or anchors:
+    if anchors:
         with workspace.stream(path, data_only=True) as stored:
-            outside = _without_result(get_streamed_sheet(stored, sheet), entered + anchors)
-        missing += [at for at in outside if at in entered]
-        anchors = [at for at in outside if at in anchors]
+            anchors = _without_result(get_streamed_sheet(stored, sheet), anchors)
     errors = set() if errors is None else errors
     dates = set() if dates is None else dates
     if missing:
@@ -162,26 +161,33 @@ def _moment(text: str) -> str | dt.datetime | dt.time:
 
 def _formulas(
     sheet: ReadOnlyWorksheet, area: CellRange
-) -> tuple[list[tuple[int, int]], list[tuple[int, int]], list[tuple[int, int]]]:
-    """The formula cells in ``area``, and those above or left of it: the array formulas entered
-    in a range that reaches into it, and the dynamic ones, whose spill could. One pass, as
+) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+    """The cells in ``area`` that hold a formula or are in the range of an array formula, and the
+    dynamic array formulas above or left of it, whose spill could reach into it. One pass, as
     streaming reads the rows above the area anyway."""
     # Without dimensions rows end at their last cell, so a far-off page is not padded to it.
     sheet.reset_dimensions()
-    inside, entered, before = [], [], []
+    inside: dict[tuple[int, int], None] = {}  # each cell once, in order
+    before = []
     for row_number, row in enumerate(sheet.iter_rows(max_row=area.max_row), start=1):
         for col_number, cell in enumerate(row[: area.max_col], start=1):
             if cell.data_type != "f":
                 continue
-            if area.contains(row_number, col_number):
-                inside.append((row_number, col_number))
-            elif isinstance(cell.value, ArrayFormula):
+            if isinstance(cell.value, ArrayFormula):
                 array = parse_range(cell.value.ref)
-                if array.size == 1:
+                if array.size > 1:
+                    inside |= dict.fromkeys(_shared_cells(array, area))
+                elif not area.contains(row_number, col_number):
                     before.append((row_number, col_number))
-                elif array.overlaps(area):
-                    entered.append((row_number, col_number))
-    return inside, entered, before
+            if area.contains(row_number, col_number):
+                inside[row_number, col_number] = None
+    return list(inside), before
+
+
+def _shared_cells(a: CellRange, b: CellRange) -> Iterator[tuple[int, int]]:
+    for row in range(max(a.min_row, b.min_row), min(a.max_row, b.max_row) + 1):
+        for col in range(max(a.min_col, b.min_col), min(a.max_col, b.max_col) + 1):
+            yield row, col
 
 
 def _without_result(
@@ -217,14 +223,13 @@ def _fill(
     with workspace.read_lazy(path) as (stored, formulas):
         target = get_sheet(formulas, sheet)
         engine = Engine(stored, formulas, workspace.display(workspace.resolve(path)))
-        for row, col in missing:
+        # An array formula can fill cells that the file does not have.
+        for (row, col), cell in {at: target.cell(*at) for at in missing}.items():
             if _is_empty_text(get_sheet(stored, sheet), row, col):
-                if area.contains(row, col):
-                    _put(data, area, row, col, "")
+                _put(data, area, row, col, "")
                 continue
-            cell = target._cells[(row, col)]
             try:
-                if isinstance(cell.value, ArrayFormula):
+                if isinstance(cell.value, ArrayFormula) and parse_range(cell.value.ref).size == 1:
                     _fill_spill(engine, cast(Cell, cell), data, area, errors, dates)
                 else:
                     result = engine.calculate(target, row, col)
@@ -287,12 +292,9 @@ def _fill_spill(
     errors: set[str],
     dates: set[str],
 ) -> None:
-    """Show an array formula and what it spills into, as Excel would once it calculated it."""
+    """Show a dynamic array formula and what it spills into, as Excel does once it calculated it."""
     sheet = cast(Worksheet, anchor.parent)
     formula = cast(ArrayFormula, anchor.value)
-    if (array := parse_range(formula.ref)).size > 1:
-        _fill_entered(engine, anchor, array, data, area, errors, dates)
-        return
     grid = engine.spill(sheet, anchor.row, anchor.column, str(formula.text))
     spilled = CellRange(
         anchor.row, anchor.column, anchor.row + grid.height - 1, anchor.column + grid.width - 1
@@ -310,32 +312,6 @@ def _fill_spill(
             first_cell = row_offset == col_offset == 0
             if area.contains(row, col) and (first_cell or _stored(data, area, row, col) is None):
                 _put_result(data, area, (row, col), item, anchor, errors, dates)
-
-
-def _fill_entered(
-    engine: Engine,
-    anchor: Cell,
-    array: CellRange,
-    data: RangeData,
-    area: CellRange,
-    errors: set[str],
-    dates: set[str],
-) -> None:
-    """Show the part of a legacy array formula, entered in the range ``array``, that is in
-    ``area``. Each of its cells has a format of its own."""
-    sheet = cast(Worksheet, anchor.parent)
-    engine.areas = {(sheet.title, anchor.row, anchor.column): array}
-    try:
-        formula = str(cast(ArrayFormula, anchor.value).text)
-        grid = engine.spill(sheet, anchor.row, anchor.column, formula)
-    finally:
-        engine.areas = {}
-    for row in range(max(array.min_row, area.min_row), min(array.max_row, area.max_row) + 1):
-        for col in range(max(array.min_col, area.min_col), min(array.max_col, area.max_col) + 1):
-            if _stored(data, area, row, col) is None:
-                item = legacy_item(grid, row - array.min_row, col - array.min_col)
-                cell = cast(Cell, sheet.cell(row, col))
-                _put_result(data, area, (row, col), item, cell, errors, dates)
 
 
 def _put_result(

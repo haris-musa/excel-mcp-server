@@ -9,6 +9,7 @@ from openpyxl import Workbook
 from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.utils.datetime import MAC_EPOCH, to_excel
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
+from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 from pydantic import BaseModel
 
@@ -132,9 +133,12 @@ def streamed_used_range(sheet: ReadOnlyWorksheet) -> CellRange:
             return found
     min_row = min_col = MAX_ROW + 1
     max_row = max_col = 0
-    for row, col, _ in streamed_cells(sheet):
+    for row, col, value in streamed_cells(sheet):
         min_row, max_row = min(min_row, row), max(max_row, row)
         min_col, max_col = min(min_col, col), max(max_col, col)
+        if isinstance(value, ArrayFormula):
+            array = parse_range(value.ref)
+            max_row, max_col = max(max_row, array.max_row), max(max_col, array.max_col)
     if max_row == 0:
         return CellRange(1, 1, 1, 1)
     return CellRange(min_row, min_col, max_row, max_col)

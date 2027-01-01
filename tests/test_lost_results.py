@@ -179,6 +179,27 @@ async def test_every_cell_of_an_array_formula_is_calculated(
     assert page["values"] == [[6, 3.5, 3.5], [8, "#N/A", "#N/A"]]
 
 
+async def test_formulas_that_use_the_cells_of_an_array_formula(
+    call: ToolCall, save: Callable[..., Path]
+) -> None:
+    def fill(sheet: Worksheet) -> None:
+        sheet["A1"], sheet["A2"], sheet["A3"] = 1, 2, 3
+        sheet["B1"] = ArrayFormula("B1:B3", "=A1:A3*2")
+        for row, formula in enumerate(["=SUM(B1:B3)", "=LET(a,1,B3+a)", "=SUM(E:E)"], start=1):
+            sheet.cell(row, 3, formula)
+        sheet["E2"] = ArrayFormula("E2:E6", "=B2")
+
+    save(fill)
+    read = await call("read_range", **BOOK)
+    assert read["range"] == "A1:E6"
+    assert read["values"] == [
+        [1, 2, 12],
+        [2, 4, 7, None, 4],
+        [3, 6, 20, None, 4],
+        *[[None, None, None, None, 4]] * 3,
+    ]
+
+
 async def test_an_array_formula_that_cannot_be_calculated_is_reported(
     call: ToolCall, save: Callable[..., Path], call_error: ToolCall
 ) -> None:
@@ -186,9 +207,13 @@ async def test_an_array_formula_that_cannot_be_calculated_is_reported(
         sheet["C1"] = ArrayFormula("C1:C4", '=CUBEVALUE("x")')
 
     save(fill)
-    assert list((await call("read_range", **BOOK, range="C2:C4"))["uncalculated"]) == ["C1"]
+    assert list((await call("read_range", **BOOK, range="C2:C4"))["uncalculated"]) == [
+        "C2",
+        "C3",
+        "C4",
+    ]
     error = await call_error("copy_range", **BOOK, range="C2:C4", at="E1", paste="values")
-    assert "C1 is unknown" in error
+    assert "C2, C3, C4 is unknown" in error
 
 
 async def test_pasting_values_of_a_part_of_an_array_formula(
