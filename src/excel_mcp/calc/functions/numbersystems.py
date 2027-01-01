@@ -52,7 +52,16 @@ def _write(value: int, radix: int, places: Scalar | EllipsisType) -> str:
 
 
 def _converter(source: int, target: int) -> None:
-    def convert(number: Scalar, places: Scalar = ...) -> Scalar:  # pyright: ignore[reportArgumentType]
+    name = f"{_NAMES[source]}2{_NAMES[target]}"
+    if target == 10:
+
+        def to_decimal(number: Scalar) -> float:
+            return float(_read(number, source))
+
+        function(name, kind="scalar")(to_decimal)
+        return
+
+    def convert(number: Scalar, places: Scalar = ...) -> str:  # pyright: ignore[reportArgumentType]
         if places is not ... and not 1 <= to_int(places) <= 10:
             raise FormulaError(NUM)
         if source == 10:
@@ -63,11 +72,9 @@ def _converter(source: int, target: int) -> None:
                 raise FormulaError(NUM)
         else:
             value = _read(number, source)
-        if target == 10:
-            return float(value)
         return _write(value, target, places)
 
-    function(f"{_NAMES[source]}2{_NAMES[target]}", kind="scalar", omitted={1: ...})(convert)
+    function(name, kind="scalar", omitted={1: ...})(convert)
 
 
 for _source in (2, 8, 10, 16):

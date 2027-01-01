@@ -28,6 +28,14 @@ def test_argument_counts_cover_what_excel_accepts() -> None:
     }
     # INDEX's fourth argument selects an area of a union; Excel parses BYROW(x) and BYCOL(x).
     assert set(narrower) <= {"INDEX", "BYROW", "BYCOL"}
+    wider = {
+        name: (function.max_args, known[name][1])
+        for name, function in FUNCTIONS.items()
+        if name in known
+        and known[name][1] < 253  # 253 (MAXIFS, in pairs) and up mean "any number"
+        and function.max_args > known[name][1]
+    }
+    assert wider == {}
 
 
 @pytest.mark.parametrize(
@@ -643,3 +651,18 @@ def test_unichar_gives_na_for_surrogates_and_noncharacters() -> None:
     for code in (0xD7FF, 0xE000, 0xFDCF, 0xFDF0, 0xFFFD, 0x10000, 0x10FFFD):
         assert calculate(f"=UNICODE(UNICHAR({code}))") == code
     assert calculate("=UNICHAR(0)") == calculate("=UNICHAR(1114112)") == "#VALUE!"
+
+
+def test_single_argument_engineering_functions_reject_a_second_argument() -> None:
+    for formula in (
+        '=BIN2DEC("101",4)',
+        '=OCT2DEC("10",4)',
+        '=HEX2DEC("A",4)',
+        "=ERF.PRECISE(0,1)",
+    ):
+        with pytest.raises(UncalculableError):
+            calculate(formula)
+    assert calculate('=BIN2DEC("101")') == 5
+    assert calculate('=OCT2DEC("10")') == 8
+    assert calculate('=HEX2DEC("A")') == 10
+    assert calculate("=ERF.PRECISE(1)") == pytest.approx(0.8427007929497149, rel=1e-12)

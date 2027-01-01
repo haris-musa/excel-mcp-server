@@ -59,12 +59,17 @@ def gammaln(number: Scalar) -> float:
     return math.lgamma(n)
 
 
-@function("ERF", "ERF.PRECISE", kind="scalar", omitted={1: NA})
+@function("ERF", kind="scalar", omitted={1: NA})
 def erf(lower: Scalar, upper: Scalar = ...) -> float:  # pyright: ignore[reportArgumentType]
     low = to_number(lower)
     if upper is ...:
         return math.erf(low)
     return math.erf(to_number(upper)) - math.erf(low)
+
+
+@function("ERF.PRECISE", kind="scalar")
+def erf_precise(number: Scalar) -> float:
+    return math.erf(to_number(number))
 
 
 @function("ERFC", "ERFC.PRECISE", kind="scalar")
