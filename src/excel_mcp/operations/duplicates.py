@@ -1,6 +1,7 @@
 """Remove Duplicates: keep the first of each set of rows that agree on the chosen columns."""
 
 import datetime as dt
+from dataclasses import replace
 
 from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.worksheet.worksheet import Worksheet
@@ -17,7 +18,7 @@ from excel_mcp.operations.comparison import (
     date_epoch,
     is_error,
 )
-from excel_mcp.operations.sorting import save_cells, write_rows
+from excel_mcp.operations.sorting import reject_array_parts, save_cells, write_rows
 from excel_mcp.refs import CellRange
 from excel_mcp.text_budget import TextBudget
 
@@ -41,6 +42,7 @@ def remove_duplicates(
             f"{area} contains merged cells, which cannot be processed. Unmerge them first."
         )
     first_row = area.min_row + has_header
+    reject_array_parts(sheet, replace(area, min_row=first_row))
     chosen = (
         [find_column(sheet, area, name, has_header) for name in columns]
         if columns

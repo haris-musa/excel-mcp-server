@@ -193,6 +193,16 @@ def single_cell(value: Value) -> Value:
     return value
 
 
+def legacy_item(grid: Grid, row: int, col: int) -> Scalar:
+    """What a legacy array formula gives the cell ``row`` rows below and ``col`` columns right of
+    its first one: a single row or column is repeated, and any other array that is smaller
+    leaves #N/A."""
+    line = 0 if grid.total_rows == 1 else row
+    place = 0 if grid.total_cols == 1 else col
+    held = line < grid.total_rows and place < grid.total_cols
+    return grid.at(line, place) if held else NA
+
+
 def serial_to_date(serial: float) -> dt.date:
     days = serial_day(serial)
     if not is_serial(days):

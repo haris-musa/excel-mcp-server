@@ -4,7 +4,7 @@ import datetime as dt
 import unicodedata
 from collections.abc import Iterable
 from copy import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, cast
 
 from openpyxl.cell.cell import Cell, MergedCell
@@ -20,6 +20,7 @@ from excel_mcp.formulas import storable_formula
 from excel_mcp.inputs import InputModel
 from excel_mcp.operations.columns import find_column
 from excel_mcp.operations.comparison import date_epoch
+from excel_mcp.package.arrays import array_ranges
 from excel_mcp.refs import CellRange, parse_cell, parse_range
 from excel_mcp.rewrite import Mover
 from excel_mcp.text_budget import TextBudget
@@ -74,6 +75,7 @@ def sort_range(
     first_row = area.min_row + has_header
     if first_row >= area.max_row:
         raise InvalidArgumentError(f"{area} has fewer than two rows to sort.")
+    reject_array_parts(sheet, replace(area, min_row=first_row))
     visible = []
     for row in range(first_row, area.max_row + 1):
         dimension = sheet.row_dimensions.get(row)
@@ -176,6 +178,13 @@ def _text_key(text: str) -> tuple[object, ...]:
     # would, in a string rather than an object per character.
     base = "".join(("1" if c.isalnum() else "0") + c for c in kept if not unicodedata.combining(c))
     return base, kept, len(decomposed) - len(kept)
+
+
+def reject_array_parts(sheet: Worksheet, area: CellRange) -> None:
+    """Refuse to move rows of cells that an array formula fills, as Excel does."""
+    for array in array_ranges(sheet):
+        if area.overlaps(array):
+            raise _array_error(array.top_left)
 
 
 class _RowMover(Mover):

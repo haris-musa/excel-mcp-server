@@ -23,6 +23,7 @@ from excel_mcp import (
     builtin_formats,
     cell_budget,
     chart_roundtrip,
+    date_cells,
     drawing_budget,
     inline_text,
     lazy_edit,
@@ -73,6 +74,7 @@ class Workspace:
     def __init__(self, paths: PathPolicy, limits: Limits, allow_macro_workbooks: bool) -> None:
         builtin_formats.install()
         chart_roundtrip.install()
+        date_cells.install()
         drawing_budget.install()
         inline_text.install()
         shared_translator.install()

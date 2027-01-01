@@ -52,7 +52,12 @@ _ROW_NUMBER = re.compile(rb'\br="(\d+)"')
 _DIMENSION = re.compile(rb'<dimension\s+ref="[^"]*"\s*/>')
 _CELL_COLUMN = re.compile(rb'<c\b[^>]*?\br="([A-Z]+)\d')
 # What a formula stored as its result when Excel last calculated it, which an edit makes stale.
-_RESULT = re.compile(rb"(</f>|<f\b[^>]*/>)(?:<v>[^<]*</v>|<v\s*/>)")
+_VALUE = rb"(?:<v\b[^>]*/>|<v\b[^>]*>[^<]*</v>)"
+_RESULT = re.compile(rb"(</f>|<f\b[^>]*/>)\s*" + _VALUE)
+# The type of that result, which would mean nothing without it.
+_RESULT_TYPE = re.compile(
+    rb' t="\w+"(?=[^<>]*>\s*(?:<f\b[^>]*/>|<f\b[^>]*>[^<]*</f>)\s*(?:' + _VALUE + rb"|</c>))"
+)
 
 
 def has_large_sheet(path: Path) -> bool:
@@ -334,7 +339,8 @@ def _write_unchanged(stream: IO[bytes], source: SheetSource, first: int, stop: i
             with memoryview(data) as view:
                 stream.write(view[pos:span_end])
         else:
-            stream.write(_RESULT.sub(rb"\1", data[pos:span_end]))
+            rows = _RESULT_TYPE.sub(b"", data[pos:span_end])
+            stream.write(_RESULT.sub(rb"\1", rows))
         i = j
 
 

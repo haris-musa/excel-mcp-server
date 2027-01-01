@@ -64,6 +64,13 @@ class CellRange:
     def contains(self, row: int, col: int) -> bool:
         return self.min_row <= row <= self.max_row and self.min_col <= col <= self.max_col
 
+    def shared(self, other: "CellRange") -> tuple[range, range]:
+        """The rows and the columns both ranges have."""
+        return (
+            range(max(self.min_row, other.min_row), min(self.max_row, other.max_row) + 1),
+            range(max(self.min_col, other.min_col), min(self.max_col, other.max_col) + 1),
+        )
+
     def minus(self, hole: "CellRange") -> list["CellRange"]:
         """The parts of this range outside ``hole``, as the bands above, below, left and right."""
         if not self.overlaps(hole):

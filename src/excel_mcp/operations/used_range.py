@@ -13,7 +13,7 @@ from typing import cast
 
 from openpyxl.utils import column_index_from_string
 
-from excel_mcp.lazy_source import SheetBytes, offset_array
+from excel_mcp.lazy_source import SheetBytes, array_ranges, offset_array
 from excel_mcp.refs import MAX_ROW, CellRange
 
 _ROW = re.compile(rb'<row r="(\d+)"')
@@ -25,7 +25,8 @@ _SCAN_CHUNK = 1 << 20
 
 
 def used_range_in(xml: SheetBytes) -> CellRange | None:
-    """The smallest range holding every cell with a value, or None for an unusual layout."""
+    """The smallest range holding every cell with a value, also one that an array formula will
+    give it, or None for an unusual layout."""
     if _EMPTY_DATA.search(xml):
         return _EMPTY
     start, end = xml.find(b"<sheetData"), xml.find(b"</sheetData>")
@@ -60,11 +61,12 @@ def used_range_in(xml: SheetBytes) -> CellRange | None:
         letters.update(_VALUE.findall(xml, pos, offsets[j]))
         i = j
     columns = {column_index_from_string(name.decode()) for name in letters}
+    arrays = array_ranges(xml)
     return CellRange(
         _row_number(xml, offsets[first]),
         min(columns),
-        _row_number(xml, offsets[last]),
-        max(columns),
+        max([_row_number(xml, offsets[last]), *(array.max_row for array in arrays)]),
+        max([*columns, *(array.max_col for array in arrays)]),
     )
 
 

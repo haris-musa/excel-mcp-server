@@ -74,7 +74,7 @@ class _Problem:
         if formula is None or formula.data_type != "f":
             raise InvalidArgumentError(f"{goal} holds no formula to set to a value.")
         self.changing, self.start = _input(sheet, *parse_cell(changing), changing)
-        engine.stale = _stale(engine, workspace, sheet, self.goal, goal, changing)
+        engine.stale |= _stale(engine, workspace, sheet, self.goal, goal, changing)
 
     def evaluate(self, x: float) -> float | None:
         """The formula's number with the input set to ``x``; None for text or an error value."""

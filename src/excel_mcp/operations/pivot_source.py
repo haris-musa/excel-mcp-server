@@ -14,7 +14,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from excel_mcp.calc.values import ExcelError, is_number
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.lazy_workbook import LazyCells
-from excel_mcp.operations.comparison import FormulaResults, date_epoch
+from excel_mcp.operations.comparison import FormulaResults, date_epoch, has_result
 from excel_mcp.refs import CellRange, cell_name, parse_range
 from excel_mcp.text import quoted
 from excel_mcp.text_budget import TextBudget
@@ -90,7 +90,8 @@ class Source:
 
 
 def read_source(sheet: Worksheet, source_range: str, max_cells: int, results: Results) -> Source:
-    """Read the block; ``results`` gives the results of its formulas (when it has any)."""
+    """Read the block; ``results`` gives the results of its formulas (read when a cell may have
+    one)."""
     area = parse_range(source_range)
     if area.size > max_cells:
         raise LimitExceededError(
@@ -137,7 +138,7 @@ def read_source(sheet: Worksheet, source_range: str, max_cells: int, results: Re
     if len(set(folded)) < len(folded):
         raise InvalidArgumentError(f"Header names must be unique, got {names}.")
     calculated: FormulaResults = {}
-    if any(cell.data_type == "f" for row in rows[1:] for cell in row):
+    if any(has_result(cell) for row in rows[1:] for cell in row):
         calculated = results(sheet, area)
     columns = [
         _column(name, [row[index] for row in rows[1:]], calculated, date_epoch(sheet))
@@ -202,7 +203,7 @@ def _column(
 
 
 def _value(cell: Cell | MergedCell, calculated: FormulaResults, epoch: dt.datetime) -> Value:
-    if cell.data_type == "f":
+    if has_result(cell):
         return _result(calculated.get(cell.coordinate), epoch)
     if cell.data_type == "e":
         return ExcelError(str(cell.value))

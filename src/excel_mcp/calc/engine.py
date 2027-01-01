@@ -63,11 +63,13 @@ from excel_mcp.calc.values import (
     Scalar,
     UncalculableError,
     Value,
+    legacy_item,
     scalar,
 )
 from excel_mcp.calc.whole import readable
 from excel_mcp.errors import InvalidArgumentError
-from excel_mcp.lazy_workbook import cell_count, extent
+from excel_mcp.lazy_source import array_ranges
+from excel_mcp.lazy_workbook import LazyCells, cell_count, extent
 from excel_mcp.refs import CellRange, parse_range
 from excel_mcp.workspace import worksheets
 from excel_mcp.xlfn import FUTURE_FUNCTIONS
@@ -77,6 +79,7 @@ logger = logging.getLogger(__name__)
 MAX_WORK = 4_000_000  # units of about a microsecond: cells read, built or walked, steps
 TEXT_PER_UNIT = 16
 TERMS_PER_UNIT = 8  # terms of the distributions' series and fractions
+ARRAYS_PER_UNIT = 8  # ranges of array formulas a cell is looked up in
 MAX_DEPTH = 30
 
 # Not calculated for each value of an array. Whether the first three take one value or each of them
@@ -123,6 +126,7 @@ class Engine:
         self.spills: dict[CellKey, Grid] = {}
         self.areas: dict[CellKey, CellRange] = {}  # of legacy array formulas over several cells
         self.unknown: set[CellKey] = set()  # cells array formulas fill with results not known
+        self.uncalculated: dict[str, list[CellRange]] = {}  # see `arrays_without_results`
         self.extents: dict[str, tuple[int, tuple[int, int]]] = {}
         self.active: set[CellKey] = set()
         self.work = 0
@@ -161,12 +165,10 @@ class Engine:
 
     def cell_value(self, sheet: Worksheet, row: int, col: int) -> Scalar:
         cell = sheet._cells.get((row, col))
-        if cell is None:
-            return None
-        if cell.data_type != "f":
-            value = constant(cell)
-            if value is None and (sheet.title, row, col) in self.unknown:
-                raise UncalculableError("a cell of an array formula that is not calculated")
+        if cell is None or cell.data_type != "f":
+            value = None if cell is None else constant(cell)
+            if value is None:
+                return self.array_item(sheet, row, col)
             return self.sized(value) if isinstance(value, str) else value
         key = (sheet.title, row, col)
         if key in self.memo:
@@ -198,6 +200,60 @@ class Engine:
             self.here, self.scopes = outer, outer_scopes
         self.memo[key] = result
         return result
+
+    def array_item(self, sheet: Worksheet, row: int, col: int) -> Scalar:
+        """The value of an empty cell: what a legacy array formula without stored results gives
+        it, or None."""
+        if (sheet.title, row, col) in self.unknown:
+            raise UncalculableError("a cell of an array formula that is not calculated")
+        arrays = self.arrays_without_results(sheet)
+        self.charge(len(arrays) // ARRAYS_PER_UNIT)
+        array = next((array for array in arrays if array.contains(row, col)), None)
+        if array is None:
+            return None
+        top, left = array.min_row, array.min_col
+        anchor = sheet._cells.get((top, left))
+        if anchor is None or not isinstance(anchor.value, ArrayFormula):
+            return None
+        self.cell_value(sheet, top, left)  # with the guards every formula has
+        grid = self.spill_of(sheet, top, left, str(anchor.value.text))
+        return self.sized(legacy_item(grid, row - top, col - left))
+
+    def arrays_without_results(self, sheet: Worksheet) -> list[CellRange]:
+        """The ranges of the array formulas that the file lacks a result for. They are calculated
+        whole. An edit fills them before it calculates anything else, and has no stored results."""
+        title = sheet.title
+        if title not in self.uncalculated:
+            stored = self.cached_by_sheet.get(title)
+            if stored is None or not stored._cells:
+                found = []
+            elif isinstance(sheet._cells, LazyCells):
+                found = array_ranges(sheet._cells.source.data)
+            else:
+                found = [
+                    parse_range(cell.value.ref)
+                    for cell in sheet._cells.values()
+                    if isinstance(cell.value, ArrayFormula)
+                ]
+            found = [a for a in found if a.size > 1 and self.lacks_result(sheet, a)]
+            self.uncalculated[title] = found
+            areas = {(title, a.min_row, a.min_col): a for a in found}
+            self.areas |= areas
+            self.stale |= areas.keys()
+        return self.uncalculated[title]
+
+    def lacks_result(self, sheet: Worksheet, array: CellRange) -> bool:
+        self.charge(array.size)
+        stored = self.cached_by_sheet[sheet.title]
+        for row in range(array.min_row, array.max_row + 1):
+            for col in range(array.min_col, array.max_col + 1):
+                cell = stored._cells.get((row, col)) if stored else None
+                # A stored "" has no value but is marked as text.
+                if cell is None or (cell.value is None and cell.data_type != "str"):
+                    return True
+                if (sheet.title, row, col) in self.stale:
+                    return True
+        return False
 
     def cached_value(self, sheet: Worksheet, row: int, col: int) -> Scalar:
         title = sheet.title
@@ -253,6 +309,7 @@ class Engine:
             raise FormulaError(REF)
         if not isinstance(cell.value, ArrayFormula):
             return self.reference(ref)  # Excel: a formula that spills nothing fills its own cell
+        self.arrays_without_results(sheet)
         legacy = (sheet.title, ref.top, ref.left) in self.areas
         if not legacy and self.cached_value(sheet, ref.top, ref.left) is None:
             return self.spill_of(sheet, ref.top, ref.left, str(cell.value.text))
@@ -267,6 +324,7 @@ class Engine:
         """The array that a formula entered as a dynamic array formula in this cell produces."""
         tree = bind(parse(formula), self.workbook, sheet, row, col)
         outer = self.here
+        self.arrays_without_results(sheet)
         area = self.areas.get((sheet.title, row, col))
         self.here = Position(sheet, row, col, array=True, area=area)
         try:
@@ -305,7 +363,10 @@ class Engine:
         count = cell_count(sheet)
         known = self.extents.get(sheet.title)
         if known is None or known[0] != count:
-            known = count, extent(sheet)
+            row, column = extent(sheet)
+            for array in self.arrays_without_results(sheet):
+                row, column = max(row, array.max_row), max(column, array.max_col)
+            known = count, (row, column)
             self.extents[sheet.title] = known
         return known[1]
 

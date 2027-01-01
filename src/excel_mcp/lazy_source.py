@@ -14,7 +14,7 @@ from openpyxl.utils import column_index_from_string, get_column_letter
 from openpyxl.xml.constants import SHEET_MAIN_NS
 
 from excel_mcp import lazy_shared
-from excel_mcp.refs import MAX_ROW
+from excel_mcp.refs import MAX_ROW, CellRange, parse_range
 
 SheetBytes = bytes | bytearray
 
@@ -34,6 +34,8 @@ _ATTRIBUTED_ROW = re.compile(rb"<row\b[^>]*\s(?!r=|spans=|[\w.-]+:)[\w.-]+=[^>]*
 # Markup that is read right only by an XML parser: elements with a namespace prefix, and
 # formulas that hold a comment, a CDATA section or an escaped attribute.
 _NEEDS_PARSER = re.compile(rb"<[^\s<>/:]++:(?:row|c|f)[\s/>]|<f\b[^<>&]*+(?:&|>[^<]*+<!)")
+# The range of an array formula over several cells.
+_ARRAY = re.compile(rb"""<f\b(?=[^<>]*\st=["']array["'])[^<>]*\sref=["'](\w+:\w+)["']""")
 _ROOT = re.compile(rb'<worksheet\b[^<>]*?\bxmlns="([^"]+)"[^<>]*>')
 _SCAN_CHUNK = 1 << 20
 _READ_CHUNK = 1 << 18
@@ -69,6 +71,13 @@ def read_zip_member(
         del buf[pos:]
         buf.extend(rest)
     return buf
+
+
+def array_ranges(data: SheetBytes) -> list[CellRange]:
+    """The ranges of the array formulas over several cells in a sheet's XML."""
+    if b"array" not in data:
+        return []
+    return [parse_range(ref.decode()) for ref in _ARRAY.findall(data)]
 
 
 class _Spans(Sequence[tuple[int, int]]):

@@ -1,10 +1,15 @@
 """Reading, writing, clearing, copying and searching cell contents."""
 
+import datetime as dt
 from collections.abc import Callable, Iterator
 from contextlib import closing
+from typing import cast
 
+from openpyxl import Workbook
 from openpyxl.cell.cell import Cell, MergedCell
+from openpyxl.utils.datetime import MAC_EPOCH
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
+from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 from pydantic import BaseModel
 
@@ -12,6 +17,7 @@ from excel_mcp.config import Limits
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.lazy_source import read_zip_member
 from excel_mcp.lazy_workbook import LazyCells, held_cells
+from excel_mcp.operations.comparison import with_day
 from excel_mcp.operations.date_width import FITTED_WIDTHS, widen_for_dates
 from excel_mcp.operations.hyperlinks import Link, set_link
 from excel_mcp.operations.spill import spill_formulas
@@ -29,7 +35,7 @@ from excel_mcp.text_budget import CHARS_PER_CELL, TextBudget
 from excel_mcp.values import CellValue, date_number_format, to_cell, to_json, typed_value
 from excel_mcp.workspace import sheet_names
 from excel_mcp.xlfn import display_formula
-from excel_mcp.xlsb.worksheet import BinaryWorksheet
+from excel_mcp.xlsb.worksheet import BinaryCell, BinaryWorksheet
 
 
 class RangeData(BaseModel):
@@ -105,7 +111,7 @@ def used_range(sheet: Worksheet) -> CellRange:
 def streamed_cells(sheet: ReadOnlyWorksheet) -> Iterator[tuple[int, int, object]]:
     """Cells that hold a value as (row, column, value), row by row, in constant memory."""
     if isinstance(sheet, BinaryWorksheet):
-        yield from sheet.stored_values()
+        yield from ((cell.row, cell.column, cell.value) for cell in sheet.stored_cells())
         return
     # A wrong <dimension> in the file would otherwise cut the pass short.
     sheet.reset_dimensions()
@@ -126,9 +132,12 @@ def streamed_used_range(sheet: ReadOnlyWorksheet) -> CellRange:
             return found
     min_row = min_col = MAX_ROW + 1
     max_row = max_col = 0
-    for row, col, _ in streamed_cells(sheet):
+    for row, col, value in streamed_cells(sheet):
         min_row, max_row = min(min_row, row), max(max_row, row)
         min_col, max_col = min(min_col, col), max(max_col, col)
+        if isinstance(value, ArrayFormula):
+            array = parse_range(value.ref)
+            max_row, max_col = max(max_row, array.max_row), max(max_col, array.max_col)
     if max_row == 0:
         return CellRange(1, 1, 1, 1)
     return CellRange(min_row, min_col, max_row, max_col)
@@ -159,8 +168,32 @@ def read_window(ref: str | None, used_range: Callable[[], CellRange]) -> CellRan
     return parse_clamped_range(ref, used_range)
 
 
-def _displayed(value: CellValue) -> CellValue:
-    return display_formula(value) if isinstance(value, str) and value.startswith("=") else value
+def _shown(cell: Cell | MergedCell | BinaryCell, epoch: dt.datetime) -> CellValue:
+    """A cell as JSON: dates as the cell shows them, formulas as they are typed."""
+    if isinstance(cell.value, dt.time) and epoch == MAC_EPOCH:
+        return to_json(with_day(cell.value, cell.number_format or "General", epoch))
+    value = to_json(cell.value)
+    if cell.data_type == "f" and isinstance(value, str) and value.startswith("="):
+        return display_formula(value)
+    return value
+
+
+def _shown_cells(sheet: ReadOnlyWorksheet) -> Iterator[tuple[int, int, CellValue]]:
+    """`streamed_cells` with the values as JSON."""
+    workbook = cast(Workbook, sheet.parent)
+    if workbook.data_only and workbook.epoch != MAC_EPOCH:  # the values alone tell everything
+        for row_number, col_number, value in streamed_cells(sheet):
+            yield row_number, col_number, to_json(value)
+        return
+    if isinstance(sheet, BinaryWorksheet):
+        for cell in sheet.stored_cells():
+            yield cell.row, cell.column, _shown(cell, workbook.epoch)
+        return
+    sheet.reset_dimensions()
+    for row_number, row in enumerate(sheet.iter_rows(max_row=MAX_ROW), start=1):
+        for col_number, cell in enumerate(row, start=1):
+            if cell.value is not None:
+                yield row_number, col_number, _shown(cell, workbook.epoch)
 
 
 def searchable(value: CellValue) -> str:
@@ -212,11 +245,12 @@ def read_range(
         min_col=target.min_col,
         max_col=target.max_col,
     )
+    epoch = cast(Workbook, sheet.parent).epoch
     values = []
     characters, limit, cut = 0, max_cells * CHARS_PER_CELL, False
     with closing(rows):
         for row_number, row in enumerate(rows, start=target.min_row):
-            line = [_displayed(to_json(cell.value)) for cell in row]
+            line = [_shown(cell, epoch) for cell in row]
             size = sum(len(value) for value in line if isinstance(value, str))
             if characters + size > limit:
                 if not values:
@@ -340,8 +374,7 @@ def find_cells(
     matches: dict[str, dict[str, CellValue]] = {}
     count = returned = 0
     for sheet in sheets:
-        for row, col, value in streamed_cells(sheet):
-            shown = _displayed(to_json(value))
+        for row, col, shown in _shown_cells(sheet):
             text = searchable(shown)
             scanned.spend(len(text))
             text = normalize(text)

@@ -7,9 +7,9 @@ from typing import IO, TYPE_CHECKING, NamedTuple
 
 from openpyxl.cell.read_only import EMPTY_CELL
 from openpyxl.styles.numbers import is_date_format, is_timedelta_format
-from openpyxl.utils.datetime import from_excel
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
 
+from excel_mcp.date_cells import from_serial
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW
 from excel_mcp.xlsb.records import DamagedError, Fields, read_records
 
@@ -90,12 +90,12 @@ class BinaryWorksheet(ReadOnlyWorksheet):
             if source.read(len(_BEGIN_SHEET)) != _BEGIN_SHEET:
                 raise DamagedError(f"sheet {self.title!r} is not in the binary format")
 
-    def stored_values(self) -> Iterator[tuple[int, int, object]]:
-        """The cells that hold a value as (row, column, value), without filling the gaps."""
+    def stored_cells(self) -> Iterator[BinaryCell]:
+        """The cells that hold a value, without filling the gaps."""
         for _, cells in self._rows(1, MAX_ROW):
             for cell in cells:
                 if cell.value is not None:
-                    yield cell.row, cell.column, cell.value
+                    yield cell
 
     def _cells_by_row(
         self,
@@ -156,7 +156,7 @@ class BinaryWorksheet(ReadOnlyWorksheet):
             raise DamagedError(f"cell format {style} does not exist")
         cell_format = self._book.formats[style]
         value, data_type = self._value(kind, fields)
-        if data_type == "n" and cell_format.is_date:
+        if data_type == "n" and cell_format.is_date and isinstance(value, int | float):
             value, data_type = self._moment(value, cell_format.is_elapsed)
         return BinaryCell(row, column, value, data_type, cell_format.code)
 
@@ -182,14 +182,10 @@ class BinaryWorksheet(ReadOnlyWorksheet):
             fields.skip(1)
         return fields.text(), "s"
 
-    def _moment(self, value: object, elapsed: bool) -> tuple[object, str]:
-        """A date, time or duration; an error, as openpyxl reads it, when none is that far off."""
-        if value is None:
-            return None, "n"
-        try:
-            return from_excel(value, self._book.epoch, timedelta=elapsed), "d"
-        except (OverflowError, ValueError):
-            return "#VALUE!", "e"
+    def _moment(self, number: float, elapsed: bool) -> tuple[object, str]:
+        """A date, time or duration; the number itself when there is none."""
+        moment = from_serial(number, self._book.epoch, timedelta=elapsed)
+        return moment, "n" if isinstance(moment, int | float) else "d"
 
 
 def _rk(packed: int) -> float:

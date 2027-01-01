@@ -57,6 +57,16 @@ def legacy_anchors(workbook: Workbook) -> list[Cell]:
     ]
 
 
+def array_ranges(sheet: Worksheet) -> list[CellRange]:
+    """The ranges of the sheet's array formulas that fill more than one cell."""
+    ranges = [
+        parse_range(cell.value.ref)
+        for cell in held_cells(sheet).values()
+        if isinstance(cell.value, ArrayFormula)
+    ]
+    return [array for array in ranges if array.size > 1]
+
+
 def release(mark: CellMark) -> None:
     """Clear the cells an array formula spilled into, unless they were changed since."""
     for cell, value in mark.spill:
