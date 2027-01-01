@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `SUBTOTAL` and `AGGREGATE` with `COUNT` (2/102) or `COUNTA` (3/103) no longer turn ranges with
+  error cells into errors: `COUNT` skips errors and `COUNTA` counts them unless `AGGREGATE` is set
+  to ignore errors. `SUBTOTAL` rejects negative function numbers instead of wrapping them modulo
+  100, and both `SUBTOTAL` and `AGGREGATE` return `#VALUE!` for references across several sheets
+  (`Jan:Mar!A1:A3`) as Excel does (#475 by @xujiantop-crypto).
+- `AGGREGATE` returns `#VALUE!`, as Excel does, for an option between -1 and 0, and when the cell that
+  gives `k` holds an error.
+
 ## [2.6.7] - 2027-01-01
 
 ### Security

@@ -1,5 +1,6 @@
 """SUBTOTAL and AGGREGATE, which skip hidden rows, nested subtotals and errors."""
 
+import math
 from typing import TYPE_CHECKING
 
 from openpyxl.cell.cell import Cell, MergedCell
@@ -21,6 +22,7 @@ from excel_mcp.calc.values import (
     Value,
     is_number,
     to_int,
+    to_number,
 )
 from excel_mcp.calc.whole import readable
 
@@ -68,35 +70,38 @@ def _cells(
         raise FormulaError(VALUE)
     if not isinstance(node, Ref):
         raise UncalculableError("SUBTOTAL or AGGREGATE of something other than a reference")
+    sheets = engine.sheets_of(node)
+    if len(sheets) > 1:
+        raise FormulaError(VALUE)
+    sheet = sheets[0]
     found: list[Scalar] = []
-    for sheet in engine.sheets_of(node):
-        top = node.top or 1
-        last_row, last_column = engine.extent(sheet)
-        bottom = node.bottom or max(last_row, top)
-        left = node.left or 1
-        right = node.right or max(last_column, left)
-        engine.charge((bottom - top + 1) * (right - left + 1))
-        for row in range(top, bottom + 1):
-            # get() leaves the sheet as it is; indexing would add a dimension for every row.
-            dimension = sheet.row_dimensions.get(row)
-            is_hidden = dimension is not None and dimension.hidden
-            if is_hidden and hidden == "skip":
+    top = node.top or 1
+    last_row, last_column = engine.extent(sheet)
+    bottom = node.bottom or max(last_row, top)
+    left = node.left or 1
+    right = node.right or max(last_column, left)
+    engine.charge((bottom - top + 1) * (right - left + 1))
+    for row in range(top, bottom + 1):
+        # get() leaves the sheet as it is; indexing would add a dimension for every row.
+        dimension = sheet.row_dimensions.get(row)
+        is_hidden = dimension is not None and dimension.hidden
+        if is_hidden and hidden == "skip":
+            continue
+        if is_hidden and hidden == "manual" and _filtered(sheet):
+            continue
+        for col in range(left, right + 1):
+            cell = sheet._cells.get((row, col))
+            if (
+                skip_nested
+                and cell is not None
+                and cell.data_type == "f"
+                and _calls_nested(engine, cell)
+            ):
                 continue
-            if is_hidden and hidden == "manual" and _filtered(sheet):
+            value = engine.cell_value(sheet, row, col)
+            if skip_errors and isinstance(value, ExcelError):
                 continue
-            for col in range(left, right + 1):
-                cell = sheet._cells.get((row, col))
-                if (
-                    skip_nested
-                    and cell is not None
-                    and cell.data_type == "f"
-                    and _calls_nested(engine, cell)
-                ):
-                    continue
-                value = engine.cell_value(sheet, row, col)
-                if skip_errors and isinstance(value, ExcelError):
-                    continue
-                found.append(value)
+            found.append(value)
     return found
 
 
@@ -134,11 +139,13 @@ def _filtered(sheet: Worksheet) -> bool:
 
 
 def _apply(name: str, values: list[Scalar], extra: tuple[Value, ...] = ()) -> Value:
+    if name == "COUNT":
+        return float(sum(is_number(v) for v in values))
+    if name == "COUNTA":
+        return float(sum(v is not None for v in values))
     for value in values:
         if isinstance(value, ExcelError):
             raise FormulaError(value)
-    if name == "COUNTA":
-        return float(sum(v is not None for v in values))
     numbers_only = Grid([[v for v in values if is_number(v)]])
     return FUNCTIONS[name].call(numbers_only, *extra)
 
@@ -146,9 +153,9 @@ def _apply(name: str, values: list[Scalar], extra: tuple[Value, ...] = ()) -> Va
 @function("SUBTOTAL", kind="lazy")
 def subtotal(engine: "Engine", function_num: Node, *references: Node) -> Value:
     code = to_int(engine.scalar(function_num))
-    ignore_hidden = code > 100
-    if not 1 <= code % 100 <= 11 or code > 111:
+    if not (1 <= code <= 11 or 101 <= code <= 111):
         raise FormulaError(VALUE)
+    ignore_hidden = code > 100
     values: list[Scalar] = []
     for reference in references:
         values += _cells(
@@ -163,7 +170,9 @@ def subtotal(engine: "Engine", function_num: Node, *references: Node) -> Value:
 
 @function("AGGREGATE", kind="lazy")
 def aggregate(engine: "Engine", function_num: Node, options: Node, *rest: Node) -> Value:
-    code, option = to_int(engine.scalar(function_num)), to_int(engine.scalar(options))
+    code = to_int(engine.scalar(function_num))
+    # Excel rounds the option down, so -0.5 is -1 and not valid.
+    option = math.floor(round(to_number(engine.scalar(options)), 6))
     if not 0 <= option <= 7 or not 1 <= code <= 19:
         raise FormulaError(VALUE)
     skip_nested = option in (0, 1, 2, 3)
@@ -176,7 +185,10 @@ def aggregate(engine: "Engine", function_num: Node, options: Node, *rest: Node) 
             values = _cells(engine, rest[0], hidden, skip_nested, skip_errors)
         else:
             values = _array(engine, rest[0], skip_errors)
-        return _apply(_WITH_K[code], values, (engine.scalar(rest[1]),))
+        k = engine.scalar(rest[1])
+        if isinstance(rest[1], Ref) and isinstance(k, ExcelError):
+            raise FormulaError(VALUE)
+        return _apply(_WITH_K[code], values, (k,))
     if not rest:
         raise FormulaError(VALUE)
     values = [

@@ -9,10 +9,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from openpyxl import Workbook
 from openpyxl.worksheet.formula import ArrayFormula
 
+from excel_mcp.calc.engine import Engine
 from excel_mcp.calc.registry import FUNCTIONS
-from excel_mcp.calc.values import UncalculableError
+from excel_mcp.calc.values import ExcelError, UncalculableError
+from excel_mcp.xlfn import add_prefixes
 from tests.test_calc_parity import calculate
 
 
@@ -569,6 +572,92 @@ def test_subtotal_and_aggregate_do_not_skip_string_literals_mentioning_subtotal(
     assert calculate("=SUBTOTAL(9,A1:A5)", cells) == 27
     assert calculate("=AGGREGATE(9,0,A1:A5)", cells) == 27
     assert calculate("=SUBTOTAL(3,A1:A5)", cells) == 4
+
+
+def test_subtotal_and_aggregate_count_functions_handle_error_cells() -> None:
+    cells = {
+        "A1": 10,
+        "A2": "text",
+        "A3": True,
+        "A4": "=1/0",
+        "A5": "=NA()",
+        "A6": '=""',
+        "A8": "=SUBTOTAL(9,A1:A1)",
+    }
+    # COUNT (2/102) counts only numbers and skips errors; COUNTA (3/103) counts errors too.
+    assert calculate("=SUBTOTAL(2,A1:A8)", cells) == 1
+    assert calculate("=SUBTOTAL(102,A1:A8)", cells) == 1
+    assert calculate("=SUBTOTAL(3,A1:A8)", cells) == 6
+    assert calculate("=SUBTOTAL(103,A1:A8)", cells) == 6
+    assert calculate("=SUBTOTAL(103,A1:A8)", cells, hidden=(4,)) == 5
+    assert calculate("=SUBTOTAL(3,A1:A8)", cells, hidden=(4,), filtered=True) == 5
+    # Non-counting functions still propagate errors.
+    assert calculate("=SUBTOTAL(9,A1:A8)", cells) == "#DIV/0!"
+    # AGGREGATE options 0/1/4/5 keep errors: COUNT skips them, COUNTA counts them.
+    assert calculate("=AGGREGATE(2,0,A1:A8)", cells) == 1
+    assert calculate("=AGGREGATE(2,4,A1:A8)", cells) == 2
+    assert calculate("=AGGREGATE(3,0,A1:A8)", cells) == 6
+    assert calculate("=AGGREGATE(3,4,A1:A8)", cells) == 7
+    assert calculate("=AGGREGATE(3,5,A1:A8)", cells, hidden=(4,)) == 6
+    # AGGREGATE options 2/3/6/7 skip error cells before COUNTA counts them.
+    assert calculate("=AGGREGATE(2,6,A1:A8)", cells) == 2
+    assert calculate("=AGGREGATE(3,2,A1:A8)", cells) == 4
+    assert calculate("=AGGREGATE(3,6,A1:A8)", cells) == 5
+    assert calculate("=AGGREGATE(3,7,A1:A8)", cells, hidden=(2,)) == 4
+    assert calculate("=AGGREGATE(9,4,A1:A8)", cells) == "#DIV/0!"
+
+
+def test_subtotal_rejects_negative_and_out_of_range_function_numbers() -> None:
+    cells = {"A1": 10, "A2": 20, "A3": 30}
+    for code in (-191, -99, -91, -89, -1, 0, 12, 100, 112):
+        assert calculate(f"=SUBTOTAL({code},A1:A3)", cells) == "#VALUE!"
+
+
+def test_subtotal_and_aggregate_reject_3d_references() -> None:
+    wb = Workbook()
+    first = wb.active
+    assert first is not None
+    first.title = "Alpha"
+    second = wb.create_sheet("Beta")
+    for sheet, values in ((first, (10, 20, 30)), (second, (1, 2, 3))):
+        for row, value in enumerate(values, start=1):
+            sheet[f"A{row}"] = value
+
+    def eval_on_beta(formula: str) -> Any:
+        second["Z100"] = add_prefixes(formula)
+        result = Engine(Workbook(), wb).calculate(second, 100, 26)
+        return result.code if isinstance(result, ExcelError) else result
+
+    for formula in (
+        "=SUBTOTAL(9,Alpha:Beta!A1:A3)",
+        "=SUBTOTAL(109,Alpha:Beta!A1:A3)",
+        "=SUBTOTAL(2,Alpha:Beta!A1:A3)",
+        "=SUBTOTAL(9,Alpha!A1:A3,Alpha:Beta!A1:A3)",
+        "=AGGREGATE(9,4,Alpha:Beta!A1:A3)",
+        "=AGGREGATE(9,6,Alpha:Beta!A1:A3)",
+        "=AGGREGATE(14,4,Alpha:Beta!A1:A3,1)",
+        "=AGGREGATE(14,6,Alpha:Beta!A1:A3,1)",
+    ):
+        assert eval_on_beta(formula) == "#VALUE!", formula
+
+    # Separate single-sheet references across sheets are allowed.
+    assert eval_on_beta("=SUBTOTAL(9,Alpha!A1:A3,Beta!A1:A3)") == 66
+    assert eval_on_beta("=AGGREGATE(9,4,Alpha!A1:A3,Beta!A1:A3)") == 66
+
+
+def test_aggregate_rounds_the_option_down() -> None:
+    cells = {"A1": 10, "A2": 20}
+    assert calculate("=AGGREGATE(9,-0.5,A1:A2)", cells) == "#VALUE!"
+    assert calculate("=AGGREGATE(14,-0.5,A1:A2,1)", cells) == "#VALUE!"
+    assert calculate("=AGGREGATE(9,-0.0000001,A1:A2)", cells) == 30
+    assert calculate("=AGGREGATE(9,7.9,A1:A2)", cells) == 30
+
+
+def test_aggregate_with_an_error_in_the_cell_of_k() -> None:
+    cells = {"A1": 10, "A2": 20, "B1": "=NA()"}
+    assert calculate("=AGGREGATE(14,6,A1:A2,B1)", cells) == "#VALUE!"
+    assert calculate("=AGGREGATE(14,6,A1:A2,NA())", cells) == "#N/A"
+    assert calculate("=AGGREGATE(14,6,A1:A2,B1+0)", cells) == "#N/A"
 
 
 def test_aggregate_takes_a_calculated_array() -> None:
