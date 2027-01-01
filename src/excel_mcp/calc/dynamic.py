@@ -24,6 +24,7 @@ from excel_mcp.calc.parser import (
     Ref,
     TableRef,
     Unary,
+    is_range_of_names,
     left_chain,
     parse,
 )
@@ -133,7 +134,7 @@ def is_dynamic_array(formula: str, resolve: NameResolver) -> bool:
     if pattern is not None and (cached := _plain_is_dynamic(pattern)) is not None:
         return cached
     try:
-        tree = parse(formula)
+        tree = parse(formula, open_ranges=True)
     except UncalculableError:
         return False
     analysis = _Analysis(resolve)
@@ -144,7 +145,7 @@ def is_dynamic_array(formula: str, resolve: NameResolver) -> bool:
 def _plain_is_dynamic(pattern: str) -> bool | None:
     """Dynamic-array result for a plain formula topology, or None if it resolves a defined name."""
     try:
-        tree = parse(pattern)
+        tree = parse(pattern, open_ranges=True)
     except UncalculableError:
         return False
     used_name = False
@@ -189,7 +190,12 @@ class _Analysis:
                 for step in chain:
                     right = self.array(step.right, scope)
                     # The common cells of two ranges are a range, and need no array evaluation.
-                    shape = shape or right if step.op == " " else self._operator(shape, right)
+                    if step.op == " ":
+                        shape = shape or right
+                    elif step.op == ":":
+                        shape = not (isinstance(base, Call) and base.name.startswith("@"))
+                    else:
+                        shape = self._operator(shape, right)
                 return shape
             case Call():
                 return self._call(node, scope)
@@ -203,6 +209,8 @@ class _Analysis:
     def _name(self, node: Name, scope: dict[str, bool]) -> bool:
         if node.name.casefold() in scope:
             return scope[node.name.casefold()]
+        if is_range_of_names(node.name) and not node.name.startswith("@"):
+            return True
         known = (node.sheet, node.name.casefold(), self.depth)
         if known in self.names:
             shape, needs = self.names[known]
@@ -231,6 +239,8 @@ class _Analysis:
         if name == "LET":
             return self._let(node, scope)
         shapes = [self.array(argument, scope) for argument in node.args]
+        if ":" in name:  # a range to the result of a function, such as "A1:INDEX(...)"
+            return not name.startswith("@")
         spec = FUNCTIONS.get(name)
         if name in _EVALUATED_AS_ARRAYS or (name in ("ROW", "COLUMN") and any(shapes)):
             self.needs_arrays = True

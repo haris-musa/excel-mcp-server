@@ -70,6 +70,21 @@ async def test_precedents_of_a_range_are_the_union(call: ToolCall, model: Path) 
     assert result == {"cells": {"Model": ["A1:A3"], "Inputs": ["B1"]}}
 
 
+async def test_a_range_that_starts_with_a_function_is_unknown(call: ToolCall, files: Path) -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet.title = "Data"
+    for row in (1, 2, 3):
+        sheet.cell(row, 1, row)
+    sheet["D1"] = "=SUM(INDEX(A1,1):A3)"
+    workbook.save(files / "t.xlsx")
+    for cell, direction in (("D1", "precedents"), ("A2", "dependents")):
+        result = await call(
+            "trace_formula", path="t.xlsx", sheet="Data", range=cell, direction=direction
+        )
+        assert result["unknown"] == ["Data!D1"]
+
+
 async def test_indirect_and_offset_point_at_what_they_compute(call: ToolCall, model: Path) -> None:
     assert await trace(call, "A7", "precedents") == {"cells": {"Model": ["A1"]}}
     assert await trace(call, "A8", "precedents") == {"cells": {"Model": ["A2"]}}

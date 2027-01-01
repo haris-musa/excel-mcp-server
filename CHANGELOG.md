@@ -34,6 +34,13 @@ All notable changes to this project are documented here. The format follows
   previews and Protected View show them, and a single row or column fills a larger range as in Excel.
   Errors in the range of an array formula are saved as errors instead of text, and `ROW()` and `COLUMN()`
   in it stand for the whole range.
+- A range from or to a name of `LET` or `LAMBDA`, such as the running total
+  `=MAP(A1:A9,LAMBDA(c,SUM(A1:c)))`, and a newer function after `:` or `@`, such as
+  `=SUM(XLOOKUP(1,A:A,B:B):XLOOKUP(3,A:A,B:B))` and `=SUM(@SORT(A1:A9))`, are stored as Excel does.
+  They showed `#NAME?`, summed whole columns (`a:b`) or made a file that Excel could not open.
+  Reading shows them without the storage prefixes, and `@` is no longer calculated as `#NAME?`.
+- `LET` formulas whose name is also a column or a function, such as `=LET(sum,2,SUM(A1:A3,sum))`, or that
+  hold an array constant before a name, are stored as Excel does.
 - Each part of a range with its ends written apart, such as `INDEX(A1:A10,2):A10`, `Data!A2:Data!A10`,
   `Start:A10`, `Sales[[#Headers],[Qty]]:B9` or `A1:B2:C3`, moves as in Excel when rows or columns are
   inserted or deleted, cells are copied, sorted or filled, and a sheet is renamed or copied. Often only
