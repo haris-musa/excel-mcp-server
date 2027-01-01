@@ -90,7 +90,9 @@ def _sheet(package: SheetPackage, rewriter: _Rewriter, geometry: Geometry | None
     moved: Moved = {}
     edit = rewriter.edit
     if edit is not None and geometry is not None:
-        package.anchors = [move_anchors(a, edit, geometry, moved) for a in package.anchors]
+        for position, anchor in package.drawing.items():
+            if isinstance(anchor, str):
+                package.drawing[position] = move_anchors(anchor, edit, geometry, moved)
     elements = [(n, _element(n, x, rewriter, geometry, moved)) for n, x in package.elements]
     package.elements = [(name, xml) for name, xml in elements if xml is not None]
     package.vml = [_vml_shape(shape, rewriter, moved) for shape in package.vml]

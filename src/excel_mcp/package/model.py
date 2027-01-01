@@ -5,6 +5,7 @@ from typing import Any
 
 from openpyxl import Workbook
 from openpyxl.cell.cell import Cell
+from openpyxl.chart._chart import ChartBase
 from openpyxl.chartsheet import Chartsheet
 from openpyxl.worksheet.cell_range import MultiCellRange
 from openpyxl.worksheet.table import Table
@@ -79,8 +80,9 @@ class SheetPackage:
 
     - ``elements``: top-level elements of the sheet XML as (local name, XML) in file order.
     - ``extensions``: the ``<ext>`` entries of the sheet's ``<extLst>`` by uri.
-    - ``anchors``: anchors of the sheet's drawing that openpyxl has no model for (pictures,
-      slicers, new chart types, shapes), with the ``drawing_links`` they refer to.
+    - ``drawing``: shapes by position from back to front. Ordinary charts are the objects
+      openpyxl writes. Other shapes are XML anchors with the ``drawing_links`` they refer to.
+      Positions stay fixed when an object is deleted or a sheet is copied in several passes.
     - ``links``: relationships of the sheet that the elements and extensions refer to,
       or that mean something by themselves (a threaded comments part).
     - ``original_vml``: the sheet drawing openpyxl may also copy from the VBA archive.
@@ -97,7 +99,7 @@ class SheetPackage:
 
     elements: list[tuple[str, str]] = field(default_factory=list)
     extensions: dict[str, str] = field(default_factory=dict)
-    anchors: list[str] = field(default_factory=list)
+    drawing: dict[int, str | ChartBase] = field(default_factory=dict)
     drawing_links: list[Link] = field(default_factory=list)
     original_vml: str | None = None
     vml: list[str] = field(default_factory=list)
@@ -117,6 +119,27 @@ class SheetPackage:
         return not any(
             getattr(self, f.name) for f in fields(self) if not f.name.endswith("namespaces")
         )
+
+    @property
+    def anchors(self) -> list[str]:
+        """Only the XML anchors, in drawing order."""
+        return [a for _, a in sorted(self.drawing.items()) if isinstance(a, str)]
+
+    def place(self, shape: str | ChartBase, position: int | None = None) -> None:
+        """Put a shape in a given position, or above all the others."""
+        if position is None:
+            position = max(self.drawing, default=-1) + 1
+        self.drawing[position] = shape
+
+    def position(self, shape: str | ChartBase) -> int:
+        """Use identity because two distinct charts can compare equal."""
+        return next(i for i, item in self.drawing.items() if item is shape)
+
+    def remove_shape(self, shape: str | ChartBase) -> int:
+        """Remove a shape and return the position a replacement would take."""
+        position = self.position(shape)
+        del self.drawing[position]
+        return position
 
     def set_element(self, name: str, xml: str) -> None:
         """Make ``xml`` the only top-level element of the sheet with this local name."""

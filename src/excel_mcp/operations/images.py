@@ -87,7 +87,7 @@ def insert_image(
         link=link.id,
     )
     package.drawing_links.append(link)
-    package.anchors.append(anchor)
+    package.place(anchor)
     return _describe(sheet, anchor)
 
 
@@ -100,7 +100,7 @@ def delete_image(sheet: Worksheet, name: str) -> ImageInfo:
     images = list_images(sheet)
     index = drawings.find([image.name for image in images], name, "image", sheet)
     package = drawings.package_of(sheet)
-    package.anchors.remove(drawings.pictures(sheet)[index])
+    package.remove_shape(drawings.pictures(sheet)[index])
     used = {i for a in package.anchors for i in relationship_ids(a, package.drawing_namespaces)}
     package.drawing_links = [link for link in package.drawing_links if link.id in used]
     return images[index]

@@ -49,13 +49,13 @@ def pictures(sheet: Worksheet) -> list[str]:
 def name_pictures(sheet: Worksheet, taken: set[str]) -> None:
     """Give each picture its own name, as `name_uniquely` does for charts."""
     package = package_of(sheet)
-    for position, anchor in enumerate(package.anchors):
-        if not is_picture(anchor, package):
+    for position, anchor in package.drawing.items():
+        if not isinstance(anchor, str) or not is_picture(anchor, package):
             continue
         name = anchored_name(anchor)
         if not name or name.casefold() in taken:
             name = free_name("Picture", taken)
-            package.anchors[position] = renamed(anchor, name)
+            package.place(renamed(anchor, name), position)
         taken.add(name.casefold())
 
 

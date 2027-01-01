@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from openpyxl import Workbook, load_workbook
 
-from excel_mcp import package
+from excel_mcp import chart_roundtrip, package
 from excel_mcp.errors import WorkbookError
 from excel_mcp.package import extensions as ext
 from excel_mcp.package import state_of
@@ -69,6 +69,7 @@ def _letters(number: int) -> str:
 
 def _open(files: Path, fixture: str, sheet: str) -> tuple[Workbook, SheetPackage]:
     path = copy_fixture(files, fixture)
+    chart_roundtrip.install()
     workbook = load_workbook(path)
     package.capture(path, workbook, 50_000_000)
     return workbook, state_of(workbook).sheet(workbook[sheet])

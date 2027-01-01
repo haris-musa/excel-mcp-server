@@ -339,7 +339,7 @@ async def test_replacing_a_chart_keeps_its_place(call: ToolCall, sample: Path) -
     assert len(hidden_names(sample)) == 6
 
 
-async def test_replacing_across_kinds_moves_the_new_chart_last(
+async def test_replacing_across_kinds_keeps_the_chart_in_place(
     call: ToolCall, sample: Path
 ) -> None:
     await call(
@@ -351,8 +351,8 @@ async def test_replacing_across_kinds_moves_the_new_chart_last(
     await add(call, "funnel", "B60", replace="Chart 1")
     details = await call("describe_sheet", path="sales.xlsx", sheet="Report")
     assert [(c["name"], c["type"]) for c in details["charts"]] == [
-        ("Chart 2", "waterfall"),
         ("Chart 1", "funnel"),
+        ("Chart 2", "waterfall"),
     ]
     await call(
         "create_chart", path="sales.xlsx", sheet="Report", chart_type="line",

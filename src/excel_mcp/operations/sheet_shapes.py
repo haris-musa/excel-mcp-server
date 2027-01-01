@@ -55,14 +55,14 @@ def copy_shapes(
     controls = _control_ids(package)
     shift = _own_numbers(state, controls)
     used: set[str] = set()
-    for anchor in package.anchors:
-        if any(uri in anchor for uri in _COPIED_ELSEWHERE):
+    for position, anchor in package.drawing.items():
+        if not isinstance(anchor, str) or any(uri in anchor for uri in _COPIED_ELSEWHERE):
             continue
         found = None if is_picture(anchor, package) else _CONTROL_ANCHOR.search(anchor)
         if found and found[1] not in controls:
             continue
         anchor = _shifted(anchor, shift) if found else anchor
-        copy.anchors.append(_CREATION_ID.sub(_new_id, anchor))
+        copy.place(_CREATION_ID.sub(_new_id, anchor), position)
         used |= relationship_ids(anchor, package.drawing_namespaces)
     copy.drawing_links += cloned([link for link in package.drawing_links if link.id in used])
     if controls:

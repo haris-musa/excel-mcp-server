@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Editing or copying a sheet keeps pictures, shapes and charts in their original stacking order.
+  New objects go on top and replacing a chart keeps its place, even across chart types.
+  Copied slicers stay visible in Excel.
 - Editing a workbook keeps charts whose graphic is wrapped in `mc:AlternateContent`. They disappeared
   even after an edit on another sheet.
 - Splitting text into columns with `merge_delimiters` keeps an empty field in quotes (`a,"",b`) in its own

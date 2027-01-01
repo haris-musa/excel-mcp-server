@@ -24,10 +24,9 @@ from excel_mcp.operations import chartex, drawings
 from excel_mcp.operations import charts_axes as axes
 from excel_mcp.operations.chart_index import (
     chart_range,
-    delete_chart,
     find_chart,
     list_charts,
-    replace_chart,
+    remove_chart,
     shape_names,
 )
 from excel_mcp.operations.charts_check import check_chart
@@ -126,10 +125,9 @@ def create_chart(
         return None, None
     index, name = _place(host, replace, name)
     set_name(chart, name)
-    if index is None:
-        host.add_chart(chart, anchor)
-    else:
-        replace_chart(host, index, chart, anchor)
+    position = remove_chart(host, index) if index is not None else None
+    host.add_chart(chart, anchor)
+    drawings.package_of(host).place(chart, position)
     return name, chart_range(host, chart)
 
 
@@ -165,14 +163,8 @@ def _create_modern(
     plots = resolve_modern(workbook, host.title, chart_type, source, series, categories, max_cells)
     check_modern(plots, chart_type, options)
     index, name = _place(host, replace, name)
-    if index is None:
-        return name, chartex.add(workbook, host, anchor, chart_type, plots, options, None, name)
-    classic = len(host._charts)
-    if index > classic:
-        old = chartex.modern_charts(host)[index - classic - 1]
-        return name, chartex.add(workbook, host, anchor, chart_type, plots, options, old, name)
-    delete_chart(host, list_charts(host)[index - 1].name)
-    return name, chartex.add(workbook, host, anchor, chart_type, plots, options, None, name)
+    position = remove_chart(host, index) if index is not None else None
+    return name, chartex.add(workbook, host, anchor, chart_type, plots, options, position, name)
 
 
 def build_chart(plots: list[Plot], chart_type: ChartType, options: ChartOptions) -> ChartBase:

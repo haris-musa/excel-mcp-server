@@ -25,7 +25,7 @@ Adding content, as a feature that writes sparklines, slicers or comments does::
     sheet = state.sheet(worksheet)   # a SheetPackage; state.workbook is the WorkbookPackage
     sheet.set_extension(uri, '<ext uri="...">...</ext>')    # entry of the sheet's <extLst>
     sheet.set_element("legacyDrawingHF", xml)               # element openpyxl has no model for
-    sheet.anchors.append(xml)                               # shape in the sheet's drawing
+    sheet.place(xml)                                        # shape in the sheet's drawing
     sheet.links.append(Link("rIdNew", rel_type, Part(name, content_type, data)))
 
 - XML is a string with the namespaces it uses declared on its own element. Relationship ids
