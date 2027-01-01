@@ -187,7 +187,8 @@ def _check_token(token: Token, sheets: dict[str, str]) -> None:
         raise UnsafeFormulaError(
             f"Function {name} is not allowed because it can access the network or other programs."
         )
-    _check_qualifiers(token.value, sheets)
+    # The ":" of "INDEX(...):Sheet1!A3" starts the token.
+    _check_qualifiers(token.value.removeprefix(":"), sheets)
 
 
 def _check_qualifiers(reference: str, sheets: dict[str, str]) -> None:
@@ -253,10 +254,10 @@ def _qualifiers(reference: str) -> Iterator[str]:
     """The unquoted names before each "!" in a reference, e.g. "My Sheet" in "'My Sheet'!A1"."""
     parts = split_top_level(reference, ":")
     for previous, part in zip([None, *parts], parts, strict=False):
-        qualifier = split_top_level(part, "!")
-        if len(qualifier) == 1:
+        *qualifiers, _ = split_top_level(part.removesuffix("#REF!"), "!")
+        if not qualifiers:
             continue
-        yield unquote(qualifier[0])
+        yield from map(unquote, qualifiers)
         # An unquoted 3D reference such as "Sheet1:Sheet3!A1" starts in the part before.
         if previous is not None and len(split_top_level(previous, "!")) == 1:
             yield unquote(previous)

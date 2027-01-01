@@ -40,7 +40,6 @@ from excel_mcp.calc.parser import (
     Percent,
     Ref,
     Unary,
-    is_range_of_names,
     left_chain,
     parse,
     size,
@@ -449,11 +448,9 @@ class Engine:
                     if not defined.attr_text:
                         raise UncalculableError(f"name {name} without a definition")
                     return "=" + defined.attr_text
-        # The parser reads these as names too.
+        # The parser reads "@A1" as a name.
         if name.startswith("@"):
             raise UncalculableError("operator @")
-        if is_range_of_names(name):
-            raise UncalculableError("range from or to a name of LET or LAMBDA")
         raise FormulaError(NAME)
 
     # -- expressions -----------------------------------------------------------------------

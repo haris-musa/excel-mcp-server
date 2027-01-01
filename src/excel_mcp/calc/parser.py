@@ -9,6 +9,7 @@ from openpyxl.utils.cell import column_index_from_string
 
 from excel_mcp.calc.values import ERRORS, REF, UncalculableError, number_literal
 from excel_mcp.formula_tokens import FormulaTokenizer, split_top_level
+from excel_mcp.range_ends import range_ends
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, row_number
 from excel_mcp.structured import StructuredRef, parse_structured
 
@@ -141,16 +142,17 @@ _FUNCTION_PREFIXES = ("_xlfn.", "_xlws.", "_xlpm.", "_xludf.", "_xleta.")
 _STORAGE_PREFIXES = re.compile(r"(^|[:@])(?:_XL(?:FN|WS|PM|UDF|ETA)\.)+")
 
 
-def parse(formula: str, *, function_ranges: bool = False) -> Node:
+def parse(formula: str, *, open_ranges: bool = False) -> Node:
     """The syntax tree of a formula. A range that starts with a function, as in
-    ``INDEX(...):A9``, cannot be calculated; ``function_ranges`` gives its tree anyway."""
+    ``INDEX(...):A9``, or has an end that LET or LAMBDA names cannot be calculated;
+    ``open_ranges`` gives its tree anyway."""
     if len(formula) > MAX_FORMULA_LENGTH:
         raise UncalculableError("formula too long")
     try:
         tokens = _with_intersections(FormulaTokenizer(formula).items)
     except TokenizerError:
         raise UncalculableError("unparseable formula") from None
-    parser = _Parser(tokens, function_ranges)
+    parser = _Parser(tokens, open_ranges)
     node = parser.expression(0)
     if parser.position != len(tokens):
         raise UncalculableError("unparseable formula")
@@ -184,9 +186,9 @@ def _starts_operand(token: Token) -> bool:
 
 
 class _Parser:
-    def __init__(self, tokens: list[Token], function_ranges: bool) -> None:
+    def __init__(self, tokens: list[Token], open_ranges: bool) -> None:
         self.tokens = tokens
-        self.function_ranges = function_ranges
+        self.open_ranges = open_ranges
         self.position = 0
         self.depth = 0
 
@@ -234,7 +236,7 @@ class _Parser:
         node = self.primary()
         # The tokenizer leaves the ":" after a function in the next token, as in "INDEX(...):A9".
         while (
-            self.function_ranges
+            self.open_ranges
             and (token := self.peek())
             and token.value.startswith(":")
             and _starts_operand(token)
@@ -252,6 +254,8 @@ class _Parser:
     def primary(self) -> Node:
         token = self.take()
         if token.type == Token.OPERAND:
+            if self.open_ranges and is_range_of_names(token.value):
+                return Name(None, token.value)
             return _operand(token)
         if token.type == Token.FUNC and token.subtype == Token.OPEN:
             return self.nested(lambda: self.call(token))
@@ -337,18 +341,20 @@ def is_range_of_names(text: str) -> bool:
 
 
 def parse_reference(text: str) -> Node:
+    if text.upper().endswith("#REF!"):
+        return ErrorLiteral(REF.code)
+    if is_range_of_names(text):
+        raise UncalculableError("range between names or sheets")
+    if len(ends := range_ends(text)) > 1 and all(ends):
+        return _spanned([parse_reference(end) for end in ends])
     if "[" in text:
         found = parse_structured(text)
         if found is None:
             raise UncalculableError("structured reference")
         return TableRef(found)
-    if is_range_of_names(text):
-        return Name(None, text)
     qualifier, body = split_sheet(text)
-    if "#" in body.replace("#REF!", ""):
+    if "#" in body:
         raise UncalculableError("structured reference")
-    if body.upper() == "#REF!":
-        return ErrorLiteral(REF.code)
     sheets = _sheets(qualifier) if qualifier is not None else ()
     ref = _cells(sheets, body)
     # Letters and digits past the last column or row can be a defined name, such as ZIP1.
@@ -357,6 +363,24 @@ def parse_reference(text: str) -> Node:
     if text.upper() in ERRORS:
         return ErrorLiteral(text.upper())
     return Name(sheets[0] if sheets else None, body.removeprefix("_xlpm."))
+
+
+def _spanned(ends: list[Node]) -> Node:
+    """The range from the first to the last of some references: ``Data!A2:Data!A10``."""
+    for end in ends:
+        if isinstance(end, ErrorLiteral):
+            return end
+    areas = [end for end in ends if isinstance(end, Ref) and end.top and end.left]
+    if len(areas) < len(ends) or len({str(area.sheets).casefold() for area in areas}) > 1:
+        raise UncalculableError("range between names or sheets")
+    return Ref(
+        areas[0].sheets,
+        min(area.top or 1 for area in areas),
+        min(area.left or 1 for area in areas),
+        max(area.bottom or 1 for area in areas),
+        max(area.right or 1 for area in areas),
+        any(area.relative for area in areas),
+    )
 
 
 def _cells(sheets: tuple[str, ...], body: str) -> Ref | None:

@@ -40,6 +40,13 @@ async def test_ranges_to_a_lambda_parameter(call: ToolCall, book: Path) -> None:
     data = await call("read_range", path="book.xlsx", sheet="Data", range="E1:F1")
     assert data["uncalculated"].keys() == {"E1", "F1"}  # rather than a wrong #NAME?
 
+    await call(
+        "insert_rows_or_columns", path="book.xlsx", sheet="Data", axis="rows", start=1, count=1
+    )
+    moved = load_workbook(book)["Data"]
+    assert moved["E2"].value.text == "=_xlfn.MAP(A2:A4,_xlfn.LAMBDA(_xlpm.c,SUM(A2:_xlpm.c)))"
+    assert moved["F2"].value == "=_xlfn.LET(_xlpm.a,A2,SUM(_xlpm.a:A3))"
+
 
 @pytest.mark.parametrize(
     "formula",

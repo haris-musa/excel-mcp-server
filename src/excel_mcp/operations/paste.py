@@ -3,12 +3,12 @@
 import datetime as dt
 import re
 from copy import copy
+from dataclasses import dataclass
 from typing import Any, Literal
 
 from openpyxl.cell.cell import Cell
 from openpyxl.cell.rich_text import CellRichText
 from openpyxl.comments import Comment
-from openpyxl.formula.tokenizer import Token
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
 from openpyxl.utils.datetime import to_excel
 from openpyxl.worksheet.formula import ArrayFormula
@@ -16,7 +16,6 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.calc.values import ExcelError
 from excel_mcp.errors import InvalidArgumentError
-from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.formulas import storable_formula
 from excel_mcp.operations.cells import store_value, writable_cell
 from excel_mcp.operations.comparison import FormulaResults, date_epoch
@@ -29,6 +28,7 @@ from excel_mcp.refs import (
     parse_range,
     row_number,
 )
+from excel_mcp.rewrite import ReferenceRewriter
 from excel_mcp.shared_translator import SharedTranslator
 from excel_mcp.workspace import sheet_names
 
@@ -214,14 +214,18 @@ def _moved_formula(
     end = f"{get_column_letter(destination[1])}{destination[0]}"
     if not transpose:
         return SharedTranslator(formula, origin=start).translate_formula(end)
-    tokens = FormulaTokenizer(formula).items
-    moved = (
-        _transposed_reference(token.value, origin, destination)
-        if token.type == Token.OPERAND and token.subtype == Token.RANGE
-        else token.value
-        for token in tokens
-    )
-    return "=" + "".join(moved)
+    return _Transposer(origin, destination).formula(formula, "")
+
+
+@dataclass
+class _Transposer(ReferenceRewriter):
+    """Rewrites a formula as Excel does when it is copied with its rows and columns swapped."""
+
+    origin: tuple[int, int]
+    destination: tuple[int, int]
+
+    def reference(self, text: str, host: str) -> str:
+        return _transposed_reference(text, self.origin, self.destination)
 
 
 def _transposed_reference(

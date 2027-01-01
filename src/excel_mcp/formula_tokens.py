@@ -1,4 +1,5 @@
-"""openpyxl's Excel tokenizer, taught that ``'`` escapes a bracket in a column name."""
+"""openpyxl's Excel tokenizer, taught that ``'`` escapes a bracket in a column name and that
+``#REF!`` can end a range."""
 
 import re
 
@@ -6,10 +7,19 @@ from openpyxl.formula import Tokenizer
 from openpyxl.formula.tokenizer import TokenizerError
 
 _BRACKET = re.compile(r"'.|[\[\]]", re.S)
+_REF_ERROR = "#REF!"
 
 
 class FormulaTokenizer(Tokenizer):
-    """Reads ``Sales[x'[]``, the column "x[", which openpyxl takes for an open bracket."""
+    """Reads ``Sales[x'[]``, the column "x[", which openpyxl takes for an open bracket, and
+    ``A2:#REF!``, what is left when the cell at the end of a range is deleted."""
+
+    def _parse_error(self) -> int:
+        ends_a_range = self.token and self.token[-1] == ":"
+        if not (ends_a_range and self.formula.startswith(_REF_ERROR, self.offset)):
+            return super()._parse_error()  # pyright: ignore[reportAttributeAccessIssue]
+        self.token.append(_REF_ERROR)
+        return len(_REF_ERROR)
 
     def _parse_brackets(self) -> int:
         depth = 0
