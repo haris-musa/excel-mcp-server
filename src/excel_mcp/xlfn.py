@@ -10,9 +10,11 @@ import re
 from dataclasses import dataclass, field
 
 from openpyxl.formula.tokenizer import Token, TokenizerError
+from openpyxl.utils import column_index_from_string
 
 from excel_mcp.formula_syntax import KNOWN_FUNCTIONS
 from excel_mcp.formula_tokens import FormulaTokenizer, split_top_level
+from excel_mcp.refs import MAX_COLUMN
 from excel_mcp.spill import show_spills
 
 _XLFN = [
@@ -194,7 +196,10 @@ class _Call:
     names: set[str] = field(default_factory=set)
 
     def end_argument(self) -> bool:
-        """Note the name that an argument, other than the last, declares; whether it does."""
+        """Note the name that an argument, other than the last, declares, and prefix it.
+
+        Returns whether the prefix was missing.
+        """
         parts = [token for token in self.argument if token.type != Token.WSPACE]
         names_position = self.name == "LAMBDA" or (self.name == "LET" and self.position % 2 == 0)
         if self.pending is not None:  # A name of LET can be used only after its value.
@@ -204,13 +209,14 @@ class _Call:
         self.position += 1
         if not (names_position and len(parts) == 1 and parts[0].subtype == Token.RANGE):
             return False
-        name = parts[0].value.removeprefix("_xlpm.")
+        written = parts[0].value
+        name = written.removeprefix("_xlpm.")
         parts[0].value = f"_xlpm.{name}"
         if self.name == "LET":
             self.pending = name.casefold()
         else:
             self.names.add(name.casefold())
-        return True
+        return name == written
 
 
 def add_prefixes(formula: str) -> str:
@@ -232,7 +238,7 @@ def add_prefixes(formula: str) -> str:
             changed = changed or stored != token.value
             token.value = stored
             if token.type == Token.FUNC:
-                calls.append(_Call(called))
+                calls.append(_Call(_PREFIXES.sub("", called.lower()).upper()))
         elif token.type == Token.ARRAY and token.subtype == Token.OPEN:
             calls.append(_Call(""))
         elif token.type in (Token.FUNC, Token.ARRAY) and calls:
@@ -272,19 +278,31 @@ def _mark_names(text: str, calls: list[_Call]) -> str:
         name = part.lstrip("@")
         if column_range:  # the second column of "A:B", whatever names there are
             column_range = False
-        elif _is_declared(name, calls):
+        elif _is_declared(name, calls) and not _is_column_pair(name, following):
             part = f"{part.removesuffix(name)}_xlpm.{name}"
         else:
             column = split_top_level(name, "!")[-1]
-            column_range = bool(_COLUMN.fullmatch(column) and _COLUMN.fullmatch(following))
+            column_range = _is_column(column) and _is_column(following)
         marked.append(part)
     return ":".join(marked)
+
+
+def _is_column_pair(name: str, following: str) -> bool:
+    """Whether ``A:$B`` are columns also when "a" is declared: a name cannot be written "$B"."""
+    return following.startswith("$") and _is_column(name) and _is_column(following)
+
+
+def _is_column(text: str) -> bool:
+    return (
+        _COLUMN.fullmatch(text) is not None
+        and column_index_from_string(text.removeprefix("$")) <= MAX_COLUMN
+    )
 
 
 def _is_declared(name: str, calls: list[_Call]) -> bool:
     if name.endswith("("):
         name = name.removesuffix("(")
-        if name.upper() in KNOWN_FUNCTIONS:
+        if name.upper() in KNOWN_FUNCTIONS or name.upper() in FUTURE_FUNCTIONS:
             return False
     return any(name.casefold() in call.names for call in calls)
 

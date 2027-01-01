@@ -33,7 +33,7 @@ _ARGUMENTS: dict[str, tuple[int, int, int]] = {
         Path(__file__).with_name("function_arguments.json").read_text(encoding="utf-8")
     ).items()
 }
-KNOWN_FUNCTIONS = frozenset({*_ARGUMENTS, "LET", "LAMBDA", "SORTBY"})
+KNOWN_FUNCTIONS = frozenset(_ARGUMENTS)
 _FUNCTION_PREFIXES = ("_XLFN.", "_XLWS.")
 _ARRAY_VALUES = {Token.NUMBER, Token.TEXT, Token.LOGICAL, Token.ERROR}
 _TABLE_ITEMS = {"#all", "#data", "#headers", "#totals", "#this row"}

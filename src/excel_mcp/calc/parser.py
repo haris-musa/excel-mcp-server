@@ -141,14 +141,16 @@ _FUNCTION_PREFIXES = ("_xlfn.", "_xlws.", "_xlpm.", "_xludf.", "_xleta.")
 _STORAGE_PREFIXES = re.compile(r"(^|[:@])(?:_XL(?:FN|WS|PM|UDF|ETA)\.)+")
 
 
-def parse(formula: str) -> Node:
+def parse(formula: str, *, function_ranges: bool = False) -> Node:
+    """The syntax tree of a formula. A range that starts with a function, as in
+    ``INDEX(...):A9``, cannot be calculated; ``function_ranges`` gives its tree anyway."""
     if len(formula) > MAX_FORMULA_LENGTH:
         raise UncalculableError("formula too long")
     try:
         tokens = _with_intersections(FormulaTokenizer(formula).items)
     except TokenizerError:
         raise UncalculableError("unparseable formula") from None
-    parser = _Parser(tokens)
+    parser = _Parser(tokens, function_ranges)
     node = parser.expression(0)
     if parser.position != len(tokens):
         raise UncalculableError("unparseable formula")
@@ -182,8 +184,9 @@ def _starts_operand(token: Token) -> bool:
 
 
 class _Parser:
-    def __init__(self, tokens: list[Token]) -> None:
+    def __init__(self, tokens: list[Token], function_ranges: bool) -> None:
         self.tokens = tokens
+        self.function_ranges = function_ranges
         self.position = 0
         self.depth = 0
 
@@ -230,7 +233,12 @@ class _Parser:
             return self.nested(lambda: Unary(token.value, self.unary()))
         node = self.primary()
         # The tokenizer leaves the ":" after a function in the next token, as in "INDEX(...):A9".
-        while (token := self.peek()) and token.value.startswith(":") and _starts_operand(token):
+        while (
+            self.function_ranges
+            and (token := self.peek())
+            and token.value.startswith(":")
+            and _starts_operand(token)
+        ):
             self.tokens[self.position] = Token(token.value[1:], token.type, token.subtype)
             node = Binary(":", node, self.primary())
         outer = self.depth
@@ -326,6 +334,8 @@ def parse_reference(text: str) -> Node:
         if found is None:
             raise UncalculableError("structured reference")
         return TableRef(found)
+    if ":" in text and "_xlpm." in text:  # a range from or to a name of LET or LAMBDA
+        return Name(None, text)
     qualifier, body = split_sheet(text)
     if "#" in body.replace("#REF!", ""):
         raise UncalculableError("structured reference")
@@ -338,9 +348,7 @@ def parse_reference(text: str) -> Node:
         return ref
     if text.upper() in ERRORS:
         return ErrorLiteral(text.upper())
-    # A range such as "_xlpm.a:A3" keeps its prefixes, which tell it from one between columns.
-    name = body if ":" in body else body.removeprefix("_xlpm.")
-    return Name(sheets[0] if sheets else None, name)
+    return Name(sheets[0] if sheets else None, body.removeprefix("_xlpm."))
 
 
 def _cells(sheets: tuple[str, ...], body: str) -> Ref | None:

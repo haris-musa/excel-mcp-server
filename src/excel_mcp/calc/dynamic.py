@@ -133,7 +133,7 @@ def is_dynamic_array(formula: str, resolve: NameResolver) -> bool:
     if pattern is not None and (cached := _plain_is_dynamic(pattern)) is not None:
         return cached
     try:
-        tree = parse(formula)
+        tree = parse(formula, function_ranges=True)
     except UncalculableError:
         return False
     analysis = _Analysis(resolve)
@@ -144,7 +144,7 @@ def is_dynamic_array(formula: str, resolve: NameResolver) -> bool:
 def _plain_is_dynamic(pattern: str) -> bool | None:
     """Dynamic-array result for a plain formula topology, or None if it resolves a defined name."""
     try:
-        tree = parse(pattern)
+        tree = parse(pattern, function_ranges=True)
     except UncalculableError:
         return False
     used_name = False
@@ -191,8 +191,10 @@ class _Analysis:
                     # The common cells of two ranges are a range, and need no array evaluation.
                     if step.op == " ":
                         shape = shape or right
+                    elif step.op == ":":
+                        shape = not (isinstance(base, Call) and base.name.startswith("@"))
                     else:
-                        shape = step.op == ":" or self._operator(shape, right)
+                        shape = self._operator(shape, right)
                 return shape
             case Call():
                 return self._call(node, scope)

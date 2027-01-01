@@ -486,7 +486,11 @@ def test_functions_excel_stores_without_a_prefix(formula: str) -> None:
         ("=LET(sum,2,SUM(A1:A3,sum))", "=_xlfn.LET(_xlpm.sum,2,SUM(A1:A3,_xlpm.sum))"),
         # Columns, although a name is declared that looks like one.
         ("=LET(a,A1,SUM($A:A))", "=_xlfn.LET(_xlpm.a,A1,SUM($A:A))"),
+        ("=LET(a,A1,SUM(A:$A))", "=_xlfn.LET(_xlpm.a,A1,SUM(A:$A))"),
         ("=LET(b,A2,SUM(A:B))", "=_xlfn.LET(_xlpm.b,A2,SUM(A:B))"),
+        ("=LET(a,A1,SUM(a:$B$3))", "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:$B$3))"),
+        # ZZZ is past the last column, so it is a name of the workbook.
+        ("=LET(b,A3,SUM(zzz:b))", "=_xlfn.LET(_xlpm.b,A3,SUM(zzz:_xlpm.b))"),
         ("=LET(a,A1,SUM(Data!a:a))", "=_xlfn.LET(_xlpm.a,A1,SUM(Data!a:a))"),
         ("=LET(a,A1,SUM($a:$a))", "=_xlfn.LET(_xlpm.a,A1,SUM($a:$a))"),
         # Excel writes _xlfn.SINGLE() for "@", and reads both.
@@ -500,6 +504,24 @@ def test_names_and_functions_next_to_an_operator_are_prefixed(formula: str, stor
     assert add_prefixes(formula) == stored
     assert add_prefixes(stored) == stored
     assert display_formula(stored) == formula
+
+
+@pytest.mark.parametrize(
+    ("formula", "stored"),
+    [
+        (
+            "=_xlfn.LET(a,A1,b,A3,SUM(a:b))",
+            "=_xlfn.LET(_xlpm.a,A1,_xlpm.b,A3,SUM(_xlpm.a:_xlpm.b))",
+        ),
+        ("=_xlfn.LET(_xlpm.a,A1,SUM(a:A3))", "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:A3))"),
+        (
+            "=LET(single,LAMBDA(x,x),single(4))",
+            "=_xlfn.LET(_xlpm.single,_xlfn.LAMBDA(_xlpm.x,_xlpm.x),_xlfn.single(4))",
+        ),
+    ],
+)
+def test_prefixes_are_completed_and_not_doubled(formula: str, stored: str) -> None:
+    assert add_prefixes(formula) == stored
 
 
 def test_sheet_names_keep_what_looks_like_a_prefix() -> None:

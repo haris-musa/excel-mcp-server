@@ -483,8 +483,6 @@ class Engine:
                 return self.counted(elementwise(apply_percent, self.operand(operand, array)))
             case Binary():
                 base, chain = left_chain(node)
-                if any(step.op == ":" for step in chain):
-                    raise UncalculableError("range from or to the result of a function")
                 value = self.eval(base, array)
                 for step in chain:
                     if step.op == " ":

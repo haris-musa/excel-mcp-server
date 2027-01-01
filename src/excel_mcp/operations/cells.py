@@ -190,7 +190,15 @@ def store_typed(cell: Cell, text: str, names: list[str]) -> None:
         cell.number_format = number_format
 
 
-def read_range(sheet: ReadOnlyWorksheet, ref: str | None, max_cells: int) -> RangeData:
+def read_range(
+    sheet: ReadOnlyWorksheet,
+    ref: str | None,
+    max_cells: int,
+    errors: set[str] | None = None,
+    dates: set[str] | None = None,
+) -> RangeData:
+    """Read one page of values. ``errors`` and ``dates``, if given, collect the cells that hold
+    an error, or a date, time or duration, which the JSON values do not tell from text."""
     target = read_window(ref, lambda: streamed_used_range(sheet))
     if target.cols > max_cells:
         raise LimitExceededError(
@@ -203,13 +211,12 @@ def read_range(sheet: ReadOnlyWorksheet, ref: str | None, max_cells: int) -> Ran
         max_row=last_row,
         min_col=target.min_col,
         max_col=target.max_col,
-        values_only=True,
     )
     values = []
     characters, limit, cut = 0, max_cells * CHARS_PER_CELL, False
     with closing(rows):
-        for row in rows:
-            line = [_displayed(to_json(value)) for value in row]
+        for row_number, row in enumerate(rows, start=target.min_row):
+            line = [_displayed(to_json(cell.value)) for cell in row]
             size = sum(len(value) for value in line if isinstance(value, str))
             if characters + size > limit:
                 if not values:
@@ -221,6 +228,13 @@ def read_range(sheet: ReadOnlyWorksheet, ref: str | None, max_cells: int) -> Ran
                 break
             characters += size
             values.append(line)
+            for col_number, cell in enumerate(row, start=target.min_col):
+                if cell.value is None:
+                    continue
+                if errors is not None and cell.data_type == "e":
+                    errors.add(cell_name(row_number, col_number))
+                elif dates is not None and cell.data_type == "d":
+                    dates.add(cell_name(row_number, col_number))
     if cut:
         last_row = target.min_row + len(values) - 1
     for row in values:

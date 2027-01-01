@@ -1,6 +1,7 @@
 """Paste Special options for copy_range and Fill Down, Right and Series."""
 
 import datetime as dt
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -510,3 +511,25 @@ async def test_paste_all_transposes_merges(call: ToolCall, book: Path) -> None:
     # A merge elsewhere at the destination is left alone, not replaced.
     assert "D8:E8" in ranges
     assert sheet["D10"].value == "title"
+
+
+async def test_paste_values_calculates_a_formula_whose_stored_error_was_removed(
+    call: ToolCall, files: Path
+) -> None:
+    workbook = Workbook()
+    workbook.worksheets[0]["A1"] = "=1+1"
+    workbook.save(files / "plain.xlsx")
+    with (
+        zipfile.ZipFile(files / "plain.xlsx") as plain,
+        zipfile.ZipFile(files / "typed.xlsx", "w") as typed,
+    ):
+        for name in plain.namelist():
+            data = plain.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                assert b'<c r="A1">' in data
+                data = data.replace(b'<c r="A1">', b'<c r="A1" t="e">')
+            typed.writestr(name, data)
+
+    await call("copy_range", path="typed.xlsx", sheet="Sheet", range="A1", at="B1", paste="values")
+    pasted = load_workbook(files / "typed.xlsx")["Sheet"]["B1"]
+    assert (pasted.value, pasted.data_type) == (2, "n")

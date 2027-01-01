@@ -60,6 +60,14 @@ async def test_ranges_between_names_and_functions_spill(
     assert data["uncalculated"].keys() == {"E1"}
 
 
+async def test_a_single_value_from_a_range_does_not_spill(call: ToolCall, book: Path) -> None:
+    await call(
+        "write_range", path="book.xlsx", sheet="Data", at="E1", rows=[["=@INDEX(A1:A3,1):A3"]]
+    )
+
+    assert load_workbook(book)["Data"]["E1"].value == "=@INDEX(A1:A3,1):A3"
+
+
 async def test_conditional_format_formulas(call: ToolCall, book: Path) -> None:
     await call(
         "add_conditional_format",
