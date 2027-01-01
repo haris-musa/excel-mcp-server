@@ -65,9 +65,10 @@ from excel_mcp.calc.values import (
     Value,
     scalar,
 )
+from excel_mcp.calc.whole import readable
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.lazy_workbook import cell_count, extent
-from excel_mcp.refs import parse_range
+from excel_mcp.refs import CellRange, parse_range
 from excel_mcp.workspace import worksheets
 from excel_mcp.xlfn import FUTURE_FUNCTIONS
 
@@ -91,6 +92,7 @@ class Position:
     row: int
     col: int
     array: bool = False  # whether the formula there is an array formula
+    area: CellRange | None = None  # the cells a legacy array formula was entered in
 
 
 class Engine:
@@ -119,6 +121,8 @@ class Engine:
         self.trees: dict[CellKey, Node] = {}
         self.names: dict[tuple[str, str, str, int, int], tuple[Node, int]] = {}
         self.spills: dict[CellKey, Grid] = {}
+        self.areas: dict[CellKey, CellRange] = {}  # of legacy array formulas over several cells
+        self.unknown: set[CellKey] = set()  # cells array formulas fill with results not known
         self.extents: dict[str, tuple[int, tuple[int, int]]] = {}
         self.active: set[CellKey] = set()
         self.work = 0
@@ -161,6 +165,8 @@ class Engine:
             return None
         if cell.data_type != "f":
             value = constant(cell)
+            if value is None and (sheet.title, row, col) in self.unknown:
+                raise UncalculableError("a cell of an array formula that is not calculated")
             return self.sized(value) if isinstance(value, str) else value
         key = (sheet.title, row, col)
         if key in self.memo:
@@ -247,7 +253,8 @@ class Engine:
             raise FormulaError(REF)
         if not isinstance(cell.value, ArrayFormula):
             return self.reference(ref)  # Excel: a formula that spills nothing fills its own cell
-        if self.cached_value(sheet, ref.top, ref.left) is None:
+        legacy = (sheet.title, ref.top, ref.left) in self.areas
+        if not legacy and self.cached_value(sheet, ref.top, ref.left) is None:
             return self.spill_of(sheet, ref.top, ref.left, str(cell.value.text))
         area = parse_range(cell.value.ref)
         return self.reference(
@@ -260,7 +267,8 @@ class Engine:
         """The array that a formula entered as a dynamic array formula in this cell produces."""
         tree = bind(parse(formula), self.workbook, sheet, row, col)
         outer = self.here
-        self.here = Position(sheet, row, col, array=True)
+        area = self.areas.get((sheet.title, row, col))
+        self.here = Position(sheet, row, col, array=True, area=area)
         try:
             with date_system(self.epoch):
                 self.scheduler.calculate_precedents(tree, sheet)
@@ -270,6 +278,8 @@ class Engine:
                     value = error.error
         finally:
             self.here = outer
+        if isinstance(value, Grid) and value.clipped:
+            raise UncalculableError("whole rows or columns as the result of an array formula")
         rows = value.rows if isinstance(value, Grid) else [[value]]
         return Grid([[0 if item is None else item for item in line] for line in rows])
 
@@ -368,15 +378,15 @@ class Engine:
         """Excel's implicit intersection of a range with the formula's own cell."""
         if not isinstance(value, RefGrid):
             return value
-        if value.height == 1 and value.width == 1:
+        if value.total_rows == 1 and value.total_cols == 1:
             return value.rows[0][0]
         if value.sheets > 1:
             raise UncalculableError("3-D reference in a single-value position")
         row = self.here.row - value.top
         col = self.here.col - value.left
-        if value.width == 1:
+        if value.total_cols == 1:
             col = 0
-        if value.height == 1:
+        if value.total_rows == 1:
             row = 0
         # A whole row or column stops at the last used cell; beyond it the cells are blank.
         rows_in = 0 <= row < value.height
@@ -578,6 +588,7 @@ class Engine:
         )
 
     def run(self, spec: Function, values: list[Value]) -> Value:
+        values = [readable(spec.name, value) for value in values]
         if spec.cost is not None:
             self.charge(spec.cost(*values))
         if spec.kind == "eager":
@@ -595,7 +606,7 @@ class Engine:
 
         Every call goes through ``others``, the function's other arguments, so it counts them.
         """
-        if isinstance(array, RefGrid) and (array.clipped_rows or array.clipped_cols):
+        if isinstance(array, Grid) and array.clipped:
             raise UncalculableError("whole row or column where a single value is expected")
         # A text criterion or search key can be compared with every cell of a range.
         # For COUNTIFS and friends that includes criteria that aren't being lifted.
@@ -657,9 +668,7 @@ def _lifted(name: str, values: list[Value]) -> int | None:
 
 
 def _is_array(value: Value) -> bool:
-    if isinstance(value, RefGrid):
-        return value.total_rows * value.total_cols > 1
-    return cells(value) > 1
+    return isinstance(value, Grid) and value.total_rows * value.total_cols > 1
 
 
 def _cell_of(grid: RefGrid, row: int, col: int) -> Scalar:

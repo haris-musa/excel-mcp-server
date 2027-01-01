@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from excel_mcp.calc.functions.lookup import exact_extent
 from excel_mcp.calc.parser import MAX_NESTING, Call, Literal, Name, Node, size
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
@@ -65,7 +66,7 @@ def run(engine: "Engine", lam: Lambda, *arguments: Value) -> Value:
 def _single(value: Value) -> Scalar:
     """The one value a calculation must give for each row, column or element."""
     if isinstance(value, Grid):
-        if value.height != 1 or value.width != 1:
+        if value.total_rows != 1 or value.total_cols != 1:
             raise FormulaError(CALC)
         return value.rows[0][0]
     return value
@@ -75,7 +76,7 @@ def _grid(engine: "Engine", node: Node) -> Grid:
     value = engine.eval(node, True)
     if isinstance(value, ExcelError):
         raise FormulaError(value)
-    return value if isinstance(value, Grid) else Grid([[value]])
+    return exact_extent(value)
 
 
 @function("LAMBDA", kind="lazy")

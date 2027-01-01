@@ -1,6 +1,7 @@
 """Functions that reshape an array: TRANSPOSE, TOCOL, TOROW, WRAPROWS, WRAPCOLS, EXPAND."""
 
 from excel_mcp.calc.functions.helpers import as_grid
+from excel_mcp.calc.functions.lookup import exact_extent
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
     CALC,
@@ -21,13 +22,13 @@ from excel_mcp.calc.values import (
 
 @function("TRANSPOSE", array=(0,))
 def transpose(array: Value) -> Grid:
-    grid = as_grid(array)
+    grid = exact_extent(array)
     return Grid([list(column) for column in zip(*grid.rows, strict=True)])
 
 
 def _flattened(array: Value, ignore: Value, by_column: Value) -> list[Scalar]:
-    grid = as_grid(array)
     mode = to_int(scalar(ignore))
+    grid = as_grid(array) if mode in (1, 3) else exact_extent(array)
     if mode not in (0, 1, 2, 3):
         raise FormulaError(VALUE)
     cells = (
@@ -57,7 +58,7 @@ def torow(array: Value, ignore: Value = 0, by_column: Value = False) -> Grid:
 
 
 def _vector(array: Value) -> list[Scalar]:
-    grid = as_grid(array)
+    grid = exact_extent(array)
     if grid.height != 1 and grid.width != 1:
         raise FormulaError(VALUE)
     return [0.0 if item is None else item for item in grid.flat()]  # pyright: ignore[reportReturnType]
@@ -87,7 +88,7 @@ def wrapcols(array: Value, count: Value, pad: Value = None) -> Grid:
 
 @function("EXPAND", array=(0,))
 def expand(array: Value, rows: Value, columns: Value = None, pad: Value = None) -> Grid:
-    grid = as_grid(array)
+    grid = exact_extent(array)
     height = grid.height if rows is None else to_int(scalar(rows))
     width = grid.width if columns is None else to_int(scalar(columns))
     if height < grid.height or width < grid.width:

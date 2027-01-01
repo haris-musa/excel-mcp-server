@@ -2,6 +2,7 @@
 
 from excel_mcp.calc.costs import STEPS_PER_UNIT, cells, text_length
 from excel_mcp.calc.functions.helpers import as_grid
+from excel_mcp.calc.functions.lookup import exact_extent
 from excel_mcp.calc.functions.text import joined_length
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
@@ -199,7 +200,7 @@ def arraytotext(array: Value, form: Scalar = 0) -> str:
     mode = to_int(scalar(form))
     if mode not in (0, 1):
         raise FormulaError(VALUE)
-    grid = as_grid(array)
+    grid = exact_extent(array)
     strict = mode == 1
     joiner = "," if strict else ", "
     rows, length = [], 0

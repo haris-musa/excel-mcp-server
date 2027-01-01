@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Sequence
 
+from excel_mcp.calc.functions.lookup import exact_extent
 from excel_mcp.calc.values import (
     NA,
     NUM,
@@ -10,6 +11,7 @@ from excel_mcp.calc.values import (
     FormulaError,
     Grid,
     Scalar,
+    UncalculableError,
     Value,
     is_number,
     to_number,
@@ -66,8 +68,24 @@ def as_grid(value: Value) -> Grid:
     return value if isinstance(value, Grid) else Grid([[value]])
 
 
+def aligned(first: Value, second: Value) -> tuple[list[Value], list[Value]]:
+    """The values of two arrays of one size; whole columns are read down to the same row."""
+    grids = as_grid(first), as_grid(second)
+    sizes = {(grid.total_rows, grid.total_cols) for grid in grids}
+    if len(sizes) > 1 and any(grid.clipped for grid in grids):
+        raise UncalculableError("whole rows or columns paired with another shape")
+    height, width = max(g.height for g in grids), max(g.width for g in grids)
+    left, right = (
+        [grid.at(row, col) for row in range(height) for col in range(width)]
+        if grid.clipped
+        else grid.flat()
+        for grid in grids
+    )
+    return left, right  # pyright: ignore[reportReturnType]
+
+
 def numeric_matrix(value: Value) -> list[list[float]]:
-    grid = as_grid(value)
+    grid = exact_extent(value)
     if not all(is_number(v) for v in grid.flat()):
         raise FormulaError(VALUE)
     return [[float(v) for v in row] for row in grid.rows]  # pyright: ignore[reportArgumentType]
@@ -76,10 +94,10 @@ def numeric_matrix(value: Value) -> list[list[float]]:
 def pairs(xs: Value, ys: Value) -> tuple[list[float], list[float]]:
     """Paired numbers of two equally sized arrays, skipping pairs where either is not a number."""
     first, second = as_grid(xs), as_grid(ys)
-    if first.height * first.width != second.height * second.width:
+    if first.total_rows * first.total_cols != second.total_rows * second.total_cols:
         raise FormulaError(NA)
     left, right = [], []
-    for a, b in zip(first.flat(), second.flat(), strict=True):
+    for a, b in zip(*aligned(first, second), strict=True):
         for value in (a, b):
             if isinstance(value, ExcelError):
                 raise FormulaError(value)

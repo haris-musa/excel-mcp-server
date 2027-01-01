@@ -6,7 +6,13 @@ these reproduce it.
 """
 
 from excel_mcp.calc.criteria import has_wildcard
-from excel_mcp.calc.values import ERROR_NUMBERS, ExcelError, Scalar, compare
+from excel_mcp.calc.values import (
+    ERROR_NUMBERS,
+    ExcelError,
+    Scalar,
+    UncalculableError,
+    compare,
+)
 from excel_mcp.calc.wildcard import Wildcard
 
 # "Smaller" and "larger" refer to the value relative to the key, whatever the sort order.
@@ -68,6 +74,40 @@ def exact(
     )
 
 
+class Line:
+    """The values a lookup searches: those held, then ``after`` for the rest of a whole column."""
+
+    def __init__(self, held: list[Scalar], after: Scalar, size: int) -> None:
+        self.held = held
+        self.after = after
+        self.size = size
+
+    def __len__(self) -> int:
+        return self.size
+
+    def __getitem__(self, index: int) -> Scalar:
+        return self.held[index] if index < len(self.held) else self.after
+
+    def first_of_each(self) -> list[Scalar]:
+        """The values up to the first of those not held, which are all alike."""
+        return [*self.held, self.after] if self.size > len(self.held) else self.held
+
+    def bisected_for(self, key: Scalar) -> list[Scalar]:
+        """The values that are left of a bisection for the key once it comes to those held.
+
+        While the rest of a whole column cannot be compared with the key, a bisection that
+        looks there goes on in the left half.
+        """
+        if self.size == len(self.held):
+            return self.held
+        if _same_type(self.after, key):
+            raise UncalculableError("approximate search of a whole row or column of results")
+        high = self.size - 1
+        while high // 2 >= len(self.held):
+            high = high // 2 - 1
+        return self.held + [self.after] * (high + 1 - len(self.held))
+
+
 def last_not_above(key: Scalar, values: list[Scalar]) -> int | None:
     """MATCH type 1 and approximate VLOOKUP: the last value up to the key, by bisection.
 
@@ -126,7 +166,7 @@ def nearest(key: Scalar, values: list[Scalar], mode: int, *, from_end: bool) -> 
     return best
 
 
-def bisect(key: Scalar, values: list[Scalar], *, nearest: int, descending: bool) -> int | None:
+def bisect(key: Scalar, values: Line, *, nearest: int, descending: bool) -> int | None:
     """XMATCH and XLOOKUP binary search: the key, else the nearest smaller or larger value.
 
     Duplicates of the key resolve to the first of them, or to the last in a descending search.

@@ -22,6 +22,7 @@ from excel_mcp.calc.values import (
     is_number,
     to_int,
 )
+from excel_mcp.calc.whole import readable
 
 if TYPE_CHECKING:
     from excel_mcp.calc.engine import Engine
@@ -101,7 +102,7 @@ def _cells(
 
 def _array(engine: "Engine", node: Node, skip_errors: bool) -> list[Scalar]:
     """The values of a calculated array, where Excel skips no hidden rows or nested subtotals."""
-    value = engine.eval(node, array=True)
+    value = readable("AGGREGATE", engine.eval(node, array=True))
     if isinstance(value, RefGrid) or not isinstance(value, Grid):
         raise UncalculableError("AGGREGATE of something other than a reference or an array")
     return [item for item in flat([value]) if not (skip_errors and isinstance(item, ExcelError))]

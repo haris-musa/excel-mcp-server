@@ -2,12 +2,12 @@
 
 import math
 import operator
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
 from functools import reduce
 
-from excel_mcp.calc.functions.helpers import as_grid, numbers
-from excel_mcp.calc.operators import apply_binary
+from excel_mcp.calc.functions.helpers import aligned, as_grid, numbers, selected_numbers
+from excel_mcp.calc.operators import apply_binary, elementwise
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
     DIV0,
@@ -16,13 +16,17 @@ from excel_mcp.calc.values import (
     VALUE,
     ExcelError,
     FormulaError,
+    RefGrid,
     Scalar,
+    UncalculableError,
     Value,
     flush,
     is_number,
+    single_cell,
     to_int,
     to_number,
 )
+from excel_mcp.calc.whole import WholeArray
 
 # Excel gives #NUM! for MOD when the quotient reaches this size.
 _MOD_RATIO_LIMIT = 1.1259e12
@@ -37,6 +41,30 @@ _SINH_LIMIT = 709.7827128933849
 def naive_sum(values: Iterable[float]) -> float:
     """Add in order without compensation, as Excel does."""
     return reduce(operator.add, values, 0.0)
+
+
+def sum_and_count(args: Sequence[Value]) -> tuple[float, int]:
+    """The sum and the count of the numbers, all lines of whole columns included."""
+    shown = [arg.with_edge() if isinstance(arg, WholeArray) else arg for arg in args]
+    values = numbers(shown)
+    total, count, largest = naive_sum(values), len(values), 0.0
+    for arg in shown:
+        if isinstance(arg, WholeArray):
+            repeated = selected_numbers(arg.edge)
+            count += len(repeated) * arg.unheld
+            total += sum(repeated) * arg.unheld
+            largest += sum(map(abs, repeated)) * arg.unheld
+    if largest and not _adds_exactly(values, largest):
+        raise UncalculableError("rounding of a sum over whole rows or columns")
+    return total, count
+
+
+def _adds_exactly(values: list[float], repeated: float) -> bool:
+    """Whether the numbers and multiples of them have the same sum in any order."""
+    return (
+        all(value.is_integer() for value in values)
+        and sum(map(abs, values)) + repeated < _WHOLE_LIMIT
+    )
 
 
 def snap(quotient: float) -> float:
@@ -59,7 +87,7 @@ def round_to(number: float, digits: float, rounding: str) -> float:
 
 @function("SUM")
 def sum_(*args: Value) -> float:
-    return naive_sum(numbers(args))
+    return sum_and_count(args)[0]
 
 
 @function("PRODUCT")
@@ -83,19 +111,26 @@ def sumsq(*args: Value) -> float:
     return naive_sum(v * v for v in numbers(args))
 
 
+def _product(*items: Scalar) -> Scalar:
+    return flush(math.prod(float(i) if is_number(i) else 0.0 for i in items))
+
+
 @function("SUMPRODUCT", array=True, omitted=dict.fromkeys(range(255), VALUE))
 def sumproduct(*arrays: Value) -> float:
     grids = [as_grid(a) for a in arrays]
     first = grids[0]
-    if any(g.height != first.height or g.width != first.width for g in grids):
+    if any(g.total_rows != first.total_rows or g.total_cols != first.total_cols for g in grids):
         raise FormulaError(VALUE)
-    total = 0.0
-    for items in zip(*(g.flat() for g in grids), strict=True):
-        for item in items:
-            if isinstance(item, ExcelError):
-                raise FormulaError(item)
-        total += flush(math.prod(float(i) if is_number(i) else 0.0 for i in items))
-    return total
+    if any(isinstance(a, RefGrid) and single_cell(a) is None for a in arrays):
+        raise FormulaError(VALUE)  # though blank cells of a larger range are 0
+    for grid in grids:
+        numbers([grid.with_edge() if isinstance(grid, WholeArray) else grid])  # raises its errors
+    if any(
+        isinstance(g, WholeArray) or (g.height, g.width) != (first.height, first.width)
+        for g in grids
+    ):
+        return sum_(elementwise(_product, *grids))
+    return naive_sum(map(_product, *(g.flat() for g in grids)))  # pyright: ignore[reportArgumentType]
 
 
 @function("ROUND", kind="scalar")
@@ -370,10 +405,10 @@ def sqrtpi(number: Scalar) -> float:
 
 def _paired_sum(first: Value, second: Value, combine: Callable[[float, float], float]) -> float:
     xs, ys = as_grid(first), as_grid(second)
-    if xs.height != ys.height or xs.width != ys.width:
+    if xs.total_rows != ys.total_rows or xs.total_cols != ys.total_cols:
         raise FormulaError(NA)
     total = 0.0
-    for x, y in zip(xs.flat(), ys.flat(), strict=True):
+    for x, y in zip(*aligned(xs, ys), strict=True):
         for item in (x, y):
             if isinstance(item, ExcelError):
                 raise FormulaError(item)

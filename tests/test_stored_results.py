@@ -6,6 +6,7 @@ from xml.etree import ElementTree
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.worksheet.formula import ArrayFormula
 
 from excel_mcp.operations import results
 from tests.conftest import ToolCall, lazily
@@ -122,3 +123,78 @@ async def test_a_large_sheet_edited_in_place_stores_no_results_yet(
     assert (await call("read_range", path="book.xlsx", sheet="S", range="B6"))["values"] == [
         [23750.5]
     ]
+
+
+async def test_array_formulas_keep_their_results(call: ToolCall, book: Path) -> None:
+    workbook = load_workbook(book)
+    sheet = workbook["S"]
+    for ref, area, formula in [
+        ("D1", "D1", "=SUM(A1:A2*B1:B2)"),
+        ("D2", "D2:D4", "=B1:B3*2"),
+        ("E1", "E1", '=IF(B2>3,"yes","no")'),
+        ("E2", "E2", "=1/(B3:B4)"),
+        ("E3", "E3", "=B2>3"),
+        ("F1", "F1:G2", "=A1:A2+1"),
+    ]:
+        sheet[ref] = ArrayFormula(area, formula)
+    workbook.save(book)
+
+    await _write(call, "A1", [[1, 3], [2, 4], [None, 0]])
+
+    stored = {ref: value for ref, value in _results(book).items() if ref[0] in "DEFG"}
+    assert stored == {
+        "D1": 11,
+        "D2": 6,
+        "D3": 8,
+        "D4": 0,
+        "E1": "yes",
+        "E2": "#DIV/0!",
+        "E3": True,
+        "F1": 2,
+        "F2": 3,
+        "G1": 2,
+        "G2": 3,
+    }
+
+
+async def test_results_of_array_formulas_over_several_cells(call: ToolCall, book: Path) -> None:
+    workbook = load_workbook(book)
+    sheet = workbook["S"]
+    for ref, area, formula in [
+        ("A1", "A1:B2", "=1/{1;0}"),
+        ("A4", "A4:B6", "={10;20}"),
+        ("A8", "A8:B9", "=SUM(ROW())"),
+        ("A11", "A11:B12", "=SUM(COLUMN())"),
+    ]:
+        sheet[ref] = ArrayFormula(area, formula)
+    sheet["G1"], sheet["G2"] = "=ISERROR(B2)", "=SUM(A1:B2)"
+    sheet["G3"], sheet["G4"] = "=ROWS(_xlfn.ANCHORARRAY(A4))", "=COLUMNS(_xlfn.ANCHORARRAY(A4))"
+    workbook.save(book)
+
+    await _write(call, "J9", [["x"]])
+
+    stored = _results(book)
+    assert [stored[ref] for ref in ("G1", "G2", "G3", "G4")] == [True, "#DIV/0!", 3, 2]
+    assert [_cell(book, ref).get("t") for ref in ("B2", "A6", "B6")] == ["e", "e", "e"]
+    assert {stored[ref] for ref in ("A8", "B8", "A9", "B9")} == {17}
+    assert {stored[ref] for ref in ("A11", "B11", "A12", "B12")} == {3}
+
+
+async def test_a_spill_over_a_whole_row_is_left_to_excel(call: ToolCall, book: Path) -> None:
+    await _write(call, "A1", [[5]], sheet="Other")
+    await _write(call, "D4", [["=Other!1:1+1"], ["=COLUMNS(D4#)"]])
+    assert not {"D4", "D5"} & set(_results(book))
+
+
+async def test_formulas_that_use_a_dropped_array_result_store_none(
+    call: ToolCall, book: Path
+) -> None:
+    workbook = load_workbook(book)
+    sheet = workbook["S"]
+    sheet["B1"] = ArrayFormula("B1:B3", "=Other!A:A+1")
+    sheet["C1"], sheet["C2"] = "=B2+10", "=SUM(B1:B3)"
+    workbook.save(book)
+
+    await _write(call, "A1", [[1], [3]], sheet="Other")
+
+    assert not {"B1", "B2", "C1", "C2"} & set(_results(book))

@@ -23,6 +23,8 @@ from excel_mcp.calc.values import (
     to_number,
     to_text,
 )
+from excel_mcp.calc.whole import WholeArray
+from excel_mcp.refs import MAX_COLUMN, MAX_ROW
 
 # Excel snaps the result of a final addition or subtraction to zero when it is only
 # rounding noise: =0.1+0.2-0.3 is 0, while =(0.1+0.2-0.3)*1 is 5.55E-17.
@@ -109,20 +111,21 @@ def _broadcast(function: Callable[..., Scalar], *values: Value) -> Value:
     height = max(grid.height for grid in grids)
     width = max(grid.width for grid in grids)
     check_array_size(height, width)
-    if any(
-        isinstance(g, RefGrid)
-        and (g.clipped_rows or g.clipped_cols)
-        and (g.height != height or g.width != width)
-        for g in grids
-    ):
-        raise UncalculableError("whole row or column reference combined with a different size")
-    rows: list[list[Value]] = []
-    for row in range(height):
-        out: list[Value] = []
-        for col in range(width):
-            out.append(function(*(_element(value, row, col) for value in values)))
-        rows.append(out)
-    return Grid(rows)
+    clipped = {(g.clipped_rows, g.clipped_cols) for g in grids if g.clipped}
+    if len(clipped) > 1 or (True, True) in clipped:
+        raise UncalculableError("whole rows combined with whole columns")
+    if clipped and any(isinstance(g, RefGrid) and g.sheets > 1 for g in grids):
+        raise UncalculableError("whole rows or columns of several sheets")
+
+    def result(row: int, col: int) -> Scalar:
+        return function(*(_element(value, row, col) for value in values))
+
+    rows: list[list[Value]] = [[result(row, col) for col in range(width)] for row in range(height)]
+    if not clipped or height == MAX_ROW or width == MAX_COLUMN:
+        return Grid(rows)
+    if clipped == {(True, False)}:
+        return WholeArray(rows, [result(height, col) for col in range(width)], columns=True)
+    return WholeArray(rows, [result(row, width) for row in range(height)], columns=False)
 
 
 _MISSING = ExcelError("missing")
@@ -131,11 +134,15 @@ _MISSING = ExcelError("missing")
 def _element(value: Value, row: int, col: int) -> Scalar:
     if not isinstance(value, Grid):
         return value
-    row = 0 if value.height == 1 else row
-    col = 0 if value.width == 1 else col
-    if row >= value.height or col >= value.width:
-        return _MISSING
-    return value.rows[row][col]  # pyright: ignore[reportReturnType]
+    if value.height == 1 and not value.clipped_rows:
+        row = 0
+    if value.width == 1 and not value.clipped_cols:
+        col = 0
+    if row < value.height and col < value.width:
+        return value.rows[row][col]  # pyright: ignore[reportReturnType]
+    if row < value.total_rows and col < value.total_cols:
+        return value.beyond(row, col)
+    return _MISSING
 
 
 def _arithmetic(

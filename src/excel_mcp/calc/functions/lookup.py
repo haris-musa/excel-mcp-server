@@ -21,6 +21,7 @@ from excel_mcp.calc.values import (
     to_int,
     to_number,
 )
+from excel_mcp.calc.whole import WholeArray
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW
 
 if TYPE_CHECKING:
@@ -31,21 +32,30 @@ def exact_extent(grid: Value, *, rows: bool = True, cols: bool = True) -> Grid:
     """A grid whose size, in the dimensions asked for, is that of the range it came from."""
     if not isinstance(grid, Grid):
         return Grid([[grid]])
-    if isinstance(grid, RefGrid) and ((rows and grid.clipped_rows) or (cols and grid.clipped_cols)):
+    if (rows and grid.clipped_rows) or (cols and grid.clipped_cols):
         raise UncalculableError("whole row or column reference where its size matters")
     return grid
 
 
-def vector(value: Value) -> list[Scalar]:
+def vector(value: Value) -> search.Line:
     grid = value if isinstance(value, Grid) else Grid([[value]])
-    if grid.height != 1 and grid.width != 1:
+    if grid.total_rows != 1 and grid.total_cols != 1:
         raise FormulaError(NA)
-    return grid.flat()  # pyright: ignore[reportReturnType]
+    return _first_line(grid, across=grid.total_rows == 1)
+
+
+def _first_line(grid: Grid, *, across: bool) -> search.Line:
+    """The first row of a grid, or its first column."""
+    if across:
+        after = grid.beyond(0, grid.width) if grid.clipped_cols else None
+        return search.Line(grid.rows[0], after, grid.total_cols)
+    after = grid.beyond(grid.height, 0) if grid.clipped_rows else None
+    return search.Line([row[0] for row in grid.rows], after, grid.total_rows)
 
 
 def _at(table: Grid, row: int, col: int) -> Scalar:
-    value = table.rows[row][col]
-    return 0.0 if value is None else value  # pyright: ignore[reportReturnType]
+    value = table.at(row, col)
+    return 0.0 if value is None else value
 
 
 def _table_lookup(
@@ -54,14 +64,14 @@ def _table_lookup(
     position = to_int(index)
     if position < 1:
         raise FormulaError(VALUE)
-    lines = table.rows[0] if by_row else [row[0] for row in table.rows]
     if position > (table.height if by_row else table.width):
         raise FormulaError(REF)
+    line = _first_line(table, across=by_row)
     key = search.lookup_key(lookup)
     if to_bool(approximate):
-        found = search.last_not_above(key, lines)  # pyright: ignore[reportArgumentType]
+        found = search.last_not_above(key, line.bisected_for(key))
     else:
-        found = search.exact(key, lines, wildcards=True)  # pyright: ignore[reportArgumentType]
+        found = search.exact(key, line.first_of_each(), wildcards=True)
     if found is None:
         raise FormulaError(NA)
     return _at(table, position - 1, found) if by_row else _at(table, found, position - 1)
@@ -92,13 +102,17 @@ def hlookup(lookup: Value, table: Value, row: Value, approximate: Value = True) 
 @function("MATCH")
 def match(lookup: Value, array: Value, kind: Value = 1) -> float:
     order = to_number(scalar(kind))
-    key, values = search.lookup_key(scalar(lookup)), vector(array)
+    key = search.lookup_key(scalar(lookup))
+    if not isinstance(array, Grid):
+        # Excel refuses a value typed in, but not an array of one, which is no longer told apart.
+        raise UncalculableError("MATCH in a single value")
+    line = vector(array)
     if order > 0:
-        found = search.last_not_above(key, values)
+        found = search.last_not_above(key, line.bisected_for(key))
     elif order < 0:
-        found = search.first_not_below(key, values)
+        found = search.first_not_below(key, line.bisected_for(key))
     else:
-        found = search.exact(key, values, wildcards=True)
+        found = search.exact(key, line.first_of_each(), wildcards=True)
     if found is None:
         raise FormulaError(NA)
     return float(found + 1)
@@ -108,22 +122,22 @@ def match(lookup: Value, array: Value, kind: Value = 1) -> float:
 def index(array: Value, row: Value = None, column: Value = ...) -> Value:  # pyright: ignore[reportArgumentType]
     grid = array if isinstance(array, Grid) else Grid([[array]])
     r, c = to_int(scalar(row)), 0 if column is ... else to_int(scalar(column))
-    if column is ... and grid.height > 1 and grid.width > 1:
+    if column is ... and grid.total_rows > 1 and grid.total_cols > 1:
         raise FormulaError(REF)
-    if column is ... and grid.height == 1:
+    if column is ... and grid.total_rows == 1:
         r, c = 0, r
     if r < 0 or c < 0:
         raise FormulaError(VALUE)
     reference = grid if isinstance(grid, RefGrid) else None
-    total_rows = reference.total_rows if reference else grid.height
-    total_cols = reference.total_cols if reference else grid.width
-    if r > total_rows or c > total_cols:
+    if r > grid.total_rows or c > grid.total_cols:
         raise FormulaError(REF)
-    blank_row: list[Scalar] = [None] * grid.width
-    rows_ = grid.rows if r == 0 else [grid.rows[r - 1] if r <= grid.height else blank_row]
-    picked: list[list[Value]] = [  # pyright: ignore[reportAssignmentType]
-        line if c == 0 else [line[c - 1] if c <= len(line) else None] for line in rows_
-    ]
+    if isinstance(grid, WholeArray) and not (r if grid.clipped_rows else c):
+        if (c if grid.clipped_rows else r) and len(grid.edge) > 1:
+            raise UncalculableError("a line of an array of whole rows or columns")
+        return grid
+    lines = range(grid.height) if r == 0 else [r - 1]
+    places = range(grid.width) if c == 0 else [c - 1]
+    picked: list[list[Value]] = [[grid.at(i, j) for j in places] for i in lines]
     if reference:
         top = reference.top + max(r - 1, 0)
         left = reference.left + max(c - 1, 0)
@@ -141,21 +155,22 @@ def index(array: Value, row: Value = None, column: Value = ...) -> Value:  # pyr
     return Grid(picked)
 
 
-def _x_position(
-    lookup: Scalar, values: list[Scalar], match_mode: int, search_mode: int
-) -> int | None:
+def _x_position(lookup: Scalar, line: search.Line, match_mode: int, search_mode: int) -> int | None:
     if match_mode not in (-1, 0, 1, 2) or search_mode not in (1, -1, 2, -2):
         raise FormulaError(VALUE)
     if abs(search_mode) == 2:
         if match_mode == 2:
             raise FormulaError(VALUE)
-        return search.bisect(lookup, values, nearest=match_mode, descending=search_mode == -2)
+        return search.bisect(lookup, line, nearest=match_mode, descending=search_mode == -2)
     reverse = search_mode == -1
+    values = line.first_of_each()
     if match_mode in (0, 2):
-        return search.exact(
+        found = search.exact(
             lookup, values, wildcards=match_mode == 2, from_end=reverse, blank_matches=True
         )
-    return search.nearest(lookup, values, match_mode, from_end=reverse)
+    else:
+        found = search.nearest(lookup, values, match_mode, from_end=reverse)
+    return len(line) - 1 if reverse and found == len(line.held) else found
 
 
 @function("XMATCH", array=(1,), omitted={1: VALUE, 3: 1})
@@ -183,36 +198,40 @@ def xlookup(
     for argument in (lookup, lookup_array, return_array):
         if isinstance(argument, ExcelError):
             raise FormulaError(argument)
-    keys = exact_extent(lookup_array)
-    results = exact_extent(return_array)
-    values = vector(keys)
-    by_row = keys.height == 1 and keys.width > 1
-    if (results.width if by_row else results.height) != len(values):
+    line = vector(lookup_array)
+    by_row = isinstance(lookup_array, Grid) and lookup_array.total_rows == 1 < len(line)
+    results = exact_extent(return_array, rows=by_row, cols=not by_row)
+    if (results.total_cols if by_row else results.total_rows) != len(line):
         raise FormulaError(VALUE)
     found = _x_position(
-        scalar(lookup), values, to_int(scalar(match_mode)), to_int(scalar(search_mode))
+        scalar(lookup), line, to_int(scalar(match_mode)), to_int(scalar(search_mode))
     )
     if found is None:
         if if_not_found is ... or if_not_found is None:
             raise FormulaError(NA)
         return if_not_found
     if by_row:
-        column = [line[found] for line in results.rows]
-        return Grid([[v] for v in column]) if len(column) > 1 else column[0]
-    line = list(results.rows[found])
-    return Grid([line]) if len(line) > 1 else line[0]
+        rows = [[results.at(row, found)] for row in range(results.height)]
+    else:
+        rows = [[results.at(found, col) for col in range(results.width)]]
+    searched_for_an_array = isinstance(lookup, Grid) and not isinstance(lookup, RefGrid)
+    if isinstance(results, RefGrid) and not searched_for_an_array:
+        top, left = results.top, results.left
+        top, left = (top, left + found) if by_row else (top + found, left)
+        return RefGrid(rows, top, left, 1, sheet=results.sheet)  # pyright: ignore[reportArgumentType]
+    return rows[0][0] if len(rows) == len(rows[0]) == 1 else Grid(rows)
 
 
-@function("ROWS")
+@function("ROWS", array=(0,))
 def rows(array: Value) -> float:
     grid = array if isinstance(array, Grid) else Grid([[array]])
-    return float(grid.total_rows if isinstance(grid, RefGrid) else grid.height)
+    return float(grid.total_rows)
 
 
-@function("COLUMNS")
+@function("COLUMNS", array=(0,))
 def columns(array: Value) -> float:
     grid = array if isinstance(array, Grid) else Grid([[array]])
-    return float(grid.total_cols if isinstance(grid, RefGrid) else grid.width)
+    return float(grid.total_cols)
 
 
 @function("LOOKUP", array=(1, 2), omitted={1: VALUE, 2: VALUE})
@@ -220,17 +239,17 @@ def lookup(value: Value, lookup_array: Value, result_vector: Value = None) -> Sc
     key = scalar(value)
     if isinstance(key, ExcelError):
         raise FormulaError(key)
-    keys = exact_extent(lookup_array)
+    keys = lookup_array if isinstance(lookup_array, Grid) else Grid([[lookup_array]])
     # A wide array is searched in its first row, any other in its first column. Without a result
     # vector, its last row or column holds the results.
-    wide = keys.width > keys.height
-    first = keys.rows[0] if wide else [row[0] for row in keys.rows]
-    found = search.last_not_above(search.lookup_key(key), first)
+    wide = keys.total_cols > keys.total_rows
+    searched = search.lookup_key(key)
+    found = search.last_not_above(searched, _first_line(keys, across=wide).bisected_for(searched))
     if found is None:
         raise FormulaError(NA)
     if result_vector is None:
-        return keys.rows[-1][found] if wide else keys.rows[found][-1]
-    results = vector(exact_extent(result_vector))
+        return keys.at(keys.height - 1, found) if wide else keys.at(found, keys.width - 1)
+    results = vector(result_vector)
     if found >= len(results):
         if isinstance(result_vector, RefGrid):
             raise UncalculableError("LOOKUP result past the end of its range")

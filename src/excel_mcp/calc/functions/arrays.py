@@ -3,7 +3,6 @@
 import math
 from typing import TYPE_CHECKING
 
-from excel_mcp.calc.functions.helpers import as_grid
 from excel_mcp.calc.functions.lookup import exact_extent
 from excel_mcp.calc.parser import Literal, Node, Ref
 from excel_mcp.calc.registry import function
@@ -272,7 +271,7 @@ def _kept(grid: Grid, counts: tuple[int | None, int | None], drop: bool) -> list
 
 @function("VSTACK", array=True, omitted=dict.fromkeys(range(255), VALUE))
 def vstack(*arrays: Value) -> Grid:
-    grids = [as_grid(a) for a in arrays]
+    grids = [exact_extent(a) for a in arrays]
     width = max(g.width for g in grids)
     check_array_size(sum(g.height for g in grids), width)
     pad: Scalar = ExcelError("#N/A")
@@ -281,7 +280,7 @@ def vstack(*arrays: Value) -> Grid:
 
 @function("HSTACK", array=True, omitted=dict.fromkeys(range(255), VALUE))
 def hstack(*arrays: Value) -> Grid:
-    grids = [as_grid(a) for a in arrays]
+    grids = [exact_extent(a) for a in arrays]
     height = max(g.height for g in grids)
     check_array_size(height, sum(g.width for g in grids))
     pad: Scalar = ExcelError("#N/A")
