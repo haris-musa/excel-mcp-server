@@ -321,7 +321,7 @@ def _operand(token: Token) -> Node:
 def parse_reference(text: str) -> Node:
     if text.upper().endswith("#REF!"):
         return ErrorLiteral(REF.code)
-    if len(ends := range_ends(text)) > 1:
+    if len(ends := range_ends(text)) > 1 and all(ends):
         return _spanned([parse_reference(end) for end in ends])
     if "[" in text:
         found = parse_structured(text)

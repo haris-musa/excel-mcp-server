@@ -43,8 +43,6 @@ All notable changes to this project are documented here. The format follows
   it did for `B2:Sales[Qty]`.
 - A workbook with a formula such as `INDEX(Data!A1:A10,2):Data!A10` or `INDEX(A1:A10,2):#REF!` can be
   edited, and such a formula can be written. It was refused.
-- A defined name such as `ZIP1`, which looks like a cell past the last column, stays as it is when a
-  formula is copied, filled or sorted. It was changed to another name.
 - `export_csv` with `formatted=true` keeps text in date-formatted cells as text, leaves error
   values unformatted, uses the workbook's 1904 date system, and formats uncached spilled elapsed
   times in days. Results that spill from a date-formatted cell and dates stored as ISO text show

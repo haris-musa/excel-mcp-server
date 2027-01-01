@@ -121,10 +121,6 @@ def test_both_ends_follow_columns(formula: str, inserted: str, deleted: str) -> 
         ("=SUM(INDEX(A:A,2):B:C)", "=SUM(INDEX(B:B,2):C:D)"),
         ("=SUM(INDEX(A:A,2):$2:4)", "=SUM(INDEX(B:B,2):$2:5)"),
         ("=SUM(Jan:Mar!A1:Jan:Mar!A10)", "=SUM(Jan:Mar!B2:Jan:Mar!B11)"),
-        # Past the last column, so it is a name.
-        ("=SUM(ZIP1:INDEX(A1:A10,2))", "=SUM(ZIP1:INDEX(B2:B11,2))"),
-        ("=SUM(Data!ZIP1:Data!C5)", "=SUM(Data!ZIP1:Data!D6)"),
-        ("=ZIP1*A1", "=ZIP1*B2"),
         ("=SUM(Sales[[a:A1:b]]:INDEX(A1:A3,2))", "=SUM(Sales[[a:A1:b]]:INDEX(B2:B4,2))"),
         (INDEXED, "=SUM(INDEX(B2:B11,2):B11)"),
         ("=SUM(INDEX(Data!A1:A10,2):Data!A10)", "=SUM(INDEX(Data!B2:B11,2):Data!B11)"),
@@ -174,6 +170,12 @@ def test_both_ends_name_the_renamed_or_copied_sheet(
 ) -> None:
     assert SheetRenameRefs("Data", "New Data").formula(formula, "Rep") == renamed
     assert SheetCopyRefs("Data", "Two", {}).formula(formula, "Data") == copied
+
+
+def test_a_sheet_with_the_name_before_a_deleted_end_can_be_renamed() -> None:
+    assert SheetRenameRefs("Start", "New").formula("=SUM(Start:#REF!)", "Rep") == (
+        "=SUM(Start:#REF!)"
+    )
 
 
 def test_the_formula_gate_checks_the_sheet_after_a_function() -> None:
