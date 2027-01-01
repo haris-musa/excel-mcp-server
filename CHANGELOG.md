@@ -18,6 +18,9 @@ All notable changes to this project are documented here. The format follows
 - A result longer than the 32,767 characters a cell can hold is an error as in Excel: `#VALUE!` for
   `SUBSTITUTE` with an `instance_num`, and `#CALC!` for `VALUETOTEXT` and `ARRAYTOTEXT`. The first two
   returned the long text, and `ARRAYTOTEXT` gave `#VALUE!` (#476 by @xujiantop-crypto).
+- Filling a date series now respects the workbook's date system (1900 or 1904): it refuses dates and
+  stop values earlier than `1900-01-01` (or `1904-01-01` in a 1904 workbook) instead of writing
+  negative serial numbers, and accepts `1904-01-01` as a starting date cell in 1904 workbooks.
 
 ## [2.6.7] - 2027-01-01
 
