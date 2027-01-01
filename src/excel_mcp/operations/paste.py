@@ -247,6 +247,8 @@ def _transposed_reference(
             moved.append(corner)
             continue
         column, row = column_index_from_string(letters.upper()), row_number(digits)
+        if row > MAX_ROW or column > MAX_COLUMN:  # a name
+            return reference
         new_row = destination[0] + column - origin[1]
         new_col = destination[1] + row - origin[0]
         if not (1 <= new_row <= MAX_ROW and 1 <= new_col <= MAX_COLUMN):

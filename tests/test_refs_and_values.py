@@ -237,3 +237,4 @@ def test_row_span_with_absurd_row_is_an_argument_error() -> None:
         with pytest.raises(InvalidArgumentError, match="outside the worksheet"):
             parse_span(span, "rows")
     assert parse_span("0" * 5000 + "3:0005", "rows") == (3, 5)
+    assert parse_span("\u0660" * 7 + "\u0663", "rows") == (3, 3)

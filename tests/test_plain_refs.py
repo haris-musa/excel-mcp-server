@@ -9,7 +9,7 @@ from openpyxl.utils import get_column_letter
 
 from excel_mcp import plain_refs
 from excel_mcp.calc import dynamic
-from excel_mcp.calc.parser import Name, parse
+from excel_mcp.calc.parser import Call, Name, parse
 from excel_mcp.calc.values import UncalculableError
 from excel_mcp.errors import InvalidFormulaError, UnsafeFormulaError
 from excel_mcp.formulas import check_formula, storable_formula
@@ -24,6 +24,14 @@ COLUMNS = ["A", "B", "C", "AA", "XFD", "ZZZ", "a", "Bc"]
 ROWS = [1, 2, 3, 4, 5, 6, 10, 100, 1048576, 1048577, 0]
 FUNCTIONS = ["SUM", "IF", "MAX", "LOG10", "ATAN2", "INDEX", "ROUND"]
 NAMES = ["Tax", "Q1_sales", "TRUE", "R1C1x", "Sheet1", "my.name"]
+
+
+@pytest.mark.parametrize("reference", ["A{}", "A1:A{}", "1:{}"])
+def test_formulas_with_a_row_number_of_thousands_of_digits_parse(reference: str) -> None:
+    zeros = reference.format("0" * 5000 + "5")
+    assert parse(f"=SUM({zeros})") == parse(f"=SUM({reference.format(5)})")
+    name = reference.format("9" * 5000)
+    assert parse(f"=SUM({name})") == Call("SUM", (Name(None, name),), prefixed=False)
 
 
 class Formulas:
