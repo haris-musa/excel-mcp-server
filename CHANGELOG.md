@@ -8,6 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Editing a workbook keeps charts whose graphic is wrapped in `mc:AlternateContent`. They disappeared
+  even after an edit on another sheet.
 - Splitting text into columns with `merge_delimiters` keeps an empty field in quotes (`a,"",b`) in its own
   column, as Excel does.
 - Transposing a formula with a name that looks like a cell past the edge of the sheet (`A12345678`) keeps the

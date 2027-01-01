@@ -21,10 +21,11 @@ from openpyxl.descriptors import Descriptor
 from openpyxl.drawing import effect, geometry, text
 from openpyxl.drawing.spreadsheet_drawing import SpreadsheetDrawing
 from openpyxl.reader import drawings
-from openpyxl.xml.constants import SHEET_DRAWING_NS
+from openpyxl.xml.constants import CHART_NS, DRAWING_NS, SHEET_DRAWING_NS
 from openpyxl.xml.functions import Element
 
 from excel_mcp.package.charts import set_part_name
+from excel_mcp.package.scan import MC_NS
 from excel_mcp.package.shape_names import name_of
 
 # openpyxl gives up a chart, or the whole drawing of a picture, that lacks one of the attributes
@@ -52,7 +53,11 @@ _MISTYPED = {
     text.PresetTextShape: ["prst"],
     text.TabStop: ["pos", "algn"],
 }
-_MODELED = ("graphicFrame", "pic")
+_FRAME = f"{{{SHEET_DRAWING_NS}}}graphicFrame"
+_PICTURE = f"{{{SHEET_DRAWING_NS}}}pic"
+_ALTERNATE = f"{{{MC_NS}}}AlternateContent"
+_GRAPHIC = f"{{{DRAWING_NS}}}graphic"
+_CHART = f"{{{DRAWING_NS}}}graphicData[@uri='{CHART_NS}']/{{{CHART_NS}}}chart"
 _inits = {kind: kind.__init__ for kind in _SCHEMA_DEFAULTS}
 _read_drawing = SpreadsheetDrawing.from_tree
 _get_rel = drawings.get_rel
@@ -67,11 +72,19 @@ _chart_frame = SpreadsheetDrawing._chart_frame
 def _read_charts_and_pictures(tree):
     """Read a drawing without its other shapes, which the package layer keeps. openpyxl drops
     them, but one it cannot read, such as a text box with tab stops, cost the sheet its charts."""
-    tree[:] = [
-        anchor
-        for anchor in tree
-        if any(anchor.find(f"{{{SHEET_DRAWING_NS}}}{kind}") is not None for kind in _MODELED)
-    ]
+    modeled = []
+    for anchor in tree:
+        frame = anchor.find(_FRAME)
+        if frame is not None:
+            # openpyxl needs the graphic directly in the frame. Read only one copy even
+            # when both the choice and the fallback show the chart.
+            for graphic in frame.iterfind(f"{_ALTERNATE}/{{{MC_NS}}}*/{_GRAPHIC}"):
+                if graphic.find(_CHART) is not None:
+                    frame.append(graphic)
+                    break
+        if frame is not None or anchor.find(_PICTURE) is not None:
+            modeled.append(anchor)
+    tree[:] = modeled
     return _read_drawing(tree)
 
 

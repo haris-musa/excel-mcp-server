@@ -12,6 +12,7 @@ from PIL import Image
 from excel_mcp.config import Limits, Settings
 from excel_mcp.server import create_server
 from tests.conftest import ToolCall
+from tests.package_builders import wrap_chart
 from tests.package_support import (
     assert_namespaces_declared,
     assert_package_is_consistent,
@@ -84,6 +85,21 @@ async def test_an_edit_of_another_sheet_leaves_charts_as_they_were(
             assert _with_related(after, now) == _with_related(before, was)
     assert_package_is_consistent(after)
     assert_namespaces_declared(after)
+
+
+async def test_a_chart_inside_alternate_content_survives_an_edit(
+    call: ToolCall, book: Path
+) -> None:
+    before = read_parts(book)
+    _change_part(book, _drawing(before, "Data"), wrap_chart)
+
+    await call("write_range", **BOOK, sheet="Input", at="A1", rows=[["y"]])
+    after = read_parts(book)
+    assert [_with_related(after, c) for c in _chart_parts(after, "Data")] == [
+        _with_related(before, c) for c in _chart_parts(before, "Data")
+    ]
+    await call("insert_rows_or_columns", **BOOK, sheet="Data", axis="rows", start=3, count=2)
+    assert "Data!$D$2:$D$7" in _references(read_parts(book), "Data")[0]
 
 
 async def test_references_of_labels_and_filtered_series_follow_an_insertion(
