@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A series filled from one cell with a stop ends at the edge of the sheet also when the stop is far past
+  it. A series that never reaches its stop, such as 0 multiplied by 2, no longer fills cells over with
+  the same value but says there is nothing to fill, and a step that is not a finite number is refused.
+
 ## [2.6.6] - 2026-12-30
 
 ### Security
