@@ -44,6 +44,9 @@ BLOCKED_FUNCTIONS = frozenset(
         "DETECTLANGUAGE",
         "COPILOT",
         "PY",
+        # Text files, also from the web
+        "IMPORTCSV",
+        "IMPORTTEXT",
         # Google Sheets network functions, for files opened there
         "IMPORTDATA",
         "IMPORTFEED",
@@ -184,13 +187,28 @@ def _check_token(token: Token, sheets: dict[str, str]) -> None:
     is_function = token.type == Token.FUNC and token.subtype == Token.OPEN
     if not (is_function or token.subtype == Token.RANGE):
         return
-    name = normalize_function_name(token.value)
-    if name in BLOCKED_FUNCTIONS:
-        raise UnsafeFormulaError(
-            f"Function {name} is not allowed because it can access the network or other programs."
-        )
+    _check_name(normalize_function_name(token.value))
+    for name in _passed_by_name(token.value):
+        _check_name(name)
+        _check_call(name, [], sheets)
     # The ":" of "INDEX(...):Sheet1!A3" starts the token.
     _check_qualifiers(_after_start(token.value.removeprefix(":"), sheets), sheets)
+
+
+def _check_name(name: str) -> None:
+    if name in BLOCKED_FUNCTIONS:
+        raise UnsafeFormulaError(
+            f"Function {name} is not allowed because it can access files, the network or other "
+            "programs."
+        )
+
+
+def _passed_by_name(reference: str) -> Iterator[str]:
+    """The functions a token passes to MAP and its relatives, such as ``@_xleta.SUM``."""
+    for part in reference.upper().split(":"):
+        _, passed, name = part.rpartition("_XLETA.")
+        if passed:
+            yield normalize_function_name(name.replace("_XLPM.", ""))
 
 
 def _after_start(reference: str, sheets: dict[str, str]) -> str:
@@ -225,7 +243,7 @@ def _call_arguments(tokens: list[Token], index: int) -> int | None:
     """Where the arguments of a call start, if the token at ``index`` names the function called.
 
     Names are only checked as calls when they are followed by "(" (the tokenizer reads
-    "=FILES (A1)" as a name and a parenthesis) or passed by name to MAP and its relatives.
+    "=FILES (A1)" as a name and a parenthesis).
     """
     token = tokens[index]
     if token.type == Token.FUNC and token.subtype == Token.OPEN:
@@ -235,9 +253,9 @@ def _call_arguments(tokens: list[Token], index: int) -> int | None:
     following = next(
         (i for i in range(index + 1, len(tokens)) if tokens[i].type != Token.WSPACE), None
     )
-    if following is not None and tokens[following].type == Token.PAREN:
-        return following + 1 if tokens[following].subtype == Token.OPEN else None
-    return index + 1 if token.value.upper().startswith("_XLETA.") else None
+    if following is None or tokens[following].type != Token.PAREN:
+        return None
+    return following + 1 if tokens[following].subtype == Token.OPEN else None
 
 
 def _check_call(name: str, arguments: list[Token], sheets: dict[str, str]) -> None:

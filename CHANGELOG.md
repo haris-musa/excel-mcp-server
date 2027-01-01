@@ -6,10 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.6.7] - 2027-01-01
+
+### Security
+
+- The formula check refuses `IMPORTCSV` and `IMPORTTEXT`, which newer versions of Excel use to load files,
+  also from the web, and every spelling of a blocked function that is passed by name, such as
+  `(_xleta.HYPERLINK)`. Only the plain spelling was refused (GHSA-p24x-m5h5-vxc8).
+
 ### Fixed
 
 - `BIN2DEC`, `OCT2DEC`, `HEX2DEC`, and `ERF.PRECISE` now accept only a single argument,
-  matching Excel's function signatures, and `REDUCE` and `SCAN` exactly three.
+  matching Excel's function signatures, and `REDUCE` and `SCAN` exactly three
+  (#471 by @xujiantop-crypto).
 - Editing or copying a sheet keeps pictures, shapes and charts in their original stacking order.
   New objects go on top and replacing a chart keeps its place, even across chart types.
   Copied slicers stay visible in Excel.
@@ -19,14 +28,15 @@ All notable changes to this project are documented here. The format follows
   and in a copied sheet it draws the data of the copy. Excel could not open some workbooks with such a
   copy: one whose chart has a text box, or draws data of another sheet.
 - Splitting text into columns with `merge_delimiters` keeps an empty field in quotes (`a,"",b`) in its own
-  column, as Excel does.
+  column, as Excel does (#462 by @zhaozhan110527-commits).
 - Transposing a formula with a name that looks like a cell past the edge of the sheet (`A12345678`) keeps the
-  name instead of refusing.
+  name instead of refusing (#462 by @zhaozhan110527-commits).
 - A row number of thousands of digits, in a span or in a formula of the workbook, no longer makes an edit
-  fail with an internal error.
+  fail with an internal error (#462 by @zhaozhan110527-commits).
 - A series filled from one cell with a stop ends at the edge of the sheet also when the stop is far past
   it. A series that never reaches its stop, such as 0 multiplied by 2, no longer fills cells over with
-  the same value but says there is nothing to fill, and a step that is not a finite number is refused.
+  the same value but says there is nothing to fill, and a step that is not a finite number is refused
+  (#461 by @zhaozhan110527-commits).
 - Formulas that calculate with whole columns or rows count the unused cells too, as Excel does:
   `=SUMPRODUCT(--(A:A=""))`, `=ROWS(A:A="")` and `=AVERAGE(--(A:A=4))` were calculated from the used
   part of the sheet only. Whole columns of two sheets with data of different lengths can be combined.
@@ -47,7 +57,7 @@ All notable changes to this project are documented here. The format follows
   `Start:A10`, `Sales[[#Headers],[Qty]]:B9` or `A1:B2:C3`, moves as in Excel when rows or columns are
   inserted or deleted, cells are copied, sorted or filled, and a sheet is renamed or copied. Often only
   one end moved, so the formula used the wrong cells without a warning. Shared formulas such as
-  `A1:INDEX(A1:A3,2)` are also read right.
+  `A1:INDEX(A1:A3,2)` are also read right (#466 by @agerescue).
 - `Data!A2:Data!A10` is calculated as `Data!A2:A10`. An edit replaced its saved result with `#REF!`, as
   it did for `B2:Sales[Qty]`.
 - A workbook with a formula such as `INDEX(Data!A1:A10,2):Data!A10` or `INDEX(A1:A10,2):#REF!` can be
@@ -56,7 +66,8 @@ All notable changes to this project are documented here. The format follows
   values unformatted, uses the workbook's 1904 date system, and formats uncached spilled elapsed
   times in days. Results that spill from a date-formatted cell and dates stored as ISO text show
   in the format of their own cell, and booleans in its text section. `copy_range` with
-  `paste="values"` also keeps text formula results in date-formatted cells as text.
+  `paste="values"` also keeps text formula results in date-formatted cells as text
+  (#469 by @kami-io).
 - `TEXT` and formatted exports add no second minus sign to a negative time whose format has a
   section for negative numbers, such as `h:mm;(h:mm)`.
 - `copy_range` with `paste="values"`, filters, `remove_duplicates`, PivotTables and slicers use the results
@@ -1557,7 +1568,8 @@ Ideas and fixes from these pull requests were reimplemented in this release: #78
 
 See the [GitHub releases](https://github.com/haris-musa/excel-mcp-server/releases).
 
-[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.6...HEAD
+[Unreleased]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.7...HEAD
+[2.6.7]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.6...v2.6.7
 [2.6.6]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.5...v2.6.6
 [2.6.5]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.4...v2.6.5
 [2.6.4]: https://github.com/haris-musa/excel-mcp-server/compare/v2.6.3...v2.6.4
