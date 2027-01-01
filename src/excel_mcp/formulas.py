@@ -69,6 +69,7 @@ BLOCKED_FUNCTIONS = frozenset(
 # Brackets and slashes make a link point into another workbook or file.
 _LINK_ESCAPES = re.compile(r"[\\[\]]|://")
 _FUNCTION_PREFIXES = ("_XLFN.", "_XLWS.", "_XLUDF.", "_XLETA.")
+_CELL_OR_ROW = re.compile(r"(?:\$?[A-Za-z]{1,3})?\$?[0-9]+")
 
 
 def normalize_function_name(token_value: str) -> str:
@@ -187,7 +188,8 @@ def _check_token(token: Token, sheets: dict[str, str]) -> None:
         raise UnsafeFormulaError(
             f"Function {name} is not allowed because it can access the network or other programs."
         )
-    _check_qualifiers(token.value, sheets)
+    # The ":" of "INDEX(...):Sheet1!A3" starts the token.
+    _check_qualifiers(token.value.removeprefix(":"), sheets)
 
 
 def _check_qualifiers(reference: str, sheets: dict[str, str]) -> None:
@@ -288,6 +290,37 @@ def split_top_level(text: str, separator: str) -> list[str]:
             start = index + 1
     parts.append(text[start:])
     return parts
+
+
+def sheet_ends(reference: str) -> list[tuple[str, str]]:
+    """The parts of a reference that each name their sheet, as the ``Sheet!`` and the cells:
+    two for ``Data!A2:Data!A10``, and one for ``Data!A2:A10``, ``A2:A10`` or ``S1:S3!A1``."""
+    if reference.count("!") < 2:
+        sheet, bang, cells = reference.rpartition("!")
+        return [(sheet + bang, cells)]
+    ends: list[str] = []
+    named = False
+    for part in split_top_level(reference, ":"):
+        names = not part.startswith("#") and len(split_top_level(part, "!")) > 1
+        if ends and not (named and names):
+            ends[-1] += f":{part}"
+        else:
+            ends.append(part)
+        named = named or names
+    split = [split_top_level(end, "!") for end in ends]
+    return [(f"{sheet}!", "!".join(cells)) if cells else ("", sheet) for sheet, *cells in split]
+
+
+def one_range(ends: list[tuple[str, str]]) -> str | None:
+    """The `sheet_ends` of ``Data!A2:Data!A10`` as one range, ``Data!A2:A10``; None for
+    anything else, such as a range from one sheet to another or between names: the ends of
+    ``Data!Top:Data!Low`` are not columns."""
+    if len(ends) != 2 or not all(_CELL_OR_ROW.fullmatch(cells) for _, cells in ends):
+        return None
+    (sheet, first), (other, last) = ends
+    if unquote(sheet[:-1]).casefold() != unquote(other[:-1]).casefold():
+        return None
+    return f"{sheet}{first}:{last}"
 
 
 def unquote(name: str) -> str:

@@ -5,7 +5,8 @@ moving the references, so a long formula filled over many cells costs its length
 cell. `SharedTranslator` takes the master apart once, into the text between its references and
 the references' relative rows and columns, so a cell costs only its references and a join.
 The result matches openpyxl's `Translator`, except that sheet-qualified defined names
-(e.g. ``Sheet1!Name``) preserve their sheet qualifier instead of silently dropping it.
+(e.g. ``Sheet1!Name``) preserve their sheet qualifier instead of silently dropping it, and
+that both ends move of ``Sheet1!A1:Sheet1!A9`` and ``A1:INDEX(...)``.
 """
 
 from functools import lru_cache
@@ -16,6 +17,7 @@ from openpyxl.formula.translate import Translator, TranslatorError
 from openpyxl.utils import column_index_from_string, coordinate_to_tuple, get_column_letter
 
 from excel_mcp.formula_tokens import FormulaTokenizer
+from excel_mcp.formulas import split_top_level
 
 Moving = tuple[bool, int]
 """A relative column (True) or row (False) of a reference, as its number."""
@@ -39,7 +41,11 @@ class SharedTranslator(Translator):
             items.append("=")
             for token in tokens:
                 if token.type == Token.OPERAND and token.subtype == Token.RANGE:
-                    self._split_range(token.value, items)
+                    self._split_ends(token.value, items)
+                elif token.type == Token.FUNC and ":" in token.value:
+                    head, colon, function = token.value.rpartition(":")
+                    self._split_ends(head, items)
+                    items.append(colon + function)
                 else:
                     items.append(token.value)
         # The text before each moving part and after the last: one more than there are parts.
@@ -57,6 +63,22 @@ class SharedTranslator(Translator):
         self._first_row = min((n for column, n in self._moving if not column), default=1)
         self._columns_at: int | None = None
         self._folded: tuple[list[str], list[int]] = ([], [])
+
+    def _split_ends(self, reference: str, items: list[str | Moving]) -> None:
+        """Split a reference that can name its sheet at both ends, ``Data!A2:Data!A10``."""
+        cells: list[str | Moving] = []
+        ends: list[tuple[str, str]] = []
+        if reference.count("!") > 1:
+            ends = [self.strip_ws_name(end) for end in split_top_level(reference, ":")]
+            joined = ":".join(end for _, end in ends)
+            if not self.COL_RANGE_RE.match(joined):  # Data!Top:Data!Low is between names.
+                self._split_range(joined, cells)
+        if cells.count(":") != len(ends) - 1:
+            self._split_range(reference, items)
+            return
+        sheets = iter([sheet for sheet, _ in ends])
+        items.append(next(sheets))
+        items.extend(f":{next(sheets)}" if item == ":" else item for item in cells)
 
     def _split_range(self, reference: str, items: list[str | Moving]) -> None:
         """Split a reference, preserving sheet qualifiers on defined names."""

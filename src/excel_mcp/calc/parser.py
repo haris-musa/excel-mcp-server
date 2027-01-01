@@ -9,6 +9,7 @@ from openpyxl.utils.cell import column_index_from_string
 
 from excel_mcp.calc.values import ERRORS, REF, UncalculableError, number_literal
 from excel_mcp.formula_tokens import FormulaTokenizer
+from excel_mcp.formulas import one_range, sheet_ends
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, row_number
 from excel_mcp.structured import StructuredRef, parse_structured
 
@@ -323,6 +324,11 @@ def parse_reference(text: str) -> Node:
         if found is None:
             raise UncalculableError("structured reference")
         return TableRef(found)
+    if len(ends := sheet_ends(text)) > 1:
+        joined = one_range(ends)
+        if joined is None:
+            raise UncalculableError("range between names or sheets")
+        text = joined
     qualifier, body = split_sheet(text)
     if "#" in body.replace("#REF!", ""):
         raise UncalculableError("structured reference")

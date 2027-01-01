@@ -15,6 +15,7 @@ from openpyxl.formula.tokenizer import Token
 from excel_mcp.calc.parser import MAX_FORMULA_LENGTH
 from excel_mcp.errors import LimitExceededError
 from excel_mcp.formula_tokens import FormulaTokenizer
+from excel_mcp.formulas import one_range, sheet_ends
 
 
 def within_limit(rewritten: str, formula: str) -> str:
@@ -39,12 +40,30 @@ class ReferenceRewriter(ABC):
         tokenizer = FormulaTokenizer(formula)
         for token in tokenizer.items:
             if token.subtype == Token.RANGE:
-                token.value = self.reference(token.value, host)
+                token.value = self._ends(token.value, host)
             elif token.type == Token.FUNC and token.subtype == Token.OPEN and ":" in token.value:
                 # A reference can start a range that ends in a function, as in "A1:INDEX(".
                 head, colon, function = token.value.rpartition(":")
-                token.value = self.reference(head, host) + colon + function
+                token.value = self._ends(head, host) + colon + function
         return tokenizer.render()
+
+    def _ends(self, text: str, host: str) -> str:
+        """`reference` for a range token, which can also be the end of a range that a function
+        starts (``:A10``) or name its sheet at both ends (``Data!A2:Data!A10``)."""
+        if text.startswith(":"):
+            end = text.lstrip(":")
+            return text.removesuffix(end) + self._ends(end, host)
+        ends = sheet_ends(text)
+        if len(ends) == 1:
+            return self.reference(text, host)
+        joined = one_range(ends)
+        if joined is None:
+            return ":".join(self.reference(sheet + cells, host) for sheet, cells in ends)
+        rewritten = self.reference(joined, host)
+        if rewritten == joined:
+            return text
+        sheet, cells = sheet_ends(rewritten)[0]
+        return ":".join(sheet + end for end in cells.split(":"))
 
     def operand(self, operand: str, host: str) -> str:
         """`formula` for text stored without the "=", as in names, rules and chart references."""
