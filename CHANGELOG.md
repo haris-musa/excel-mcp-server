@@ -69,6 +69,8 @@ All notable changes to this project are documented here. The format follows
   written and edited, and both ends follow inserted and deleted lines and a renamed or copied sheet.
 - The formulas that set the thresholds of a color scale, data bar or icon set name the new sheet after the sheet
   is renamed or copied.
+- `GROUPBY`, `PIVOTBY`, `PERCENTOF`, `TRIMRANGE`, `REGEXTEST`, `REGEXEXTRACT` and `REGEXREPLACE` are stored with
+  the prefix Excel expects. Without it, an Excel that has these functions shows `#NAME?`.
 
 ## [2.6.6] - 2026-12-30
 
