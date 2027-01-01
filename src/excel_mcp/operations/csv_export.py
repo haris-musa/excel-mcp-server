@@ -6,7 +6,6 @@ import io
 import re
 from typing import NamedTuple
 
-from openpyxl.styles.numbers import is_date_format
 from openpyxl.utils.datetime import WINDOWS_EPOCH, to_excel
 
 from excel_mcp.calc.dateparts import date_system
@@ -132,14 +131,11 @@ def _field(
     if value is None:
         return ""
     if isinstance(value, bool):
-        return "TRUE" if value else "FALSE"
+        value = "TRUE" if value else "FALSE"  # which a format shows as it shows text
     if isinstance(value, str):
-        if not is_error and number_format:
-            if is_date and (date := _shown_date(value, number_format, epoch)) is not None:
-                return _escaped(date, escape_formulas)
-            shown = _shown_text(value, number_format)
-        else:
-            shown = value
+        if number_format and is_date:
+            return _escaped(_shown_date(value, number_format, epoch), escape_formulas)
+        shown = _shown_text(value, number_format) if number_format and not is_error else value
         return "'" + shown if escape_formulas and shown.startswith(FORMULA_STARTS) else shown
     if number_format:
         number = float(value)
@@ -164,16 +160,14 @@ def _shown_text(text: str, number_format: str) -> str:
         return text
 
 
-def _shown_date(text: str, number_format: str, epoch: dt.datetime) -> str | None:
-    """A date or time read as ISO text, formatted; None if the format is not a date format."""
-    if not is_date_format(number_format):
-        return None
-    for parse in (dt.datetime.fromisoformat, dt.time.fromisoformat):
-        try:
-            return _shown(to_excel(parse(text), epoch), number_format)
-        except ValueError:
-            continue
-    return None
+def _shown_date(text: str, number_format: str, epoch: dt.datetime) -> str:
+    """A date or time read as ISO text, formatted. A format for plain numbers, which a cell that
+    an array formula spills into can have, shows its serial number."""
+    try:
+        moment = dt.datetime.fromisoformat(text)
+    except ValueError:
+        moment = dt.time.fromisoformat(text)
+    return _shown(to_excel(moment, epoch), number_format)
 
 
 def _shown(number: float, number_format: str) -> str:

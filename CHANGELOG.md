@@ -36,8 +36,11 @@ All notable changes to this project are documented here. The format follows
   in it stand for the whole range.
 - `export_csv` with `formatted=true` keeps text in date-formatted cells as text, leaves error
   values unformatted, uses the workbook's 1904 date system, and formats uncached spilled elapsed
-  times in days. `copy_range` with `paste="values"` also keeps text formula results in
-  date-formatted cells as text.
+  times in days. Results that spill from a date-formatted cell and dates stored as ISO text show
+  in the format of their own cell, and booleans in its text section. `copy_range` with
+  `paste="values"` also keeps text formula results in date-formatted cells as text.
+- `TEXT` and formatted exports add no second minus sign to a negative time whose format has a
+  section for negative numbers, such as `h:mm;(h:mm)`.
 
 ## [2.6.6] - 2026-12-30
 

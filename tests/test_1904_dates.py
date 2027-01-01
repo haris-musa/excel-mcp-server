@@ -68,6 +68,10 @@ def data(path: Path, sheet: str = "Data") -> Worksheet:
         ('=TEXT(2957004,"yyyy-mm-dd")', "#VALUE!"),
         ('=TEXT(-1.5,"yyyy-mm-dd hh:mm")', "-1904-01-02 12:00"),
         ('=TEXT(-0.25,"h:mm")', "-6:00"),
+        # A section for negative numbers shows only the sign in its own text.
+        ('=TEXT(-0.25,"h:mm;h:mm")', "6:00"),
+        ('=TEXT(-0.25,"h:mm;[Red](h:mm)")', "(6:00)"),
+        ('=TEXT(-0.25,"[>=0]0;[<0]h:mm;0")', "6:00"),
     ],
 )
 async def test_formulas(call: ToolCall, book: Path, formula: str, expected: Any) -> None:
@@ -236,6 +240,9 @@ async def test_export_csv_formatted_uses_the_1904_date_system(
         (-1.5, "yyyy-mm-dd hh:mm", "-1904-01-02 12:00", "'-1904-01-02 12:00"),
         (60, "yyyy-mm-dd", "1904-03-01", "1904-03-01"),
         (-1, "yyyy-mm-dd;0.00", "1.00", "1.00"),
+        (-0.5, "h:mm;h:mm", "12:00", "12:00"),
+        (-0.5, "h:mm;[Red]-h:mm", "-12:00", "'-12:00"),
+        (-0.5, "[h]:mm;[Red]([h]:mm)", "(12:00)", "(12:00)"),
     ]
     for row_index, (serial, fmt, _, _) in enumerate(rows, start=1):
         sheet.cell(row_index, 1, serial).number_format = fmt

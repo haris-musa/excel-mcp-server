@@ -56,10 +56,8 @@ def read_calculated(
     window = str(cells.read_window(ref, used_range))
     with workspace.stream(path, data_only=True) as stored:
         stored_sheet = get_streamed_sheet(stored, sheet)
-        data = cells.read_range(stored_sheet, window, max_cells)
+        data = cells.read_range(stored_sheet, window, max_cells, errors, dates)
         area = parse_range(data.range)
-        if errors is not None or dates is not None:
-            _collect_stored_kinds(stored_sheet, area, errors, dates)
     if binary:  # every formula cell of an .xlsb file holds a result
         return data
     with workspace.stream(path) as formulas:
@@ -173,25 +171,6 @@ def _without_result(
             if value is not None:
                 wanted.discard((row_number, col_number))
     return sorted(wanted)
-
-
-def _collect_stored_kinds(
-    sheet: ReadOnlyWorksheet,
-    area: CellRange,
-    errors: set[str] | None,
-    dates: set[str] | None,
-) -> None:
-    rows = sheet.iter_rows(
-        min_row=area.min_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
-    )
-    for row_number, row in enumerate(rows, start=area.min_row):
-        for col_number, cell in enumerate(row, start=area.min_col):
-            if cell.value is None:
-                continue
-            if errors is not None and cell.data_type == "e":
-                errors.add(cell_name(row_number, col_number))
-            elif dates is not None and cell.data_type == "d":
-                dates.add(cell_name(row_number, col_number))
 
 
 def _stored(data: RangeData, area: CellRange, row: int, col: int) -> CellValue:
