@@ -1,7 +1,7 @@
 """The cells a reference in a formula names, as in ``Data!$A$1:B5``."""
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
 
@@ -28,7 +28,7 @@ class ReferenceEnd:
             row is not None and not 1 <= row <= MAX_ROW
         ):
             return None
-        return replace(self, column=column, row=row)
+        return ReferenceEnd(column, self.column_fixed, row, self.row_fixed)
 
     def text(self) -> str:
         column = ""

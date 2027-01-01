@@ -69,7 +69,7 @@ BLOCKED_FUNCTIONS = frozenset(
 
 # Brackets and slashes make a link point into another workbook or file.
 _LINK_ESCAPES = re.compile(r"[\\[\]]|://")
-_RANGE_START = re.compile(rf"\$?{COLUMN}\$?{ROW}|[^\W\d][\w.]*")
+_RANGE_START = re.compile(rf"(?!(?i:true|false)\Z)(?:\$?{COLUMN}\$?{ROW}|[^\W\d][\w.]*)")
 _FUNCTION_PREFIXES = ("_XLFN.", "_XLWS.", "_XLUDF.", "_XLETA.")
 
 
@@ -197,7 +197,7 @@ def _after_start(reference: str, sheets: dict[str, str]) -> str:
     """What follows the cells and names a range starts at: ``Data!A10`` of ``A2:Data!A10``.
 
     Anything else before a ":" has to be a sheet: Excel reads ``5:Data!A1`` as a link to
-    another workbook.
+    another workbook, and cannot open a file with ``TRUE:Data!A1``.
     """
     start, colon, rest = reference.partition(":")
     while colon and _RANGE_START.fullmatch(start) and start.casefold() not in sheets:

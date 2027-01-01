@@ -316,6 +316,8 @@ def test_a_range_can_start_at_a_cell_or_name_and_end_on_a_sheet(formula: str) ->
         "cmd|x",
         "Missing!A1:Start", "Start:[1]Sheet1!A1", "", "Start:", "@Start", "a?b",
         "WEBSERVICE", "webservice", "PY", "DDE", "A1:CALL", "WEBSERVICE:Start",
+        # Excel cannot open a file with TRUE:Sheet1!A1.
+        "TRUE", "False", "A1:true",
         "_xlfn.WEBSERVICE", "_xleta.WEBSERVICE", "_xleta.FILES", "_xlfn.SUM",
     ],
 )  # fmt: skip

@@ -287,6 +287,7 @@ async def test_a_range_with_its_sheet_at_both_ends_is_calculated(
         "=SUM(Data!Top:Data!Low)": None,
         "=SUM(Data!A2:Sales[Qty])": None,
         "=SUM(Data!A2:Rep!A10)": None,
+        "=SUM(Start:Data!A10)": None,
     }
     rows = [[formula] for formula in results]
     await call("write_range", path="book.xlsx", sheet="Rep", at="B1", rows=rows)

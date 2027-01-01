@@ -67,8 +67,6 @@ All notable changes to this project are documented here. The format follows
   last row or column it became a name, and above the first row the call failed with an internal error.
 - A formula with a range from a cell or a name to a sheet, such as `A2:Data!A10` or `Start:Data!A10`, can be
   written and edited, and both ends follow inserted and deleted lines and a renamed or copied sheet.
-- Each cell of a conditional format or data validation whose formula uses a range (`=SUM(A3:A12)>1`) keeps the
-  right range when several rows or columns are deleted inside it.
 - The formulas that set the thresholds of a color scale, data bar or icon set name the new sheet after the sheet
   is renamed or copied.
 

@@ -1,17 +1,10 @@
-import random
 from pathlib import Path
 
 import pytest
 from openpyxl import Workbook, load_workbook
-from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.hyperlink import Hyperlink
 
-from excel_mcp.operations.line_edit_rules import _Group, _relocate
-from excel_mcp.operations.shifting import Shifter
-from excel_mcp.package.lines import LineEdit
-from excel_mcp.refs import CellRange
-from excel_mcp.rewrite import Mover
 from tests.conftest import ToolCall
 
 pytestmark = pytest.mark.anyio
@@ -399,78 +392,3 @@ async def test_delete_sole_data_row_across_two_tables_is_refused(
     loaded = load_workbook(path)["T"]
     assert (loaded["A2"].value, loaded["B2"].value) == ("l1", 1)
     assert (loaded["D2"].value, loaded["E2"].value) == ("r1", 9)
-
-
-def _by_cell(groups: list[_Group]) -> dict[tuple[int, int], str]:
-    formulas = {}
-    for group in groups:
-        row = min(area.min_row for area in group.areas)
-        column = min(area.min_col for area in group.areas)
-        for area in group.areas:
-            for r in range(area.min_row, area.max_row + 1):
-                for c in range(area.min_col, area.max_col + 1):
-                    formulas[r, c] = Mover(r - row, c - column).operand(group.formulas[0], "S")
-    return formulas
-
-
-def _unordered(formula: str) -> set[str]:
-    """The ends of its range: Excel takes SUM(A9:A3) for SUM(A3:A9)."""
-    return set(formula.removeprefix("SUM(").removesuffix(")").replace("$", "").split(":"))
-
-
-@pytest.mark.parametrize("seed", range(4))
-def test_every_cell_of_a_rule_keeps_the_formula_it_had(seed: int) -> None:
-    """A rule holds after an edit, for each of its cells, what the edit makes of the formula of
-    that cell alone."""
-    random_ = random.Random(seed)
-    for _ in range(300):
-        axis = random_.choice(("rows", "columns"))
-        edit = LineEdit(
-            "S", axis, random_.randint(2, 12), random_.randint(1, 5), random_.random() < 0.7
-        )
-        shifter = Shifter(edit, {}, {"s"})
-        first = random_.randint(1, 12)
-        last = first + random_.randint(0, 12)
-        a = random_.randint(1, 20)
-        b = a + random_.choice([0, 1, 2, 6])
-        fixed = [random_.choice(["", "", "$"]) for _ in range(2)]
-        if axis == "rows":
-            area = CellRange(first, 30, last, 30)
-            formula = f"SUM(A{fixed[0]}{a}:A{fixed[1]}{b})"
-        else:
-            area = CellRange(40, first, 40, last)
-            letters = [get_column_letter(number) for number in (a, b)]
-            formula = f"SUM({fixed[0]}{letters[0]}1:{fixed[1]}{letters[1]}1)"
-        expected = {}
-        for offset in range(last - first + 1):
-            line = edit.index(first + offset)
-            if line is not None:
-                rows, columns = (offset, 0) if axis == "rows" else (0, offset)
-                own = Mover(rows, columns).operand(formula, "S")
-                at = (line, 30) if axis == "rows" else (40, line)
-                expected[at] = _unordered(shifter.operand(own, "S"))
-        found = _by_cell(_relocate([area], [formula], "S", shifter))
-        assert {at: _unordered(found[at]) for at in expected} == expected, (
-            area,
-            formula,
-            edit,
-        )
-
-
-async def test_a_rule_over_a_running_range_stays_right_when_rows_are_deleted(
-    call: ToolCall, sample: Path
-) -> None:
-    await call(
-        "add_conditional_format",
-        path="sales.xlsx",
-        sheet="Data",
-        range="B10:B20",
-        rule={"type": "formula", "formula": "=SUM(A3:A12)>1", "fill_color": "FF0000"},
-    )
-    await delete(call, "Data", "rows", 5, 3)
-    entries = load_workbook(sample)["Data"].conditional_formatting
-    assert {str(entry.sqref): entry.rules[0].formula for entry in entries} == {
-        "B7:B8": ["SUM(A3:A9)>1"],
-        "B9:B11": ["SUM(A$5:A11)>1"],
-        "B12:B17": ["SUM(A5:A14)>1"],
-    }

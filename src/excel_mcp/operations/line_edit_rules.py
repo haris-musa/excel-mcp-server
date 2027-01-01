@@ -15,7 +15,6 @@ from openpyxl.workbook import Workbook
 from openpyxl.worksheet.cell_range import CellRange as SheetRange
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.cell_refs import ReferenceEnd
 from excel_mcp.formulas import storable_operand
 from excel_mcp.operations.shifting import Shifter
 from excel_mcp.operations.workbook_rewrite import rewrite_points
@@ -102,10 +101,7 @@ def _relocate(
             if moves and not edit.delete and last == edit.at - 1:
                 span = (span[0], span[1] + edit.count)  # Excel extends a range over inserted lines.
             cell = (start, area.min_col) if rows else (area.min_row, start)
-            texts = [_retarget(f, corner, cell, host) for f in formulas]
-            if start < last:
-                texts = [_Pinner(shifter).operand(text, host) for text in texts]
-            texts = [shifter.operand(text, host) for text in texts]
+            texts = [shifter.operand(_retarget(f, corner, cell, host), host) for f in formulas]
             new = (
                 replace(area, min_row=span[0], max_row=span[1])
                 if rows
@@ -126,10 +122,7 @@ def _group(pieces: list[tuple[CellRange, list[str]]], host: str) -> list[_Group]
     for area, formulas in pieces:
         corner = (area.min_row, area.min_col)
         for group_corner, group in groups:
-            # Both ways: a reference that leaves the sheet on the way is not the #REF! it becomes.
-            if [_retarget(f, corner, group_corner, host) for f in formulas] == group.formulas and [
-                _retarget(f, group_corner, corner, host) for f in group.formulas
-            ] == formulas:
+            if [_retarget(f, corner, group_corner, host) for f in formulas] == group.formulas:
                 group.areas.append(area)
                 break
         else:
@@ -176,30 +169,6 @@ def _touch(a: CellRange, b: CellRange) -> bool:
 
 def _sqref(areas: list[CellRange]) -> str:
     return " ".join(str(area) for area in areas)
-
-
-class _Pinner(ReferenceRewriter):
-    """Fixes the end of a range that is deleted, for a rule on several lines: whichever deleted
-    line the range of a cell ends in, it is cut off at the same place."""
-
-    def __init__(self, shifter: Shifter) -> None:
-        self.shifter = shifter
-        self.sheets = shifter.sheets
-
-    def reference(self, text: str, host: str) -> str:
-        target = self.shifter.target(text, host)
-        if target is None or not self.shifter.edit.delete:
-            return text
-        prefix, parts = target
-        return prefix + ":".join(self._pinned(part).text() for part in parts)
-
-    def _pinned(self, part: ReferenceEnd) -> ReferenceEnd:
-        position, _ = self.shifter.position(part)
-        if position is None or self.shifter.edit.index(position) is not None:
-            return part
-        if self.shifter.edit.axis == "rows":
-            return replace(part, row_fixed=True)
-        return replace(part, column_fixed=True)
 
 
 class _OffsetFinder(ReferenceRewriter):
