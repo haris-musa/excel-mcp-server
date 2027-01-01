@@ -2,9 +2,10 @@
 
 import math
 import statistics
+from collections.abc import Callable
 
-from excel_mcp.calc.functions.helpers import array_numbers, numbers
-from excel_mcp.calc.functions.math import naive_sum
+from excel_mcp.calc.functions.helpers import array_numbers, numbers, selected_numbers
+from excel_mcp.calc.functions.math import naive_sum, sum_and_count
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
     DIV0,
@@ -17,17 +18,22 @@ from excel_mcp.calc.values import (
     RefGrid,
     UncalculableError,
     Value,
+    check_array_size,
     is_number,
     parse_number,
     scalar,
     to_int,
     to_number,
 )
+from excel_mcp.calc.whole import WholeArray
 
 
 @function("AVERAGE")
 def average(*args: Value) -> float:
-    return mean(numbers(args))
+    total, count = sum_and_count(args)
+    if not count:
+        raise FormulaError(DIV0)
+    return total / count
 
 
 def mean(values: list[float]) -> float:
@@ -41,7 +47,7 @@ def count(*args: Value) -> float:
     total = 0
     for arg in args:
         if isinstance(arg, Grid):
-            total += sum(is_number(v) for v in arg.flat())
+            total += _count(arg, is_number)
         elif arg is None or is_number(arg) or isinstance(arg, bool):  # None was left out
             total += 1
         elif isinstance(arg, str):
@@ -53,8 +59,15 @@ def count(*args: Value) -> float:
 def counta(*args: Value) -> float:
     total = 0
     for arg in args:
-        total += sum(v is not None for v in arg.flat()) if isinstance(arg, Grid) else 1
+        total += _count(arg, lambda v: v is not None) if isinstance(arg, Grid) else 1
     return float(total)
+
+
+def _count(grid: Grid, counts: Callable[[Value], bool]) -> int:
+    total = sum(map(counts, grid.flat()))
+    if isinstance(grid, WholeArray):
+        total += sum(map(counts, grid.edge)) * grid.unheld
+    return total
 
 
 @function("COUNTBLANK")
@@ -199,9 +212,13 @@ def small(array: Value, k: Value) -> float:
 
 
 def _kth(array: Value, k: Value, reverse: bool) -> float:
-    values = sorted(array_numbers(array), reverse=reverse)
     rank = to_number(scalar(k))
     position = math.ceil(rank)
+    values = array_numbers(array)
+    if isinstance(array, WholeArray):
+        check_array_size(position, len(array.edge))
+        values += selected_numbers(array.edge) * min(max(position, 1), array.unheld)
+    values.sort(reverse=reverse)
     if rank < 1 or position > len(values):
         raise FormulaError(NUM)
     return values[position - 1]

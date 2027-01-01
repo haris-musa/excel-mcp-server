@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from excel_mcp.calc.functions.lookup import exact_extent
 from excel_mcp.calc.parser import MAX_NESTING, Call, Literal, Name, Node, size
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
@@ -75,7 +76,7 @@ def _grid(engine: "Engine", node: Node) -> Grid:
     value = engine.eval(node, True)
     if isinstance(value, ExcelError):
         raise FormulaError(value)
-    return value if isinstance(value, Grid) else Grid([[value]])
+    return exact_extent(value)
 
 
 @function("LAMBDA", kind="lazy")

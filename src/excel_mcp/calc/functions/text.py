@@ -14,6 +14,7 @@ from excel_mcp.calc.values import (
     VALUE,
     FormulaError,
     Scalar,
+    UncalculableError,
     Value,
     parse_number,
     plain_number,
@@ -22,6 +23,7 @@ from excel_mcp.calc.values import (
     to_number,
     to_text,
 )
+from excel_mcp.calc.whole import WholeArray
 from excel_mcp.calc.wildcard import Wildcard
 from excel_mcp.digits import ascii_digits
 
@@ -102,6 +104,8 @@ def textjoin(delimiter: Value, ignore_empty: Value, *args: Value) -> str:
     # Excel takes several delimiters in turn, starting again after the last one.
     separators = [to_text(v) for v in exact_extent(delimiter).flat()]
     skip = to_bool(ignore_empty)
+    if not skip and any(isinstance(arg, WholeArray) for arg in args):
+        raise UncalculableError("TEXTJOIN with the empty values of whole rows or columns")
     items = [i for i in (to_text(v) for v in flat(args)) if i or not skip]
     pieces = [piece for pair in zip(items, cycle(separators), strict=False) for piece in pair]
     return _joined("", pieces[:-1])

@@ -6,6 +6,7 @@ from xml.etree import ElementTree
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.worksheet.formula import ArrayFormula
 
 from excel_mcp.operations import results
 from tests.conftest import ToolCall, lazily
@@ -122,3 +123,35 @@ async def test_a_large_sheet_edited_in_place_stores_no_results_yet(
     assert (await call("read_range", path="book.xlsx", sheet="S", range="B6"))["values"] == [
         [23750.5]
     ]
+
+
+async def test_array_formulas_keep_their_results(call: ToolCall, book: Path) -> None:
+    workbook = load_workbook(book)
+    sheet = workbook["S"]
+    for ref, area, formula in [
+        ("D1", "D1", "=SUM(A1:A2*B1:B2)"),
+        ("D2", "D2:D4", "=B1:B3*2"),
+        ("E1", "E1", '=IF(B2>3,"yes","no")'),
+        ("E2", "E2", "=1/(B3:B4)"),
+        ("E3", "E3", "=B2>3"),
+        ("F1", "F1:G2", "=A1:A2+1"),
+    ]:
+        sheet[ref] = ArrayFormula(area, formula)
+    workbook.save(book)
+
+    await _write(call, "A1", [[1, 3], [2, 4], [None, 0]])
+
+    stored = {ref: value for ref, value in _results(book).items() if ref[0] in "DEFG"}
+    assert stored == {
+        "D1": 11,
+        "D2": 6,
+        "D3": 8,
+        "D4": 0,
+        "E1": "yes",
+        "E2": "#DIV/0!",
+        "E3": True,
+        "F1": 2,
+        "F2": 3,
+        "G1": 2,
+        "G2": 3,
+    }

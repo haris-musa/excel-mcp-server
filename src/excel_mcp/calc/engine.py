@@ -65,6 +65,7 @@ from excel_mcp.calc.values import (
     Value,
     scalar,
 )
+from excel_mcp.calc.whole import readable, without_blanks
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.lazy_workbook import cell_count, extent
 from excel_mcp.refs import parse_range
@@ -270,8 +271,7 @@ class Engine:
                     value = error.error
         finally:
             self.here = outer
-        rows = value.rows if isinstance(value, Grid) else [[value]]
-        return Grid([[0 if item is None else item for item in line] for line in rows])
+        return without_blanks(value if isinstance(value, Grid) else Grid([[value]]))
 
     def evaluate_formula(self, sheet: Worksheet, row: int, col: int, formula: str) -> Scalar:
         """The value of a formula as if it were written in this cell, which it does not replace."""
@@ -368,15 +368,15 @@ class Engine:
         """Excel's implicit intersection of a range with the formula's own cell."""
         if not isinstance(value, RefGrid):
             return value
-        if value.height == 1 and value.width == 1:
+        if value.total_rows == 1 and value.total_cols == 1:
             return value.rows[0][0]
         if value.sheets > 1:
             raise UncalculableError("3-D reference in a single-value position")
         row = self.here.row - value.top
         col = self.here.col - value.left
-        if value.width == 1:
+        if value.total_cols == 1:
             col = 0
-        if value.height == 1:
+        if value.total_rows == 1:
             row = 0
         # A whole row or column stops at the last used cell; beyond it the cells are blank.
         rows_in = 0 <= row < value.height
@@ -578,6 +578,7 @@ class Engine:
         )
 
     def run(self, spec: Function, values: list[Value]) -> Value:
+        values = [readable(spec.name, value) for value in values]
         if spec.cost is not None:
             self.charge(spec.cost(*values))
         if spec.kind == "eager":
@@ -595,7 +596,7 @@ class Engine:
 
         Every call goes through ``others``, the function's other arguments, so it counts them.
         """
-        if isinstance(array, RefGrid) and (array.clipped_rows or array.clipped_cols):
+        if isinstance(array, Grid) and (array.clipped_rows or array.clipped_cols):
             raise UncalculableError("whole row or column where a single value is expected")
         # A text criterion or search key can be compared with every cell of a range.
         # For COUNTIFS and friends that includes criteria that aren't being lifted.
@@ -657,9 +658,7 @@ def _lifted(name: str, values: list[Value]) -> int | None:
 
 
 def _is_array(value: Value) -> bool:
-    if isinstance(value, RefGrid):
-        return value.total_rows * value.total_cols > 1
-    return cells(value) > 1
+    return isinstance(value, Grid) and value.total_rows * value.total_cols > 1
 
 
 def _cell_of(grid: RefGrid, row: int, col: int) -> Scalar:

@@ -18,6 +18,14 @@ All notable changes to this project are documented here. The format follows
   it. A series that never reaches its stop, such as 0 multiplied by 2, no longer fills cells over with
   the same value but says there is nothing to fill, and a step that is not a finite number is refused.
 
+- Formulas that calculate with whole columns or rows count the unused cells too, as Excel does:
+  `=SUMPRODUCT(--(A:A=""))`, `=ROWS(A:A="")` and `=AVERAGE(--(A:A=4))` were calculated from the used
+  part of the sheet only. Whole columns of two sheets with data of different lengths can be combined.
+- Lookups in whole columns, such as `=XLOOKUP(E1,A:A,B:B)`, `=LOOKUP(2,1/(A:A<>""),B:B)` and
+  `=XLOOKUP(1,(A:A=E1)*(B:B=F1),C:C)`, are calculated instead of left out.
+- Array formulas entered with Ctrl+Shift+Enter keep their stored results when the workbook is edited, so
+  previews and Protected View show them, and a single row or column fills a larger range as in Excel.
+
 ## [2.6.6] - 2026-12-30
 
 ### Security

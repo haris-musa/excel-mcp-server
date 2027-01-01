@@ -66,6 +66,19 @@ def as_grid(value: Value) -> Grid:
     return value if isinstance(value, Grid) else Grid([[value]])
 
 
+def aligned(first: Value, second: Value) -> tuple[list[Value], list[Value]]:
+    """The values of two arrays of one size; whole columns are read down to the same row."""
+    grids = as_grid(first), as_grid(second)
+    height, width = max(g.height for g in grids), max(g.width for g in grids)
+    left, right = (
+        [grid.at(row, col) for row in range(height) for col in range(width)]
+        if grid.clipped_rows or grid.clipped_cols
+        else grid.flat()
+        for grid in grids
+    )
+    return left, right  # pyright: ignore[reportReturnType]
+
+
 def numeric_matrix(value: Value) -> list[list[float]]:
     grid = as_grid(value)
     if not all(is_number(v) for v in grid.flat()):
@@ -76,10 +89,10 @@ def numeric_matrix(value: Value) -> list[list[float]]:
 def pairs(xs: Value, ys: Value) -> tuple[list[float], list[float]]:
     """Paired numbers of two equally sized arrays, skipping pairs where either is not a number."""
     first, second = as_grid(xs), as_grid(ys)
-    if first.height * first.width != second.height * second.width:
+    if first.total_rows * first.total_cols != second.total_rows * second.total_cols:
         raise FormulaError(NA)
     left, right = [], []
-    for a, b in zip(first.flat(), second.flat(), strict=True):
+    for a, b in zip(*aligned(first, second), strict=True):
         for value in (a, b):
             if isinstance(value, ExcelError):
                 raise FormulaError(value)
