@@ -126,7 +126,10 @@ def _group(pieces: list[tuple[CellRange, list[str]]], host: str) -> list[_Group]
     for area, formulas in pieces:
         corner = (area.min_row, area.min_col)
         for group_corner, group in groups:
-            if [_retarget(f, corner, group_corner, host) for f in formulas] == group.formulas:
+            # Both ways: a reference that leaves the sheet on the way is not the #REF! it becomes.
+            if [_retarget(f, corner, group_corner, host) for f in formulas] == group.formulas and [
+                _retarget(f, group_corner, corner, host) for f in group.formulas
+            ] == formulas:
                 group.areas.append(area)
                 break
         else:
