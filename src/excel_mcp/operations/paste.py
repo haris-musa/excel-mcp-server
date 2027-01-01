@@ -53,7 +53,7 @@ def copy_range(
 ) -> str:
     """Copy cells; relative references in formulas shift the way Excel shifts them.
 
-    ``results`` holds the calculated results of the source's formulas, for pasting values.
+    ``results`` holds the calculated results of the source, for pasting values.
     Paste ``all`` also copies merged ranges and, unless ``notes`` is false (Fill, which
     leaves notes alone), each cell's note, replacing any note at the destination.
     """
@@ -97,7 +97,7 @@ def copy_range(
                 )
     names = sheet_names(target)
     for row, col, value, data_type, style, link, note in snapshot:
-        if skip_blanks and value is None:
+        if skip_blanks and value is None and cell_name(row, col) not in results:
             continue
         down, right = row - area.min_row, col - area.min_col
         if transpose:
@@ -181,7 +181,7 @@ def _paste_content(
             f"{get_column_letter(origin[1])}{origin[0]} holds an array formula, "
             "which cannot be copied."
         )
-    if data_type == "f" and paste == "values":
+    if paste == "values" and (data_type == "f" or cell_name(*origin) in results):
         value = results[cell_name(*origin)]
         if isinstance(value, ExcelError):
             cell.value, cell.data_type = value.code, "e"

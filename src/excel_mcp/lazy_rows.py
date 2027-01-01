@@ -11,7 +11,6 @@ formulas, attributes that are not usual) is left to openpyxl: `read` gives None 
 # openpyxl's stubs lack the members of cells that it writes from.
 
 import re
-import warnings
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -24,9 +23,10 @@ from openpyxl.cell.rich_text import CellRichText
 from openpyxl.compat import safe_string
 from openpyxl.formula.translate import Translator
 from openpyxl.utils import column_index_from_string
-from openpyxl.utils.datetime import from_excel, from_ISO8601
+from openpyxl.utils.datetime import from_ISO8601
 from openpyxl.worksheet.formula import ArrayFormula, DataTableFormula
 
+from excel_mcp.date_cells import from_serial
 from excel_mcp.shared_translator import SharedTranslator
 from excel_mcp.xml_space import keeps_whitespace
 
@@ -36,7 +36,7 @@ _CELL = re.compile(
     rb"(?: ?/>|>"
     rb'(?P<formula><f(?: t="(?P<kind>\w+)")?(?: ref="[^"]*")?(?: si="(?P<group>\d+)")?'
     rb"(?: ?/>|>(?P<text>[^<]*)</f>))?"
-    rb"(?:<v>(?P<value>[^<]*)</v>|<v ?/>)?"
+    rb"(?P<result><v>(?P<value>[^<]*)</v>|<v ?/>)?"
     rb'(?:<is><t(?: xml:space="preserve")?>(?P<inline>[^<]*)</t></is>)?'
     rb"</c>)"
 )
@@ -97,18 +97,10 @@ def _item(cell: re.Match[bytes], row: int, reading: Reading) -> Item | None:
         if data_type == "n":
             value = float(value) if "." in value or "e" in value.lower() else int(value)
             if style in reading.date_formats:
-                data_type = "d"
-                try:
-                    value = from_excel(
-                        value, reading.epoch, timedelta=style in reading.timedelta_formats
-                    )
-                except (OverflowError, ValueError):
-                    warnings.warn(
-                        f"Cell {letters}{row} is marked as a date but the serial value {value} "
-                        "is outside the limits for dates. The cell will be treated as an error.",
-                        stacklevel=2,
-                    )
-                    data_type, value = "e", "#VALUE!"
+                value = from_serial(
+                    value, reading.epoch, timedelta=style in reading.timedelta_formats
+                )
+                data_type = "n" if isinstance(value, int | float) else "d"
         elif data_type == "s":
             value = reading.strings[int(value)]
         elif data_type == "b":
@@ -119,6 +111,8 @@ def _item(cell: re.Match[bytes], row: int, reading: Reading) -> Item | None:
             value = from_ISO8601(value)
     elif data_type == "inlineStr" and cell["inline"] is not None:
         data_type, value = "s", _text(cell["inline"])
+    elif data_type == "str" and cell["result"] is None:
+        data_type = "n"  # as date_cells has openpyxl read it
     return column_index_from_string(letters), style, value, data_type
 
 

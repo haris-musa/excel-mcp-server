@@ -209,7 +209,7 @@ async def test_numbers_dates_and_texts_in_every_form(call: ToolCall, files: Path
             [],
             ["rich", "inline", "run"],
             ["", 9, "#GETTING_DATA"],
-            [129600.0, 0.25, "#VALUE!"],
+            [129600.0, 0.25, 1_000_000_000_000],
             ["\ufffd"],
         ],
     }

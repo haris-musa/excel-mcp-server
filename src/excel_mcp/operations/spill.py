@@ -160,8 +160,7 @@ def _check_areas(legacy: list[tuple[Cell, CellRange]], limits: Limits) -> None:
 
 
 def _fill_legacy(sheet: Worksheet, anchor: Cell, area: CellRange, grid: Grid | None) -> None:
-    """Fill the range of a legacy array formula as Excel does: a single row or column is
-    repeated, and any other array that is smaller leaves #N/A."""
+    """Fill the range of a legacy array formula as Excel does."""
     for row in range(area.min_row, area.max_row + 1):
         for col in range(area.min_col, area.max_col + 1):
             target = sheet._cells.get((row, col))
@@ -171,10 +170,17 @@ def _fill_legacy(sheet: Worksheet, anchor: Cell, area: CellRange, grid: Grid | N
             if grid is None:
                 target.value = None
                 continue
-            line = 0 if grid.total_rows == 1 else row - area.min_row
-            place = 0 if grid.total_cols == 1 else col - area.min_col
-            held = line < grid.total_rows and place < grid.total_cols
-            _store_item(target, grid.at(line, place) if held else NA)
+            _store_item(target, legacy_item(grid, row - area.min_row, col - area.min_col))
+
+
+def legacy_item(grid: Grid, row: int, col: int) -> Scalar:
+    """What a legacy array formula gives the cell ``row`` rows below and ``col`` columns right of
+    its first one: a single row or column is repeated, and any other array that is smaller
+    leaves #N/A."""
+    line = 0 if grid.total_rows == 1 else row
+    place = 0 if grid.total_cols == 1 else col
+    held = line < grid.total_rows and place < grid.total_cols
+    return grid.at(line, place) if held else NA
 
 
 def _has_new_errors(grid: Grid) -> bool:

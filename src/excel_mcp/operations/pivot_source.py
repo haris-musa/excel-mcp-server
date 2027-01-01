@@ -14,7 +14,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from excel_mcp.calc.values import ExcelError, is_number
 from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.lazy_workbook import LazyCells
-from excel_mcp.operations.comparison import FormulaResults, date_epoch
+from excel_mcp.operations.comparison import FormulaResults, date_epoch, has_result
 from excel_mcp.refs import CellRange, cell_name, parse_range
 from excel_mcp.text import quoted
 from excel_mcp.text_budget import TextBudget
@@ -202,7 +202,7 @@ def _column(
 
 
 def _value(cell: Cell | MergedCell, calculated: FormulaResults, epoch: dt.datetime) -> Value:
-    if cell.data_type == "f":
+    if has_result(cell):
         return _result(calculated.get(cell.coordinate), epoch)
     if cell.data_type == "e":
         return ExcelError(str(cell.value))
