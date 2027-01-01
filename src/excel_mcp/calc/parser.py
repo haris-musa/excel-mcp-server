@@ -8,7 +8,7 @@ from openpyxl.formula.tokenizer import Token, TokenizerError
 from openpyxl.utils.cell import column_index_from_string
 
 from excel_mcp.calc.values import ERRORS, REF, UncalculableError, number_literal
-from excel_mcp.formula_tokens import FormulaTokenizer
+from excel_mcp.formula_tokens import FormulaTokenizer, split_top_level
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, row_number
 from excel_mcp.structured import StructuredRef, parse_structured
 
@@ -328,13 +328,21 @@ def _operand(token: Token) -> Node:
     return parse_reference(text)
 
 
+def is_range_of_names(text: str) -> bool:
+    """Whether the text is a range from or to a name of LET or LAMBDA, as ``_xlpm.a:A3``."""
+    if "_xlpm." not in text or ":" not in text:
+        return False
+    parts = [part.lstrip("@") for part in split_top_level(text, ":")]
+    return any(part.startswith("_xlpm.") and "!" not in part for part in parts)
+
+
 def parse_reference(text: str) -> Node:
     if "[" in text:
         found = parse_structured(text)
         if found is None:
             raise UncalculableError("structured reference")
         return TableRef(found)
-    if ":" in text and "_xlpm." in text:  # a range from or to a name of LET or LAMBDA
+    if is_range_of_names(text):
         return Name(None, text)
     qualifier, body = split_sheet(text)
     if "#" in body.replace("#REF!", ""):

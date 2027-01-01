@@ -232,7 +232,8 @@ def add_prefixes(formula: str) -> str:
         ):
             called = _called(token)
             stored = _mark_names(token.value, calls)
-            if prefix := FUTURE_FUNCTIONS.get(called):
+            prefix = FUTURE_FUNCTIONS.get(called)
+            if prefix and not _is_declared(f"{called}(", calls):
                 start = len(stored) - len(called) - 1
                 stored = stored[:start] + prefix + stored[start:]
             changed = changed or stored != token.value
@@ -273,23 +274,22 @@ def _mark_names(text: str, calls: list[_Call]) -> str:
     """Prefix the declared names in a token, which can be a whole range such as ``@a:b``."""
     parts = split_top_level(text, ":")
     marked = []
-    column_range = False
+    in_columns = False
     for part, following in zip(parts, [*parts[1:], ""], strict=True):
         name = part.lstrip("@")
-        if column_range:  # the second column of "A:B", whatever names there are
-            column_range = False
-        elif _is_declared(name, calls) and not _is_column_pair(name, following):
+        declared = _is_declared(name, calls)
+        if in_columns:
+            in_columns = False
+        elif (
+            _is_column(split_top_level(name, "!")[-1])
+            and _is_column(following)
+            and not (declared and _is_declared(following, calls))
+        ):
+            in_columns = True  # "A:B" are columns, unless both are names
+        elif declared:
             part = f"{part.removesuffix(name)}_xlpm.{name}"
-        else:
-            column = split_top_level(name, "!")[-1]
-            column_range = _is_column(column) and _is_column(following)
         marked.append(part)
     return ":".join(marked)
-
-
-def _is_column_pair(name: str, following: str) -> bool:
-    """Whether ``A:$B`` are columns also when "a" is declared: a name cannot be written "$B"."""
-    return following.startswith("$") and _is_column(name) and _is_column(following)
 
 
 def _is_column(text: str) -> bool:
@@ -302,7 +302,8 @@ def _is_column(text: str) -> bool:
 def _is_declared(name: str, calls: list[_Call]) -> bool:
     if name.endswith("("):
         name = name.removesuffix("(")
-        if name.upper() in KNOWN_FUNCTIONS or name.upper() in FUTURE_FUNCTIONS:
+        # A function keeps its meaning. SINGLE is how "@" is stored, not one people call.
+        if name.upper() in KNOWN_FUNCTIONS or name.upper() in FUTURE_FUNCTIONS.keys() - {"SINGLE"}:
             return False
     return any(name.casefold() in call.names for call in calls)
 

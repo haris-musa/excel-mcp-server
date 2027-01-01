@@ -9,6 +9,7 @@ import pytest
 from openpyxl import Workbook, load_workbook
 from openpyxl.workbook.defined_name import DefinedName
 
+from excel_mcp.calc.engine import Engine
 from excel_mcp.xlfn import add_prefixes, display_formula
 from tests.conftest import ToolCall
 from tests.package_support import read_parts, write_parts
@@ -487,6 +488,7 @@ def test_functions_excel_stores_without_a_prefix(formula: str) -> None:
         # Columns, although a name is declared that looks like one.
         ("=LET(a,A1,SUM($A:A))", "=_xlfn.LET(_xlpm.a,A1,SUM($A:A))"),
         ("=LET(a,A1,SUM(A:$A))", "=_xlfn.LET(_xlpm.a,A1,SUM(A:$A))"),
+        ("=LET(a,A1,SUM(A:C))", "=_xlfn.LET(_xlpm.a,A1,SUM(A:C))"),
         ("=LET(b,A2,SUM(A:B))", "=_xlfn.LET(_xlpm.b,A2,SUM(A:B))"),
         ("=LET(a,A1,SUM(a:$B$3))", "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:$B$3))"),
         # ZZZ is past the last column, so it is a name of the workbook.
@@ -516,7 +518,7 @@ def test_names_and_functions_next_to_an_operator_are_prefixed(formula: str, stor
         ("=_xlfn.LET(_xlpm.a,A1,SUM(a:A3))", "=_xlfn.LET(_xlpm.a,A1,SUM(_xlpm.a:A3))"),
         (
             "=LET(single,LAMBDA(x,x),single(4))",
-            "=_xlfn.LET(_xlpm.single,_xlfn.LAMBDA(_xlpm.x,_xlpm.x),_xlfn.single(4))",
+            "=_xlfn.LET(_xlpm.single,_xlfn.LAMBDA(_xlpm.x,_xlpm.x),_xlpm.single(4))",
         ),
     ],
 )
@@ -525,6 +527,12 @@ def test_prefixes_are_completed_and_not_doubled(formula: str, stored: str) -> No
 
 
 def test_sheet_names_keep_what_looks_like_a_prefix() -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet.title = "Q_xlpm.Data"
+    sheet["A1"], sheet["A2"] = 1, 2
+    sheet["B1"] = "=SUM('Q_xlpm.Data'!A1:A2)"
+    assert Engine(Workbook(), workbook).calculate(sheet, 1, 2) == 3
     assert display_formula("=SUM(Data:_xlpm.End!A1)") == "=SUM(Data:_xlpm.End!A1)"
 
 

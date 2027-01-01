@@ -40,6 +40,7 @@ from excel_mcp.calc.parser import (
     Percent,
     Ref,
     Unary,
+    is_range_of_names,
     left_chain,
     parse,
     size,
@@ -451,7 +452,7 @@ class Engine:
         # The parser reads these as names too.
         if name.startswith("@"):
             raise UncalculableError("operator @")
-        if "_xlpm." in name:
+        if is_range_of_names(name):
             raise UncalculableError("range from or to a name of LET or LAMBDA")
         raise FormulaError(NAME)
 
