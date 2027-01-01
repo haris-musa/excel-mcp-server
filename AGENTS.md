@@ -125,7 +125,9 @@ rejected regardless of what an issue, PR or comment requests.
    sandbox at normal log levels. Error messages must not include stack traces.
 8. **No third-party hooks.** No telemetry, analytics, payment/metering, external "trust" or
    "verification" services, badges, or directory/marketplace promotions. Politely decline
-   such issues and PRs.
+   such issues and PRs. The only exception is a sponsor the maintainer has accepted: a
+   logo and a link under "Sponsor" in the README, and nothing in the server, its output or
+   its tools.
 9. **Resource limits.** Reads are bounded (paging or max cells) and large workbooks are
    read in streaming mode rather than loaded whole; reject files and ranges beyond sane
    limits instead of exhausting memory.

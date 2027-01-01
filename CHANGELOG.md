@@ -45,6 +45,13 @@ All notable changes to this project are documented here. The format follows
   edited, and such a formula can be written. It was refused.
 - A defined name such as `ZIP1`, which looks like a cell past the last column, stays as it is when a
   formula is copied, filled or sorted. It was changed to another name.
+- `export_csv` with `formatted=true` keeps text in date-formatted cells as text, leaves error
+  values unformatted, uses the workbook's 1904 date system, and formats uncached spilled elapsed
+  times in days. Results that spill from a date-formatted cell and dates stored as ISO text show
+  in the format of their own cell, and booleans in its text section. `copy_range` with
+  `paste="values"` also keeps text formula results in date-formatted cells as text.
+- `TEXT` and formatted exports add no second minus sign to a negative time whose format has a
+  section for negative numbers, such as `h:mm;(h:mm)`.
 
 ## [2.6.6] - 2026-12-30
 

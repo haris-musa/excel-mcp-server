@@ -28,6 +28,19 @@ Excel**, and runs on Windows, macOS and Linux.
 **Install and try it at [excelmcpserver.com](https://excelmcpserver.com)**, or see
 [Quick start](#quick-start) below.
 
+## Sponsor
+
+<table>
+  <tr>
+    <td width="25%" align="center" valign="middle">
+      <a href="https://browser302.com/?ref=excel_mcp"><img src="https://browser302.com/favicon-192x192.png" alt="Browser302" width="80"></a>
+    </td>
+    <td valign="middle">
+      <a href="https://browser302.com/?ref=excel_mcp"><b>Browser302</b></a> runs cloud browsers for AI agents. Connect Claude, Cursor or another MCP client to its remote MCP server, and your agent can work on the web while Excel MCP Server handles the spreadsheets.
+    </td>
+  </tr>
+</table>
+
 ## Features
 
 **Charts and PivotTables**

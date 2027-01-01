@@ -130,3 +130,9 @@ def test_text_like_a_time_is_read_in_linear_time() -> None:
     for text in texts * 300:
         assert parse_number(text) is None
     assert time.perf_counter() - started < 2
+
+
+def test_a_section_for_negative_numbers_shows_only_its_own_sign() -> None:
+    assert calculate('=TEXT(-1.25,"[h]")') == "-30"
+    assert calculate('=TEXT(-1.25,"[h];[h]")') == "30"
+    assert calculate('=TEXT(-1.25,"[h];([h])")') == "(30)"

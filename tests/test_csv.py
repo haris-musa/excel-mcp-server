@@ -8,6 +8,7 @@ import pytest
 from mcp import Client
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles.numbers import BUILTIN_FORMATS
+from openpyxl.worksheet.formula import ArrayFormula
 
 from excel_mcp.calc.textformat import format_number
 from excel_mcp.config import Limits, Settings
@@ -546,8 +547,8 @@ async def test_export_formatted_applies_the_text_section_to_text(
     call: ToolCall, files: Path
 ) -> None:
     # Excel shows a text cell through the format's text section: @" kg" adds the unit,
-    # and a four-section format uses its fourth section for text. Text under a numeric
-    # format, and a boolean under a text format, stay as they are.
+    # and a four-section format uses its fourth section for text, and for booleans.
+    # Text under a numeric format stays as it is.
     workbook = Workbook()
     sheet = workbook.active
     assert sheet is not None
@@ -582,7 +583,7 @@ async def test_export_formatted_applies_the_text_section_to_text(
         "plain\r\n"
         "plain\r\n"
         "plain\r\n"
-        "TRUE\r\n"
+        "TRUE kg\r\n"
         "'+abc kg\r\n"
     )
 
@@ -795,3 +796,175 @@ async def test_export_formatted_shows_builtin_accounting_and_time_formats(
 def test_symbols_in_a_number_format_are_shown_as_they_are(symbol: str) -> None:
     assert format_number(1234.5, f"{symbol}#,##0.00") == f"{symbol}1,234.50"
     assert format_number(1234.5, f"#,##0.00{symbol}") == f"1,234.50{symbol}"
+
+
+@pytest.mark.parametrize("stored", [False, True], ids=["not_stored", "stored"])
+async def test_export_formatted_keeps_text_cells_as_text_under_date_formats(
+    call: ToolCall, files: Path, stored: bool
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    cases: list[tuple[str | dt.date, str, str, str]] = [
+        ("12", "s", "yyyy-mm-dd", "12"),
+        ("1234", "s", "hh:mm", "1234"),
+        ("20250101", "s", "mmm d, yyyy", "20250101"),
+        ("2025-01-15", "s", "mmm d, yyyy", "2025-01-15"),
+        ("2025-01-15", "s", 'mmm d, yyyy;;;"Note: "@', "Note: 2025-01-15"),
+        ("1885-05-12", "s", "yyyy-mm-dd", "1885-05-12"),
+        ("2025-01-15T10:00:00Z", "s", "yyyy-mm-dd", "2025-01-15T10:00:00Z"),
+        ('="2025-01-15"', "f", "mmm d, yyyy", "2025-01-15"),
+        ('="12"', "f", "yyyy-mm-dd", "12"),
+        ('="2025-01-15"', "f", 'mmm d, yyyy;;;"Note: "@', "Note: 2025-01-15"),
+        (dt.date(2025, 1, 15), "d", "mmm d, yyyy", '"Jan 15, 2025"'),
+        ("=DATE(2025,1,15)", "f", "mmm d, yyyy", '"Jan 15, 2025"'),
+    ]
+    for row, (value, data_type, fmt, _) in enumerate(cases, start=1):
+        cell = sheet.cell(row, 1, value)
+        if data_type == "s":
+            cell.data_type = "s"
+        cell.number_format = fmt
+    workbook.save(files / "date_text.xlsx")
+    if stored:
+        await call("write_range", path="date_text.xlsx", sheet="Sheet", at="C1", rows=[["note"]])
+
+    await call(
+        "export_csv",
+        path="date_text.xlsx",
+        sheet="Sheet",
+        range=f"A1:A{len(cases)}",
+        csv_path="date_text.csv",
+        formatted=True,
+    )
+    lines = (files / "date_text.csv").read_bytes().decode("utf-8").split("\r\n")[:-1]
+    assert lines == [expected for *_, expected in cases]
+
+    await call(
+        "copy_range",
+        path="date_text.xlsx",
+        sheet="Sheet",
+        range="A8:A9",
+        at="B8",
+        paste="values",
+    )
+    pasted = load_workbook(files / "date_text.xlsx")["Sheet"]
+    assert (pasted["B8"].value, pasted["B8"].data_type) == ("2025-01-15", "s")
+    assert (pasted["B9"].value, pasted["B9"].data_type) == ("12", "s")
+
+
+@pytest.mark.parametrize("stored", [False, True], ids=["not_stored", "stored"])
+async def test_export_formatted_keeps_error_cells_unformatted(
+    call: ToolCall, files: Path, stored: bool
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    cases: list[tuple[str, str, str, str]] = [
+        ("=1/0", "f", '@" kg"', "#DIV/0!"),
+        ("=1/0", "f", BUILTIN_FORMATS[44], "#DIV/0!"),
+        ("#N/A", "e", '0;0;0;"Text: "@', "#N/A"),
+        ("#DIV/0!", "s", '@" kg"', "#DIV/0! kg"),
+    ]
+    for row, (value, data_type, fmt, _) in enumerate(cases, start=1):
+        cell = sheet.cell(row, 1, value)
+        if data_type in ("e", "s"):
+            cell.data_type = data_type
+        cell.number_format = fmt
+    workbook.save(files / "errors.xlsx")
+    if stored:
+        await call("write_range", path="errors.xlsx", sheet="Sheet", at="C1", rows=[["note"]])
+
+    await call(
+        "export_csv",
+        path="errors.xlsx",
+        sheet="Sheet",
+        range=f"A1:A{len(cases)}",
+        csv_path="errors.csv",
+        formatted=True,
+    )
+    lines = (files / "errors.csv").read_bytes().decode("utf-8").split("\r\n")[:-1]
+    assert lines == [expected for *_, expected in cases]
+
+
+async def test_export_formatted_preserves_uncached_spilled_elapsed_time(
+    call: ToolCall, files: Path
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet["A1"] = ArrayFormula(ref="A1", text="=_xlfn.VSTACK(1,0.5)")
+    sheet["A1"].number_format = "General"
+    sheet["A2"].number_format = "[h]:mm"
+    workbook.save(files / "spill_elapsed.xlsx")
+
+    await call(
+        "export_csv",
+        path="spill_elapsed.xlsx",
+        sheet="Sheet",
+        range="A2",
+        csv_path="spill_elapsed.csv",
+        formatted=True,
+    )
+    assert (files / "spill_elapsed.csv").read_bytes().decode("utf-8") == "12:00\r\n"
+
+
+async def test_export_formatted_shows_spilled_dates_in_the_format_of_their_cell(
+    call: ToolCall, files: Path
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet["A1"] = ArrayFormula(ref="A1", text="=_xlfn.VSTACK(45672.5,45672.25,0.5,45672,0.5)")
+    sheet["A1"].number_format = "yyyy-mm-dd"
+    for row, number_format in enumerate(["General", "0.00%", "0.0", "hh:mm"], start=2):
+        sheet.cell(row, 1).number_format = number_format
+    workbook.save(files / "spill_dates.xlsx")
+
+    await call(
+        "export_csv",
+        path="spill_dates.xlsx",
+        sheet="Sheet",
+        range="A1:A5",
+        csv_path="spill_dates.csv",
+        formatted=True,
+    )
+    lines = (files / "spill_dates.csv").read_text().splitlines()
+    assert lines == ["2025-01-15", "45672.25", "50.00%", "45672.0", "12:00"]
+
+
+async def test_export_formatted_shows_iso_date_cells_as_numbers(
+    call: ToolCall, files: Path
+) -> None:
+    workbook = Workbook(iso_dates=True)
+    sheet = workbook.worksheets[0]
+    moment = dt.datetime(2025, 1, 15, 6)
+    formats = ["General", "0.00", '0;0;0;"Text: "@', "yyyy-mm-dd"]
+    for column, number_format in enumerate(formats, start=1):
+        sheet.cell(1, column, moment).number_format = number_format
+    workbook.save(files / "iso.xlsx")
+
+    await call(
+        "export_csv",
+        path="iso.xlsx",
+        sheet="Sheet",
+        csv_path="iso.csv",
+        formatted=True,
+    )
+    assert (files / "iso.csv").read_text() == "45672.25,45672.25,45672,2025-01-15\n"
+
+
+async def test_export_formatted_shows_booleans_in_the_text_section(
+    call: ToolCall, files: Path
+) -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    for column, number_format in enumerate(["0.00", '@" kg"', '0;0;0;"="@', ";;;"], start=1):
+        sheet.cell(1, column, True).number_format = number_format
+        sheet.cell(2, column, "=1>2").number_format = number_format
+    workbook.save(files / "booleans.xlsx")
+
+    await call(
+        "export_csv",
+        path="booleans.xlsx",
+        sheet="Sheet",
+        csv_path="booleans.csv",
+        formatted=True,
+    )
+    lines = (files / "booleans.csv").read_text().splitlines()
+    assert lines == ["TRUE,TRUE kg,'=TRUE,", "FALSE,FALSE kg,'=FALSE,"]
