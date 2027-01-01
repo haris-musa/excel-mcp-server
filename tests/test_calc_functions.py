@@ -32,8 +32,7 @@ def test_argument_counts_cover_what_excel_accepts() -> None:
         name: (function.max_args, known[name][1])
         for name, function in FUNCTIONS.items()
         if name in known
-        and known[name][1] < 254
-        and function.max_args != float("inf")
+        and known[name][1] < 253  # 253 (MAXIFS, in pairs) and up mean "any number"
         and function.max_args > known[name][1]
     }
     assert wider == {}

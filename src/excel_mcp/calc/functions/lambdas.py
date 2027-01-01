@@ -119,28 +119,29 @@ def map_(engine: "Engine", *args: Node) -> Value:
     )
 
 
-def _fold(engine: "Engine", args: tuple[Node, ...]) -> tuple[Value, list[Value], Lambda]:
-    *head, function_ = args
-    source = _grid(engine, head[-1])
+def _fold(
+    engine: "Engine", initial: Node, array: Node, function_: Node
+) -> tuple[Value, list[Value], Lambda]:
+    source = _grid(engine, array)
     values = [v for row in source.rows for v in row]
     lam = lambda_of(engine, function_)
-    if len(head) == 2 and head[0] != Literal(None):
-        return engine.eval(head[0], True), values, lam
+    if initial != Literal(None):
+        return engine.eval(initial, True), values, lam
     return values[0], values[1:], lam
 
 
 @function("REDUCE", kind="lazy")
-def reduce_(engine: "Engine", *args: Node) -> Value:
-    total, values, lam = _fold(engine, args)
+def reduce_(engine: "Engine", initial: Node, array: Node, function_: Node) -> Value:
+    total, values, lam = _fold(engine, initial, array, function_)
     for value in values:
         total = run(engine, lam, total, value)
     return total
 
 
 @function("SCAN", kind="lazy")
-def scan(engine: "Engine", *args: Node) -> Value:
-    total, values, lam = _fold(engine, args)
-    shape = _grid(engine, args[-2])
+def scan(engine: "Engine", initial: Node, array: Node, function_: Node) -> Value:
+    total, values, lam = _fold(engine, initial, array, function_)
+    shape = _grid(engine, array)
     steps = [_single(total)] if len(values) < shape.width * shape.height else []
     for value in values:
         total = _single(run(engine, lam, total, value))

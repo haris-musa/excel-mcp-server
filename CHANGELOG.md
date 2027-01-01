@@ -9,7 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - `BIN2DEC`, `OCT2DEC`, `HEX2DEC`, and `ERF.PRECISE` now accept only a single argument,
-  matching Excel's function signatures.
+  matching Excel's function signatures, and `REDUCE` and `SCAN` exactly three.
 - Editing or copying a sheet keeps pictures, shapes and charts in their original stacking order.
   New objects go on top and replacing a chart keeps its place, even across chart types.
   Copied slicers stay visible in Excel.
