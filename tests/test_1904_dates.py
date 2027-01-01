@@ -68,6 +68,10 @@ def data(path: Path, sheet: str = "Data") -> Worksheet:
         ('=TEXT(2957004,"yyyy-mm-dd")', "#VALUE!"),
         ('=TEXT(-1.5,"yyyy-mm-dd hh:mm")', "-1904-01-02 12:00"),
         ('=TEXT(-0.25,"h:mm")', "-6:00"),
+        # A section for negative numbers shows only the sign in its own text.
+        ('=TEXT(-0.25,"h:mm;h:mm")', "6:00"),
+        ('=TEXT(-0.25,"h:mm;[Red](h:mm)")', "(6:00)"),
+        ('=TEXT(-0.25,"[>=0]0;[<0]h:mm;0")', "6:00"),
     ],
 )
 async def test_formulas(call: ToolCall, book: Path, formula: str, expected: Any) -> None:
@@ -218,3 +222,55 @@ def test_the_stored_day_of_a_timeline(epoch: dt.datetime, serial: str, day: dt.d
     from excel_mcp.operations.pivot_rebuild import _date  # pyright: ignore[reportPrivateUsage]
 
     assert _date(serial, epoch) == day
+
+
+@pytest.mark.parametrize("stored", [False, True], ids=["not_stored", "stored"])
+async def test_export_csv_formatted_uses_the_1904_date_system(
+    call: ToolCall, files: Path, stored: bool
+) -> None:
+    workbook = Workbook()
+    workbook.epoch = CALENDAR_MAC_1904
+    sheet = workbook.worksheets[0]
+    sheet.title = "M1904"
+    rows: list[tuple[float, str, str, str]] = [
+        (0, "yyyy-mm-dd", "1904-01-01", "1904-01-01"),
+        (0.5, "yyyy-mm-dd hh:mm", "1904-01-01 12:00", "1904-01-01 12:00"),
+        (-0.5, "[h]:mm", "-12:00", "'-12:00"),
+        (-0.25, "h:mm", "-6:00", "'-6:00"),
+        (-1.5, "yyyy-mm-dd hh:mm", "-1904-01-02 12:00", "'-1904-01-02 12:00"),
+        (60, "yyyy-mm-dd", "1904-03-01", "1904-03-01"),
+        (-1, "yyyy-mm-dd;0.00", "1.00", "1.00"),
+        (-0.5, "h:mm;h:mm", "12:00", "12:00"),
+        (-0.5, "h:mm;[Red]-h:mm", "-12:00", "'-12:00"),
+        (-0.5, "[h]:mm;[Red]([h]:mm)", "(12:00)", "(12:00)"),
+    ]
+    for row_index, (serial, fmt, _, _) in enumerate(rows, start=1):
+        sheet.cell(row_index, 1, serial).number_format = fmt
+        sheet.cell(row_index, 2, f"={serial}").number_format = fmt
+    workbook.save(files / "m1904.xlsx")
+    if stored:
+        await call("write_range", path="m1904.xlsx", sheet="M1904", at="D1", rows=[["note"]])
+
+    await call(
+        "export_csv",
+        path="m1904.xlsx",
+        sheet="M1904",
+        range=f"A1:B{len(rows)}",
+        csv_path="raw.csv",
+        formatted=True,
+        escape_formulas=False,
+    )
+    raw_lines = (files / "raw.csv").read_bytes().decode("utf-8").split("\r\n")[:-1]
+    assert raw_lines == [f"{raw},{raw}" for _, _, raw, _ in rows]
+
+    await call(
+        "export_csv",
+        path="m1904.xlsx",
+        sheet="M1904",
+        range=f"A1:B{len(rows)}",
+        csv_path="escaped.csv",
+        formatted=True,
+        escape_formulas=True,
+    )
+    escaped_lines = (files / "escaped.csv").read_bytes().decode("utf-8").split("\r\n")[:-1]
+    assert escaped_lines == [f"{escaped},{escaped}" for _, _, _, escaped in rows]

@@ -209,7 +209,7 @@ def format_value(value: float | str, fmt: str) -> str:
         if value < 0 and not lone and not calendar_shift():  # 1904 shows a minus sign
             raise FormulaError(VALUE)
         _check_elapsed(section.items)
-        return _date(value, section.items, lone, negative=value < 0)
+        return _date(value, section.items, lone, negative=negative)
     magnitude = abs(value)
     if ("num", "@") in section.items:
         if len(sections) > 1:
