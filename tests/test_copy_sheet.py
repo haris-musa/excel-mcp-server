@@ -3,11 +3,13 @@ from xml.etree import ElementTree
 
 import pytest
 from openpyxl import Workbook, load_workbook
+from openpyxl.formatting.rule import ColorScaleRule
 from openpyxl.worksheet.table import Table, TableColumn, TableFormula
 from openpyxl.worksheet.worksheet import Worksheet
 from PIL import Image
 
 from excel_mcp.operations.pivot_index import sheet_pivots
+from excel_mcp.operations.tables import next_table_name
 from tests.conftest import ToolCall
 from tests.package_support import (
     assert_namespaces_declared,
@@ -310,3 +312,48 @@ async def test_the_formula_of_a_table_column_is_checked(
     workbook.save(files / "table.xlsx")
     message = await call_error("copy_sheet", path="table.xlsx", sheet="Sheet", new_name="Copy")
     assert "WEBSERVICE" in message
+
+
+@pytest.mark.parametrize(
+    ("name", "copies"),
+    [
+        ("Tbl", ["Tbl_2", "Tbl_3"]),  # Tbl2 is a cell, and Excel opens no workbook with it.
+        ("R1C", ["R1C_2", "R1C_3"]),
+        ("Sales", ["Sales2", "Sales3"]),
+        ("Tbl_9", ["Tbl_92", "Tbl_93"]),
+        ("T" * 255, ["T" * 254 + "2", "T" * 254 + "3"]),
+    ],
+)
+def test_a_copied_table_gets_a_name_excel_takes(name: str, copies: list[str]) -> None:
+    first = next_table_name(name, {name.casefold()})
+    assert [first, next_table_name(name, {name.casefold(), first.casefold()})] == copies
+
+
+async def test_copying_a_sheet_whose_table_has_a_short_name(call: ToolCall, sample: Path) -> None:
+    await call("set_table", **BOOK, sheet="Data", range="A1:D5", name="Tbl")
+    await call("write_range", **BOOK, sheet="Data", at="F1", rows=[["=SUM(Tbl[Units])"]])
+    await call("copy_sheet", **BOOK, sheet="Data", new_name="Copy")
+    copied = _sheet(sample, "Copy")
+    assert list(copied.tables) == ["Tbl_2"]
+    assert copied["F1"].value == "=SUM(Tbl_2[Units])"
+
+
+async def test_the_thresholds_of_a_color_scale_name_the_copied_or_renamed_sheet(
+    call: ToolCall, sample: Path
+) -> None:
+    workbook = load_workbook(sample)
+    scale = ColorScaleRule(
+        start_type="formula", start_value="Data!$F$1", start_color="FF0000",
+        end_type="formula", end_value="Report!$F$1", end_color="00FF00",
+    )  # fmt: skip
+    workbook["Data"].conditional_formatting.add("C2:C5", scale)
+    workbook.save(sample)
+    await call("copy_sheet", **BOOK, sheet="Data", new_name="Copy")
+    await call("rename_sheet", **BOOK, sheet="Data", new_name="New Data")
+
+    def thresholds(name: str) -> list[object]:
+        rule = next(iter(_sheet(sample, name).conditional_formatting)).rules[0]
+        return [point.val for point in rule.colorScale.cfvo]
+
+    assert thresholds("New Data") == ["'New Data'!$F$1", "Report!$F$1"]
+    assert thresholds("Copy") == ["'Copy'!$F$1", "Report!$F$1"]

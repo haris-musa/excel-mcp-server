@@ -13,8 +13,9 @@ from excel_mcp.errors import InvalidFormulaError, UnsafeFormulaError
 from excel_mcp.formulas import check_formula
 from excel_mcp.operations.paste import _moved_formula
 from excel_mcp.operations.sheet_refs import SheetCopyRefs, SheetRenameRefs
-from excel_mcp.operations.shifting import Mover, Shifter
+from excel_mcp.operations.shifting import Shifter
 from excel_mcp.package.lines import Axis, LineEdit
+from excel_mcp.rewrite import Mover
 from excel_mcp.shared_translator import SharedTranslator
 from tests.conftest import ToolCall
 
@@ -22,10 +23,11 @@ pytestmark = pytest.mark.anyio
 
 DOUBLED = "=SUM(Data!A2:Data!A10)"
 INDEXED = "=SUM(INDEX(A1:A10,2):A10)"
+SHEETS = {"data", "other", "jan", "mar"}
 
 
 def shifted(formula: str, axis: Axis, at: int, count: int, *, delete: bool = False) -> str:
-    return Shifter(LineEdit("Data", axis, at, count, delete), {}).formula(formula, "Data")
+    return Shifter(LineEdit("Data", axis, at, count, delete), {}, SHEETS).formula(formula, "Data")
 
 
 @pytest.mark.parametrize(
@@ -168,12 +170,12 @@ def test_both_ends_follow_a_transposed_copy(formula: str, transposed: str) -> No
 def test_both_ends_name_the_renamed_or_copied_sheet(
     formula: str, renamed: str, copied: str
 ) -> None:
-    assert SheetRenameRefs("Data", "New Data").formula(formula, "Rep") == renamed
-    assert SheetCopyRefs("Data", "Two", {}).formula(formula, "Data") == copied
+    assert SheetRenameRefs("Data", "New Data", SHEETS).formula(formula, "Rep") == renamed
+    assert SheetCopyRefs("Data", "Two", {}, SHEETS).formula(formula, "Data") == copied
 
 
 def test_a_sheet_with_the_name_before_a_deleted_end_can_be_renamed() -> None:
-    assert SheetRenameRefs("Start", "New").formula("=SUM(Start:#REF!)", "Rep") == (
+    assert SheetRenameRefs("Start", "New", {"start"}).formula("=SUM(Start:#REF!)", "Rep") == (
         "=SUM(Start:#REF!)"
     )
 
@@ -260,13 +262,13 @@ async def test_sorted_rows_keep_their_ranges(call: ToolCall, files: Path) -> Non
     workbook = Workbook()
     sheet = workbook.worksheets[0]
     for row, number in enumerate((3, 1, 2), 1):
-        sheet.append([number, number, f"=SUM(Sheet!A{row}:Sheet!B{row})"])
+        sheet.append([number, number, f"=SUM(A{row}:INDEX(A{row}:B{row},2))"])
     workbook.save(files / "sort.xlsx")
     sort = {"path": "sort.xlsx", "sheet": "Sheet", "range": "A1:C3", "has_header": False}
     await call("sort_range", **sort, sort_by=[{"column": "A"}])
     cells = load_workbook(files / "sort.xlsx")["Sheet"]
     assert [cells[f"C{row}"].value for row in (1, 2, 3)] == [
-        f"=SUM(Sheet!A{row}:Sheet!B{row})" for row in (1, 2, 3)
+        f"=SUM(A{row}:INDEX(A{row}:B{row},2))" for row in (1, 2, 3)
     ]
 
 
@@ -285,8 +287,58 @@ async def test_a_range_with_its_sheet_at_both_ends_is_calculated(
         "=SUM(Data!Top:Data!Low)": None,
         "=SUM(Data!A2:Sales[Qty])": None,
         "=SUM(Data!A2:Rep!A10)": None,
+        "=SUM(Start:Data!A10)": None,
     }
     rows = [[formula] for formula in results]
     await call("write_range", path="book.xlsx", sheet="Rep", at="B1", rows=rows)
     rep = load_workbook(book, data_only=True)["Rep"]
     assert [rep[f"B{row}"].value for row in range(1, len(rows) + 1)] == list(results.values())
+
+
+@pytest.mark.parametrize(
+    ("formula", "moved", "copied"),
+    [
+        ("=SUM(ZIP1:INDEX(A1:A10,2))", "=SUM(ZIP1:INDEX(A1:A13,2))", "=SUM(ZIP1:INDEX(B2:B11,2))"),
+        ("=ZIP1+XFE10+A1048577", "=ZIP1+XFE10+A1048577", "=ZIP1+XFE10+A1048577"),
+        ("=SUM(ZIP1:A10)", "=SUM(ZIP1:A13)", "=SUM(ZIP1:B11)"),
+        ("=SUM(A10:ZIP1)", "=SUM(A13:ZIP1)", "=SUM(B11:ZIP1)"),
+        ("=SUM(A9999999:A10)", "=SUM(A9999999:A13)", "=SUM(A9999999:B11)"),
+        ("=SUM(XFD10:A10)", "=SUM(XFD13:A13)", "=SUM(#REF!)"),
+        # A name or a cell before a sheet, which is not one reference on several sheets.
+        ("=SUM(Start:Data!A10)", "=SUM(Start:Data!A13)", "=SUM(Start:Data!B11)"),
+        ("=SUM(A2:Data!A10)", "=SUM(A2:Data!A13)", "=SUM(B3:Data!B11)"),
+        ("=SUM(A:C:Data!D10)", "=SUM(A:C:Data!D13)", "=SUM(B:D:Data!E11)"),
+        ("=SUM(Jan:Data!A10)", "=SUM(Jan:Data!A10)", "=SUM(Jan:Data!B11)"),
+    ],
+)  # fmt: skip
+def test_names_at_the_start_or_end_of_a_range(formula: str, moved: str, copied: str) -> None:
+    assert shifted(formula, "rows", 5, 3) == moved
+    assert Mover(1, 1).formula(formula, "Data") == copied
+
+
+@pytest.mark.parametrize(
+    ("formula", "renamed"),
+    [
+        ("=SUM(Start:Data!A10)", "=SUM(Start:'New Data'!A10)"),
+        ("=SUM(A2:Data!A10:A12)", "=SUM(A2:'New Data'!A10:A12)"),
+        ("=SUM(Jan:Data!A1)", "=SUM('Jan:New Data'!A1)"),
+        ("=SUM(Data!A:C:Data!D5)", "=SUM('New Data'!A:C:'New Data'!D5)"),
+    ],
+)
+def test_a_range_from_a_name_to_a_renamed_sheet(formula: str, renamed: str) -> None:
+    assert SheetRenameRefs("Data", "New Data", SHEETS).formula(formula, "Rep") == renamed
+
+
+async def test_edits_rewrite_a_range_from_a_cell_or_name_to_a_sheet(
+    call: ToolCall, book: Path
+) -> None:
+    await call("set_defined_name", path="book.xlsx", name="Start", refers_to="Data!$A$2")
+    workbook = load_workbook(book)
+    workbook["Data"]["C1"] = "=SUM(A2:Data!A10)"
+    workbook["Data"]["C2"] = "=SUM(Start:Data!A10)"
+    workbook.save(book)
+    await call(
+        "insert_rows_or_columns", path="book.xlsx", sheet="Data", axis="rows", start=5, count=3
+    )
+    await call("rename_sheet", path="book.xlsx", sheet="Data", new_name="New Data")
+    assert _formulas(book)[:2] == ["=SUM(A2:'New Data'!A13)", "=SUM(Start:'New Data'!A13)"]

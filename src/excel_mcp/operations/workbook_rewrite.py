@@ -83,6 +83,7 @@ def rewrite_rules(workbook: Workbook, rewriter: ReferenceRewriter, names: list[s
                 rule.formula = [
                     rewritten_operand(f, sheet.title, rewriter, names) for f in rule.formula or []
                 ]
+                rewrite_points(rule, sheet.title, rewriter, names)
         for validation in sheet.data_validations.dataValidation:
             if validation.formula1:
                 validation.formula1 = rewritten_operand(
@@ -102,6 +103,12 @@ def gated_operand(text: str, host: str, rewriter: ReferenceRewriter, names: list
 def rewritten_operand(text: str, host: str, rewriter: ReferenceRewriter, names: list[str]) -> str:
     moved = rewriter.operand(text, host)
     return text if moved == text else storable_operand(moved, names)
+
+
+def rewrite_points(rule: Rule, host: str, rewriter: ReferenceRewriter, names: list[str]) -> None:
+    """The thresholds of a scale, data bar or icon set that are formulas."""
+    for point in rule_points(rule):
+        point.val = rewritten_operand(str(point.val), host, rewriter, names)
 
 
 def rule_points(rule: Rule) -> Iterator[FormatObject]:

@@ -11,6 +11,7 @@ from excel_mcp.operations.sheet_refs import SheetRenameRefs
 from excel_mcp.operations.workbook_rewrite import rewrite_references
 from excel_mcp.package.guards import check_sheet_removal
 from excel_mcp.package.lines import Axis
+from excel_mcp.rewrite import folded
 from excel_mcp.workspace import get_sheet
 
 _INVALID_NAME_CHARACTERS = set("[]:*?/\\")
@@ -44,6 +45,7 @@ def rename_sheet(workbook: Workbook, name: str, new_name: str) -> None:
     others = [other for other in workbook.sheetnames if other != sheet.title]
     validate_sheet_name(new_name, others)
     old_name = sheet.title
+    sheets = folded(workbook.sheetnames)
     if new_name != old_name and new_name.casefold() == old_name.casefold():
         # openpyxl treats the sheet's own name as a duplicate and would append
         # a number ("DATA1"), so a case-only rename goes through a spare name.
@@ -56,7 +58,7 @@ def rename_sheet(workbook: Workbook, name: str, new_name: str) -> None:
         )
         sheet.title = spare
     sheet.title = new_name
-    rewrite_references(workbook, SheetRenameRefs(old_name, new_name))
+    rewrite_references(workbook, SheetRenameRefs(old_name, new_name, sheets))
     for pivot in workbook_pivots(workbook):
         source = pivot.cache.cacheSource.worksheetSource
         if source is not None and (source.sheet or "").casefold() == old_name.casefold():

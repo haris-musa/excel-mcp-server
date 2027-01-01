@@ -57,6 +57,18 @@ All notable changes to this project are documented here. The format follows
   `paste="values"` also keeps text formula results in date-formatted cells as text.
 - `TEXT` and formatted exports add no second minus sign to a negative time whose format has a
   section for negative numbers, such as `h:mm;(h:mm)`.
+- The copy of a sheet whose table has a short name such as `Tbl` can be opened in Excel. The table in it was
+  named `Tbl2`, which is a cell; it is now `Tbl_2`.
+- Names that look like a cell past the last column or row, such as `ZIP1`, stay as they are when a formula is
+  copied, and the other end of `ZIP1:A10` moves when rows or columns are inserted or deleted.
+- Sorting rows and removing duplicates leave references that name a sheet, such as `Data!A1`, as they are, as
+  Excel does, also when that is the sheet itself.
+- A reference that is copied, filled or sorted past an edge of the sheet becomes `#REF!`, as in Excel. Past the
+  last row or column it became a name, and above the first row the call failed with an internal error.
+- A formula with a range from a cell or a name to a sheet, such as `A2:Data!A10` or `Start:Data!A10`, can be
+  written and edited, and both ends follow inserted and deleted lines and a renamed or copied sheet.
+- The formulas that set the thresholds of a color scale, data bar or icon set name the new sheet after the sheet
+  is renamed or copied.
 
 ## [2.6.6] - 2026-12-30
 

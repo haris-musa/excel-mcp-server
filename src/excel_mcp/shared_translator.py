@@ -6,18 +6,22 @@ cell. `SharedTranslator` takes the master apart once, into the text between its 
 the references' relative rows and columns, so a cell costs only its references and a join.
 The result matches openpyxl's `Translator`, except that sheet-qualified defined names
 (e.g. ``Sheet1!Name``) preserve their sheet qualifier instead of silently dropping it,
-and that every end of a range moves (`range_ends`).
+that every end of a range moves (`range_ends`), that names such as ``ZIP1`` stay, and that a
+reference past an edge of the sheet goes on at the opposite edge, as Excel reads the file.
+(A formula that is copied there gets #REF!: see `rewrite.Mover`.)
 """
 
 from functools import lru_cache
 
 import openpyxl.worksheet._reader as sheet_reader
 from openpyxl.formula.tokenizer import Token
-from openpyxl.formula.translate import Translator, TranslatorError
-from openpyxl.utils import column_index_from_string, coordinate_to_tuple, get_column_letter
+from openpyxl.formula.translate import Translator
+from openpyxl.utils import coordinate_to_tuple, get_column_letter
 
+from excel_mcp.cell_refs import split_reference
 from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.range_ends import range_ends
+from excel_mcp.refs import MAX_COLUMN, MAX_ROW
 
 Moving = tuple[bool, int]
 """A relative column (True) or row (False) of a reference, as its number."""
@@ -60,7 +64,6 @@ class SharedTranslator(Translator):
                 self._moving.append(item)
                 run = []
         self._texts.append("".join(run))
-        self._first_row = min((n for column, n in self._moving if not column), default=1)
         self._columns_at: int | None = None
         self._folded: tuple[list[str], list[int]] = ([], [])
 
@@ -71,31 +74,21 @@ class SharedTranslator(Translator):
             self._split_range(end, items)
 
     def _split_range(self, reference: str, items: list[str | Moving]) -> None:
-        """Split a reference, preserving sheet qualifiers on defined names."""
-        if reference.endswith("]"):  # A table, which can have a column such as "a:A1".
+        split = split_reference(reference)
+        if split is None:
             items.append(reference)
             return
-        sheet, reference = self.strip_ws_name(reference)
-        if not self.CELL_REF_RE.match(reference) and ":" not in reference:
-            items.append(sheet + reference)
-            return
-        items.append(sheet)
-        if match := self.ROW_RANGE_RE.match(reference):
-            _part(match[1], False, items)
-            items.append(":")
-            _part(match[2], False, items)
-        elif match := self.COL_RANGE_RE.match(reference):
-            _part(match[1], True, items)
-            items.append(":")
-            _part(match[2], True, items)
-        elif ":" in reference:
-            for number, piece in enumerate(reference.split(":")):
-                if number:
-                    items.append(":")
-                self._split_range(piece, items)
-        elif match := self.CELL_REF_RE.match(reference):
-            _part(match[1], True, items)
-            _part(match[2], False, items)
+        sheet, cells = split
+        if sheet is not None:
+            items.append(f"{sheet}!")
+        for number, cell in enumerate(cells):
+            if number:
+                items.append(":")
+            if cell.column is not None:
+                fixed = f"${_letters(cell.column)}"
+                items.append(fixed if cell.column_fixed else (True, cell.column))
+            if cell.row is not None:
+                items.append(f"${cell.row}" if cell.row_fixed else (False, cell.row))
 
     def translate_formula(
         self, dest: str | None = None, row_delta: int = 0, col_delta: int = 0
@@ -106,11 +99,9 @@ class SharedTranslator(Translator):
             row, column = coordinate_to_tuple(dest)
             row_delta, col_delta = row - self.row, column - self.col
         texts, rows = self._with_columns(col_delta)
-        if rows and self._first_row + row_delta <= 0:
-            raise TranslatorError("Formula out of range")
         out = [texts[0]]
         for number, text in zip(rows, texts[1:], strict=True):
-            out.append(str(number + row_delta))
+            out.append(str((number + row_delta - 1) % MAX_ROW + 1))
             out.append(text)
         return "".join(out)
 
@@ -133,19 +124,9 @@ class SharedTranslator(Translator):
         return self._folded
 
 
-def _part(text: str, column: bool, items: list[str | Moving]) -> None:
-    if text.startswith("$"):
-        items.append(text)
-    else:
-        items.append((column, column_index_from_string(text) if column else int(text)))
-
-
 @lru_cache(maxsize=4096)
 def _letters(number: int) -> str:
-    try:
-        return get_column_letter(number)
-    except ValueError:
-        raise TranslatorError("Formula out of range") from None
+    return get_column_letter((number - 1) % MAX_COLUMN + 1)
 
 
 def install() -> None:

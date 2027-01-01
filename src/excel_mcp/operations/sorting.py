@@ -20,8 +20,8 @@ from excel_mcp.formulas import storable_formula
 from excel_mcp.inputs import InputModel
 from excel_mcp.operations.columns import find_column
 from excel_mcp.operations.comparison import date_epoch
-from excel_mcp.refs import CellRange, parse_range
-from excel_mcp.shared_translator import SharedTranslator
+from excel_mcp.refs import CellRange, parse_cell, parse_range
+from excel_mcp.rewrite import Mover
 from excel_mcp.text_budget import TextBudget
 from excel_mcp.workspace import sheet_names
 
@@ -178,6 +178,14 @@ def _text_key(text: str) -> tuple[object, ...]:
     return base, kept, len(decomposed) - len(kept)
 
 
+class _RowMover(Mover):
+    """A reference that names a sheet stays when its row is sorted, even if that is the sheet
+    sorted."""
+
+    def reference(self, text: str, host: str) -> str:
+        return text if "!" in text else super().reference(text, host)
+
+
 def _array_error(origin: str) -> InvalidArgumentError:
     return InvalidArgumentError(
         f"{origin} holds an array or data table formula, which cannot be sorted."
@@ -187,8 +195,8 @@ def _array_error(origin: str) -> InvalidArgumentError:
 def write_rows(
     sheet: Worksheet, first_col: int, positions: Iterable[int], rows: list[list[Saved]]
 ) -> None:
-    """Put saved rows back at the row numbers in ``positions``, relative references in formulas
-    shifting as in a move."""
+    """Put saved rows back at the row numbers in ``positions``, their formulas moved as Excel
+    moves them."""
     names = sheet_names(sheet)
     for position, row in zip(positions, rows, strict=True):
         for col_offset, saved in enumerate(row):
@@ -197,8 +205,8 @@ def write_rows(
             if saved.data_type == "f":
                 if not isinstance(saved.value, str):
                     raise _array_error(saved.origin)
-                formula = SharedTranslator(saved.value, origin=saved.origin).translate_formula(
-                    cell.coordinate
+                formula = _RowMover(position - parse_cell(saved.origin)[0], 0).formula(
+                    saved.value, sheet.title
                 )
                 cell.value = storable_formula(formula, names)
             else:
