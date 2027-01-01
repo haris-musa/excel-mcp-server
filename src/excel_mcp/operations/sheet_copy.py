@@ -21,9 +21,10 @@ from excel_mcp.operations.sheet_refs import SheetCopyRefs
 from excel_mcp.operations.sheet_shapes import copy_shapes, copy_sheet_elements
 from excel_mcp.operations.sheets import validate_sheet_name
 from excel_mcp.operations.slicer_manage import copy_slicers
-from excel_mcp.operations.tables import taken_names
+from excel_mcp.operations.tables import next_table_name, taken_names
+from excel_mcp.operations.workbook_rewrite import rule_points
 from excel_mcp.package import arrays, charts, extensions, state_of
-from excel_mcp.rewrite import chart_references
+from excel_mcp.rewrite import chart_references, folded
 from excel_mcp.workspace import get_sheet
 
 
@@ -39,7 +40,7 @@ def copy_sheet(workbook: Workbook, name: str, new_name: str, max_cells: int) -> 
     target = workbook.create_sheet(new_name)
     _Copy(source, target).copy_worksheet()
     tables = _copy_tables(workbook, source, target)
-    refs = SheetCopyRefs(source.title, target.title, tables)
+    refs = SheetCopyRefs(source.title, target.title, tables, folded(workbook.sheetnames))
     _copy_formulas(workbook, target, refs)
     _copy_rules(workbook, source, target, refs)
     _copy_extensions(workbook, source, target, refs)
@@ -76,10 +77,7 @@ def _copy_tables(workbook: Workbook, source: Worksheet, target: Worksheet) -> di
     taken = taken_names(workbook)
     renamed: dict[str, str] = {}
     for table in source.tables.values():
-        number = 2
-        while f"{table.displayName}{number}".casefold() in taken:
-            number += 1
-        new_name = f"{table.displayName}{number}"
+        new_name = next_table_name(table.displayName, taken)
         taken.add(new_name.casefold())
         renamed[table.displayName.casefold()] = new_name
         clone = deepcopy(table)
@@ -131,6 +129,8 @@ def _copy_rules(
             clone.formula = [
                 storable_operand(refs.operand(f, target.title), names) for f in rule.formula
             ]
+            for point in rule_points(clone):
+                point.val = storable_operand(refs.operand(str(point.val), target.title), names)
             target.conditional_formatting.add(str(entry.sqref), clone)
 
 

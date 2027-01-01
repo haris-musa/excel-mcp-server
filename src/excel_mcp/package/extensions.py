@@ -11,11 +11,10 @@ from html import unescape
 from typing import Protocol
 from xml.sax.saxutils import escape
 
-from openpyxl.utils.cell import column_index_from_string, get_column_letter
-
 from excel_mcp.errors import WorkbookError
 from excel_mcp.package.lines import LineEdit
 from excel_mcp.refs import CellRange, clip_areas, parse_range
+from excel_mcp.rewrite import Mover
 
 SPARKLINES = "{05C60535-1F16-4fd2-B633-F4F36F0B64E0}"
 CONDITIONAL_FORMATS = "{78C0D931-6437-407d-A8EE-F0AAD7539E65}"
@@ -88,7 +87,6 @@ _FORMULA = re.compile(r"<xm:f>([^<]*)</xm:f>")
 _FORMULA_ITEM = re.compile(f"{_RULE.pattern}|{_VALIDATION.pattern}", re.S)
 _RULE_ID_ATTRIBUTE = re.compile(r'\bid="([^"]*)"')
 _GUID = re.compile(r'(<x14:id>|\b(?:xr2:uid|id)=")(\{[0-9A-Fa-f-]{36}\})')
-_CELL = re.compile(r"(\$?)\b([A-Z]{1,3})(\$?)(\d+)\b(?![!(\w])")
 
 
 def rewrite_extensions(extensions: dict[str, str], rewriter: Rewriter) -> None:
@@ -307,16 +305,8 @@ def _copy(item: str, rows: int, columns: int) -> str:
 
 
 def _shifted(text: str, rows: int, columns: int) -> str:
-    """The relative cell references of ``text`` moved, as when the text is copied."""
-
-    def move(match: re.Match[str]) -> str:
-        column_fixed, letters, row_fixed, number = match.groups()
-        column = column_index_from_string(letters)
-        column += 0 if column_fixed else columns
-        row = int(number) + (0 if row_fixed else rows)
-        return f"{column_fixed}{get_column_letter(column)}{row_fixed}{row}"
-
-    return _CELL.sub(move, text)
+    """The formula ``text``, escaped as in the XML, moved as when it is copied."""
+    return escape(Mover(rows, columns).operand(unescape(text), ""))
 
 
 def _moved_item(item: str, rewriter: Rewriter) -> str | None:

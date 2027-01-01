@@ -43,6 +43,7 @@ from excel_mcp.package.arrays import dynamic_anchors
 from excel_mcp.package.lines import Axis, LineEdit
 from excel_mcp.package.references import rewrite_lines
 from excel_mcp.refs import CellRange, cell_name, parse_range
+from excel_mcp.rewrite import folded
 from excel_mcp.workspace import worksheets
 
 
@@ -69,8 +70,8 @@ def edit_lines(
     _check_arrays(workbook, sheet, edit)
     dead = dead_tables(sheet, edit)
     drop_table_slicers(workbook, sheet, dead)
-    shifter = Shifter(edit, dead)
     names = workbook.sheetnames
+    shifter = Shifter(edit, dead, folded(names))
     results = filter_results(sheet, edit, formula_values)
     try:
         for other in worksheets(workbook):

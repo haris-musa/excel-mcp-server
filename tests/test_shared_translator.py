@@ -10,12 +10,12 @@ from openpyxl.utils import get_column_letter
 from excel_mcp.shared_translator import SharedTranslator
 
 REFERENCES = [
-    "A1", "$A$1", "$A1", "A$1", "b7", "$c$9", "XFD1048576", "AA10", "ZZZ1", "Z9",
+    "A1", "$A$1", "$A1", "A$1", "b7", "$C$9", "AA10", "Z9",
     "A1:B5", "$A$1:B$2", "A1:$B$2", "a2:C3", "3:5", "$3:$5", "3:$5", "A:C", "$A:B", "A:$C",
     "Sheet1!A1", "'My Sheet'!$B$2:C3", "Sheet1!A:A", "Sheet1!2:3", "'It''s'!A1",
     "Sheet1:Sheet3!A1", "Total", "tax_rate", "Table1[Col]", "Table1[[#This Row],[Col]]",
     "Name:C2", "C2:Name", "A1:Name:B2", "R1C1", "A1B", "[1]Sheet1!A1",
-    "A1#", "INDIRECT", "1048576:1048577",
+    "A1#", "INDIRECT",
 ]  # fmt: skip
 OPERANDS = ['"A1 and B2"', '"say ""B2"""', "1", "2.5E3", "TRUE", "#REF!", "{1,2;3,4}", "-3", "50%"]
 OPERATORS = ["+", "-", "*", "/", "^", "&", "=", "<>", ">=", "<", " + ", "  *  ", ",", ";"]
@@ -39,11 +39,13 @@ def formula(random_: random.Random, depth: int = 0) -> str:
     return parts[0] if len(parts) == 1 else "".join(parts[:-1])
 
 
-def outcome(make: type[Translator], text: str, origin: str, dest: str) -> str:
+def as_openpyxl(text: str, origin: str, dest: str) -> bool:
+    """Whether the results are equal; openpyxl refuses what leaves the sheet."""
     try:
-        return make(text, origin).translate_formula(dest)
-    except (TranslatorError, TokenizerError) as error:
-        return type(error).__name__
+        expected = Translator(text, origin).translate_formula(dest)
+    except (TranslatorError, TokenizerError):
+        return True
+    return SharedTranslator(text, origin).translate_formula(dest) == expected
 
 
 @pytest.mark.parametrize("seed", range(8))
@@ -54,9 +56,7 @@ def test_every_formula_translates_as_openpyxl_translates_it(seed: int) -> None:
         origin = f"{get_column_letter(random_.randint(1, 40))}{random_.randint(1, 60)}"
         for _ in range(6):
             dest = f"{get_column_letter(random_.randint(1, 60))}{random_.randint(1, 90)}"
-            assert outcome(SharedTranslator, text, origin, dest) == outcome(
-                Translator, text, origin, dest
-            ), (text, origin, dest)
+            assert as_openpyxl(text, origin, dest), (text, origin, dest)
 
 
 @pytest.mark.parametrize(
@@ -64,20 +64,22 @@ def test_every_formula_translates_as_openpyxl_translates_it(seed: int) -> None:
 )
 def test_odd_formulas_translate_as_openpyxl_translates_them(text: str) -> None:
     for dest in ("A1", "B2", "C9", "AB40"):
-        assert outcome(SharedTranslator, text, "B2", dest) == outcome(Translator, text, "B2", dest)
+        assert as_openpyxl(text, "B2", dest)
 
 
-def test_offsets_that_leave_the_sheet_are_refused_as_they_are() -> None:
-    for text, dest in [
-        ("=A1", "A1"),
-        ("=B1", "A2"),
-        ("=ZZZ1", "C2"),
-        ("=1:2", "B1"),
-        ("=$A1+A$1", "A1"),
-    ]:
-        assert outcome(SharedTranslator, text, "B2", dest) == outcome(Translator, text, "B2", dest)
-    with pytest.raises(TranslatorError):
-        SharedTranslator("=A1", "B2").translate_formula("B1")
+@pytest.mark.parametrize(
+    ("text", "dest", "expected"),
+    [
+        ("=SUM(A1048574:A1048575)", "C3", "=SUM(A1048576:A1)"),
+        ("=A1048574", "C4", "=A1"),
+        ("=A1", "A1", "=XFC1"),
+        ("=SUM(ZIP1:A3)", "C5", "=SUM(ZIP1:A7)"),
+        ("=A1048577+ZIP1", "D2", "=A1048577+ZIP1"),
+    ],
+)
+def test_a_shared_formula_goes_on_at_the_opposite_edge(text: str, dest: str, expected: str) -> None:
+    """What Excel shows for a file with the formula shared from C1."""
+    assert SharedTranslator(text, "C1").translate_formula(dest) == expected
 
 
 def test_row_and_column_offsets_can_be_given_instead_of_a_cell() -> None:

@@ -13,6 +13,13 @@ from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 MAX_ROW = 1_048_576
 MAX_COLUMN = 16_384
 
+# A column and a row that exist, as regular expressions: ZIP1 and A1048577 are names.
+COLUMN = r"(?:[A-Za-z]{1,2}|[A-Wa-w][A-Za-z]{2}|[Xx](?:[A-Ea-e][A-Za-z]|[Ff][A-Da-d]))"
+ROW = (
+    r"(?:0*(?:[1-9][0-9]{0,5}|10[0-3][0-9]{4}|104[0-7][0-9]{3}|1048[0-4][0-9]{2}"
+    r"|10485[0-6][0-9]|104857[0-6]))"
+)
+
 _COLUMN_SPAN = re.compile(r"([A-Za-z]{1,3}):([A-Za-z]{1,3})")
 _ROW_SPAN = re.compile(r"(\d+):(\d+)", re.ASCII)
 

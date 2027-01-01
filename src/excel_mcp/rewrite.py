@@ -5,7 +5,7 @@ tokens are rewritten, so text, names and functions are never touched.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterator
+from collections.abc import Container, Iterable, Iterator
 from typing import Any
 
 from openpyxl.chart.data_source import MultiLevelStrRef, NumRef, StrRef
@@ -13,9 +13,12 @@ from openpyxl.descriptors.serialisable import Serialisable
 from openpyxl.formula.tokenizer import Token
 
 from excel_mcp.calc.parser import MAX_FORMULA_LENGTH
+from excel_mcp.cell_refs import split_reference
 from excel_mcp.errors import LimitExceededError
 from excel_mcp.formula_tokens import FormulaTokenizer
 from excel_mcp.range_ends import range_ends
+
+REF_ERROR = "#REF!"
 
 
 def within_limit(rewritten: str, formula: str) -> str:
@@ -30,6 +33,10 @@ def within_limit(rewritten: str, formula: str) -> str:
 
 class ReferenceRewriter(ABC):
     """Rewrites each reference of a formula; ``host`` is the sheet the formula is written on."""
+
+    sheets: Container[str] | None = None
+    """The workbook's `folded` sheet names, for a rewriter that changes some sheets only: they
+    tell whether ``Start:Data!A1`` starts at a name or on a sheet."""
 
     @abstractmethod
     def reference(self, text: str, host: str) -> str:
@@ -48,11 +55,36 @@ class ReferenceRewriter(ABC):
         return tokenizer.render()
 
     def _ends(self, text: str, host: str) -> str:
-        return ":".join(self.reference(end, host) for end in range_ends(text))
+        return ":".join(self.reference(end, host) for end in range_ends(text, self.sheets))
 
     def operand(self, operand: str, host: str) -> str:
         """`formula` for text stored without the "=", as in names, rules and chart references."""
         return self.formula(f"={operand}", host).removeprefix("=")
+
+
+class Mover(ReferenceRewriter):
+    """Rewrites a formula as Excel does when it is copied: only relative references move, and
+    one that leaves the sheet becomes #REF!."""
+
+    def __init__(self, rows: int, columns: int) -> None:
+        self.rows = rows
+        self.columns = columns
+
+    def reference(self, text: str, host: str) -> str:
+        split = split_reference(text)
+        if split is None:
+            return text
+        qualifier, cells = split
+        moved = [cell.moved(self.rows, self.columns) for cell in cells]
+        prefix = "" if qualifier is None else f"{qualifier}!"
+        if None in moved:
+            return prefix + REF_ERROR
+        return prefix + ":".join(cell.text() for cell in moved if cell)
+
+
+def folded(sheet_names: Iterable[str]) -> frozenset[str]:
+    """Sheet names in lower case, as Excel compares them."""
+    return frozenset(name.casefold() for name in sheet_names)
 
 
 def chart_references(node: Any) -> Iterator[NumRef | StrRef | MultiLevelStrRef]:
