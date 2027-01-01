@@ -4,7 +4,8 @@ from dataclasses import dataclass
 
 from openpyxl.utils import quote_sheetname
 
-from excel_mcp.formulas import split_top_level, unquote
+from excel_mcp.formula_tokens import split_top_level
+from excel_mcp.formulas import unquote
 from excel_mcp.operations.tables import is_valid_name
 from excel_mcp.rewrite import ReferenceRewriter, within_limit
 
@@ -47,13 +48,13 @@ class SheetRenameRefs(ReferenceRewriter):
 
     def reference(self, text: str, host: str) -> str:
         pieces = split_top_level(text, "!")
-        if len(pieces) != 2:
+        if len(pieces) < 2:
             return text
         names = unquote(pieces[0]).split(":")
         if self.old.casefold() not in (name.casefold() for name in names):
             return text
         renamed = [self.new if name.casefold() == self.old.casefold() else name for name in names]
-        return f"{_qualifier(':'.join(renamed))}!{pieces[1]}"
+        return f"{_qualifier(':'.join(renamed))}!{'!'.join(pieces[1:])}"
 
 
 def _qualifier(names: str) -> str:

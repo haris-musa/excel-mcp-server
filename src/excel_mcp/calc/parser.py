@@ -9,6 +9,7 @@ from openpyxl.utils.cell import column_index_from_string
 
 from excel_mcp.calc.values import ERRORS, REF, UncalculableError, number_literal
 from excel_mcp.formula_tokens import FormulaTokenizer
+from excel_mcp.range_ends import range_ends
 from excel_mcp.refs import MAX_COLUMN, MAX_ROW, row_number
 from excel_mcp.structured import StructuredRef, parse_structured
 
@@ -318,16 +319,18 @@ def _operand(token: Token) -> Node:
 
 
 def parse_reference(text: str) -> Node:
+    if text.upper().endswith("#REF!"):
+        return ErrorLiteral(REF.code)
+    if len(ends := range_ends(text)) > 1 and all(ends):
+        return _spanned([parse_reference(end) for end in ends])
     if "[" in text:
         found = parse_structured(text)
         if found is None:
             raise UncalculableError("structured reference")
         return TableRef(found)
     qualifier, body = split_sheet(text)
-    if "#" in body.replace("#REF!", ""):
+    if "#" in body:
         raise UncalculableError("structured reference")
-    if body.upper() == "#REF!":
-        return ErrorLiteral(REF.code)
     sheets = _sheets(qualifier) if qualifier is not None else ()
     ref = _cells(sheets, body)
     # Letters and digits past the last column or row can be a defined name, such as ZIP1.
@@ -336,6 +339,24 @@ def parse_reference(text: str) -> Node:
     if text.upper() in ERRORS:
         return ErrorLiteral(text.upper())
     return Name(sheets[0] if sheets else None, body.removeprefix("_xlpm."))
+
+
+def _spanned(ends: list[Node]) -> Node:
+    """The range from the first to the last of some references: ``Data!A2:Data!A10``."""
+    for end in ends:
+        if isinstance(end, ErrorLiteral):
+            return end
+    areas = [end for end in ends if isinstance(end, Ref) and end.top and end.left]
+    if len(areas) < len(ends) or len({str(area.sheets).casefold() for area in areas}) > 1:
+        raise UncalculableError("range between names or sheets")
+    return Ref(
+        areas[0].sheets,
+        min(area.top or 1 for area in areas),
+        min(area.left or 1 for area in areas),
+        max(area.bottom or 1 for area in areas),
+        max(area.right or 1 for area in areas),
+        any(area.relative for area in areas),
+    )
 
 
 def _cells(sheets: tuple[str, ...], body: str) -> Ref | None:

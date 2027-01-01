@@ -34,6 +34,15 @@ All notable changes to this project are documented here. The format follows
   previews and Protected View show them, and a single row or column fills a larger range as in Excel.
   Errors in the range of an array formula are saved as errors instead of text, and `ROW()` and `COLUMN()`
   in it stand for the whole range.
+- Each part of a range with its ends written apart, such as `INDEX(A1:A10,2):A10`, `Data!A2:Data!A10`,
+  `Start:A10`, `Sales[[#Headers],[Qty]]:B9` or `A1:B2:C3`, moves as in Excel when rows or columns are
+  inserted or deleted, cells are copied, sorted or filled, and a sheet is renamed or copied. Often only
+  one end moved, so the formula used the wrong cells without a warning. Shared formulas such as
+  `A1:INDEX(A1:A3,2)` are also read right.
+- `Data!A2:Data!A10` is calculated as `Data!A2:A10`. An edit replaced its saved result with `#REF!`, as
+  it did for `B2:Sales[Qty]`.
+- A workbook with a formula such as `INDEX(Data!A1:A10,2):Data!A10` or `INDEX(A1:A10,2):#REF!` can be
+  edited, and such a formula can be written. It was refused.
 - `export_csv` with `formatted=true` keeps text in date-formatted cells as text, leaves error
   values unformatted, uses the workbook's 1904 date system, and formats uncached spilled elapsed
   times in days. Results that spill from a date-formatted cell and dates stored as ISO text show

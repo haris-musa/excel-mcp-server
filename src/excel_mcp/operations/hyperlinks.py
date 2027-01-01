@@ -10,7 +10,8 @@ from openpyxl.worksheet.worksheet import Worksheet
 from pydantic import BaseModel, Field
 
 from excel_mcp.errors import InvalidArgumentError
-from excel_mcp.formulas import split_top_level, unquote
+from excel_mcp.formula_tokens import split_top_level
+from excel_mcp.formulas import unquote
 from excel_mcp.inputs import InputModel
 from excel_mcp.lazy_workbook import held_cells
 from excel_mcp.links import is_allowed_address
