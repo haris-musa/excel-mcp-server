@@ -18,6 +18,11 @@
   <a href="https://trendshift.io/repositories/13975" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/repositories/13975" alt="haris-musa%2Fexcel-mcp-server | Trendshift" width="250" height="55"/></a>
 </p>
 
+<p align="center">
+  <b>Sponsor:</b> <a href="https://browser302.com/?ref=excel_mcp"><b>Browser302</b></a>: cloud browsers for AI agents, with a remote MCP server.<br>
+  <sub>Paid placement. The maintainer earns a commission on sign-ups through this link.</sub>
+</p>
+
 # Excel MCP Server
 
 An open-source [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that lets
