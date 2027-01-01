@@ -13,8 +13,8 @@ from excel_mcp.errors import InvalidArgumentError, LimitExceededError
 from excel_mcp.formulas import storable_formula
 from excel_mcp.inputs import InputModel
 from excel_mcp.operations.cells import store_value, stored_cells_in, writable_cell
-from excel_mcp.operations.shifting import Mover
 from excel_mcp.refs import MAX_ROW, CellRange, cell_name, parse_range
+from excel_mcp.rewrite import Mover
 from excel_mcp.structured import StructuredRef, qualify_formula
 from excel_mcp.values import plain_value, to_cell
 from excel_mcp.workspace import sheet_names

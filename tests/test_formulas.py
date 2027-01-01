@@ -291,3 +291,46 @@ def test_an_unmatched_bracket_beside_a_possible_call_is_refused(name: str) -> No
 )
 def test_columns_with_brackets_in_their_names_are_allowed(formula: str) -> None:
     assert storable_formula(formula, ["S", "it's"]) == formula
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "=SUM(A2:Sheet1!A10)",
+        "=SUM($A$2:A3:'My Sheet'!A10)",
+        "=SUM(Start:Sheet1!A10)",
+        "=SUM(Start:Sheet1:Sheet3!A10)",
+        "=LET(_xlpm.a,A1,SUM(_xlpm.a:Sheet1!A3))",
+    ],
+)
+def test_a_range_can_start_at_a_cell_or_name_and_end_on_a_sheet(formula: str) -> None:
+    check_formula(formula, SHEETS)
+
+
+@pytest.mark.parametrize(
+    "start",
+    [
+        # Excel opens 5:Sheet1!A1 as a link to the workbook "Sheet1".
+        "5", "1a", "1.5", "1E5", "$5", "$A", "A2:5", "5:A2", "Start:5",
+        "[1]Start", "[Book.xlsx]Start", "[1]", "A1:[1]Start", "'Start'", r"C:\\x", r"\\srv",
+        "cmd|x",
+        "Missing!A1:Start", "Start:[1]Sheet1!A1", "", "Start:", "@Start", "a?b",
+        "WEBSERVICE", "webservice", "PY", "DDE", "A1:CALL", "WEBSERVICE:Start",
+        "_xlfn.WEBSERVICE", "_xleta.WEBSERVICE", "_xleta.FILES", "_xlfn.SUM",
+    ],
+)  # fmt: skip
+@pytest.mark.parametrize("end", ["Sheet1!A1", "'Sheet1'!A1:B2", "Missing!A1", "[1]Sheet1!A1"])
+def test_nothing_else_can_stand_before_the_sheet(start: str, end: str) -> None:
+    with pytest.raises((UnsafeFormulaError, InvalidFormulaError)):
+        check_formula(f"=SUM({start}:{end})", SHEETS)
+
+
+@pytest.mark.parametrize(
+    "end",
+    ["Missing!A1", "[1]Sheet1!A1", "'[b.xlsx]Sheet1'!A1", "Sheet1![1]Sheet1!A1", "Sheet1:No!A1",
+     "'Sheet1:No'!A1", "Sheet1!WEBSERVICE(A1)", "Sheet1!FILES(A1)", "Sheet1!cmd|x!A1"],
+)  # fmt: skip
+def test_what_follows_the_start_of_a_range_is_checked(end: str) -> None:
+    for start in ("A2", "Start", "A2:Start"):
+        with pytest.raises((UnsafeFormulaError, InvalidFormulaError)):
+            check_formula(f"=SUM({start}:{end})", SHEETS)

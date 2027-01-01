@@ -27,6 +27,7 @@ from excel_mcp import plain_refs
 from excel_mcp.errors import InvalidFormulaError, UnsafeFormulaError
 from excel_mcp.formula_syntax import check_syntax, invalid_formula
 from excel_mcp.formula_tokens import FormulaTokenizer, split_top_level
+from excel_mcp.refs import COLUMN, ROW
 from excel_mcp.spill import store_spills
 from excel_mcp.text import quoted
 from excel_mcp.xlfn import add_prefixes
@@ -68,6 +69,7 @@ BLOCKED_FUNCTIONS = frozenset(
 
 # Brackets and slashes make a link point into another workbook or file.
 _LINK_ESCAPES = re.compile(r"[\\[\]]|://")
+_RANGE_START = re.compile(rf"\$?{COLUMN}\$?{ROW}|[^\W\d][\w.]*")
 _FUNCTION_PREFIXES = ("_XLFN.", "_XLWS.", "_XLUDF.", "_XLETA.")
 
 
@@ -188,7 +190,23 @@ def _check_token(token: Token, sheets: dict[str, str]) -> None:
             f"Function {name} is not allowed because it can access the network or other programs."
         )
     # The ":" of "INDEX(...):Sheet1!A3" starts the token.
-    _check_qualifiers(token.value.removeprefix(":"), sheets)
+    _check_qualifiers(_after_start(token.value.removeprefix(":"), sheets), sheets)
+
+
+def _after_start(reference: str, sheets: dict[str, str]) -> str:
+    """What follows the cells and names a range starts at: ``Data!A10`` of ``A2:Data!A10``.
+
+    Anything else before a ":" has to be a sheet: Excel reads ``5:Data!A1`` as a link to
+    another workbook.
+    """
+    start, colon, rest = reference.partition(":")
+    while colon and _RANGE_START.fullmatch(start) and start.casefold() not in sheets:
+        name = normalize_function_name(start)
+        if name in BLOCKED_FUNCTIONS or name != start.upper():  # a function, as _xleta.NAME
+            break
+        reference = rest
+        start, colon, rest = reference.partition(":")
+    return reference
 
 
 def _check_qualifiers(reference: str, sheets: dict[str, str]) -> None:

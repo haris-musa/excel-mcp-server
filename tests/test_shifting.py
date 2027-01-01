@@ -6,7 +6,7 @@ from excel_mcp.refs import CellRange
 
 
 def shifter(axis: Axis, at: int, count: int = 1, *, delete: bool = False) -> Shifter:
-    return Shifter(LineEdit("S", axis, at, count, delete), {})
+    return Shifter(LineEdit("S", axis, at, count, delete), {}, {"s", "t"})
 
 
 @pytest.mark.parametrize(
@@ -75,7 +75,8 @@ def test_a_row_number_of_thousands_of_digits(reference: str) -> None:
     """int() refuses more than 4,300 digits."""
     shift = shifter("rows", 1)
     formula = f"=SUM({reference.format('9' * 5000)})"
-    assert shift.formula(formula, "S") == formula
+    # Past the last row it is a name.
+    assert shift.formula(formula, "S") == formula.replace("A1:", "A2:")
     zeros = f"=SUM({reference.format('0' * 5000 + '5')})"
     assert shift.formula(zeros, "S") == shift.formula(f"=SUM({reference.format(5)})", "S")
 
@@ -88,7 +89,7 @@ def test_references_on_other_sheets_are_left_alone() -> None:
 def test_references_to_deleted_tables_and_columns() -> None:
     dead = {"orders": frozenset({"qty"}), "gone": None}
     edit = LineEdit("S", "columns", 2, 1, delete=True)
-    shifted = Shifter(edit, dead)
+    shifted = Shifter(edit, dead, {"s"})
     assert shifted.formula("=SUM(Orders[Qty])", "S") == "=SUM(#REF!)"
     assert shifted.formula("=SUM(Orders[[Qty]:[Cost]])", "S") == "=SUM(#REF!)"
     assert shifted.formula("=SUM(Orders[Cost])", "S") == "=SUM(Orders[Cost])"

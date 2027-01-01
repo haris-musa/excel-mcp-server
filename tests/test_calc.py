@@ -105,14 +105,13 @@ async def test_work_is_bounded(call: ToolCall, files: Path) -> None:
     assert data["uncalculated"] == {"A1": "too much to calculate"}
 
 
-async def test_references_past_the_edge_of_the_sheet_are_unknown_names(
-    call: ToolCall, files: Path
-) -> None:
+async def test_references_past_the_edge_of_the_sheet_are_names(call: ToolCall, files: Path) -> None:
     make_workbook(files / "calc.xlsx", {"A1": "=XFE1", "A2": "=SUM(B2:B1048577)"})
 
     data = await read_values(call, "A1:A2")
 
-    assert data["values"] == [["#NAME?"], ["#NAME?"]]
+    assert data["values"] == [["#NAME?"]]
+    assert data["uncalculated"] == {"A2": "range between names or sheets"}
 
 
 async def test_dates_come_back_as_dates(call: ToolCall, files: Path) -> None:

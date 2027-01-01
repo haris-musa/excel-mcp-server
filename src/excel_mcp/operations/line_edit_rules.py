@@ -15,12 +15,13 @@ from openpyxl.workbook import Workbook
 from openpyxl.worksheet.cell_range import CellRange as SheetRange
 from openpyxl.worksheet.worksheet import Worksheet
 
+from excel_mcp.cell_refs import ReferenceEnd
 from excel_mcp.formulas import storable_operand
-from excel_mcp.operations.shifting import Mover, Shifter
-from excel_mcp.operations.workbook_rewrite import rewritten_operand, rule_points
+from excel_mcp.operations.shifting import Shifter
+from excel_mcp.operations.workbook_rewrite import rewrite_points
 from excel_mcp.package.model import canonical_sqref, state_of
 from excel_mcp.refs import CellRange
-from excel_mcp.rewrite import ReferenceRewriter
+from excel_mcp.rewrite import Mover, ReferenceRewriter
 
 
 @dataclass
@@ -47,8 +48,7 @@ def update_rules(worksheet: Worksheet, shifter: Shifter, sheet_names: list[str])
     rules = ConditionalFormattingList()
     for entry in worksheet.conditional_formatting:
         for rule in entry.rules:
-            for point in rule_points(rule):
-                point.val = rewritten_operand(str(point.val), host, shifter, sheet_names)
+            rewrite_points(rule, host, shifter, sheet_names)
             key = (canonical_sqref(str(entry.sqref)), str(rule.priority))
             for number, group in enumerate(
                 moved(list(entry.sqref.ranges), list(rule.formula or []))
@@ -102,7 +102,10 @@ def _relocate(
             if moves and not edit.delete and last == edit.at - 1:
                 span = (span[0], span[1] + edit.count)  # Excel extends a range over inserted lines.
             cell = (start, area.min_col) if rows else (area.min_row, start)
-            texts = [shifter.operand(_retarget(f, corner, cell, host), host) for f in formulas]
+            texts = [_retarget(f, corner, cell, host) for f in formulas]
+            if start < last:
+                texts = [_Pinner(shifter).operand(text, host) for text in texts]
+            texts = [shifter.operand(text, host) for text in texts]
             new = (
                 replace(area, min_row=span[0], max_row=span[1])
                 if rows
@@ -172,11 +175,36 @@ def _sqref(areas: list[CellRange]) -> str:
     return " ".join(str(area) for area in areas)
 
 
+class _Pinner(ReferenceRewriter):
+    """Fixes the end of a range that is deleted, for a rule on several lines: whichever deleted
+    line the range of a cell ends in, it is cut off at the same place."""
+
+    def __init__(self, shifter: Shifter) -> None:
+        self.shifter = shifter
+        self.sheets = shifter.sheets
+
+    def reference(self, text: str, host: str) -> str:
+        target = self.shifter.target(text, host)
+        if target is None or not self.shifter.edit.delete:
+            return text
+        prefix, parts = target
+        return prefix + ":".join(self._pinned(part).text() for part in parts)
+
+    def _pinned(self, part: ReferenceEnd) -> ReferenceEnd:
+        position, _ = self.shifter.position(part)
+        if position is None or self.shifter.edit.index(position) is not None:
+            return part
+        if self.shifter.edit.axis == "rows":
+            return replace(part, row_fixed=True)
+        return replace(part, column_fixed=True)
+
+
 class _OffsetFinder(ReferenceRewriter):
     """Collects how far the relative references of a formula lie from the rule's first cell."""
 
     def __init__(self, shifter: Shifter, origin: int) -> None:
         self.shifter = shifter
+        self.sheets = shifter.sheets
         self.origin = origin
         self.offsets: set[int] = set()
 

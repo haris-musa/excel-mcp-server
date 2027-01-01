@@ -22,6 +22,7 @@ from excel_mcp.operations.table_options import calculated_value
 from excel_mcp.package.guards import check_pivot_removal
 from excel_mcp.package.lines import LineEdit
 from excel_mcp.refs import CellRange, cell_name, parse_cell, parse_range
+from excel_mcp.rewrite import folded
 
 
 def _bounds(area: CellRange, edit: LineEdit) -> tuple[int, int]:
@@ -223,7 +224,9 @@ def _fill_calculated_columns(
         formula = column.calculatedColumnFormula
         if formula is not None and formula.attr_text:
             if edit.at == first:
-                reanchored = reanchor_inserted_rows(formula.attr_text, sheet.title, edit)
+                reanchored = reanchor_inserted_rows(
+                    formula.attr_text, sheet.title, edit, folded(sheet_names)
+                )
                 if reanchored != formula.attr_text:
                     formula.attr_text = storable_operand(reanchored, sheet_names)
             for row in range(edit.at, edit.at + edit.count):

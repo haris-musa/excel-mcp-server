@@ -9,10 +9,10 @@ from openpyxl.workbook import Workbook
 from openpyxl.worksheet.cell_range import MultiCellRange
 from openpyxl.worksheet.worksheet import Worksheet
 
-from excel_mcp.operations.shifting import Mover
 from excel_mcp.package import extensions, state_of
 from excel_mcp.package.model import canonical_sqref
 from excel_mcp.refs import CellRange, clip_areas
+from excel_mcp.rewrite import Mover
 
 
 def clear_conditional_formats(sheet: Worksheet, hole: CellRange) -> None:
