@@ -4,7 +4,8 @@ import math
 from dataclasses import dataclass
 
 from excel_mcp.calc.costs import STEPS_PER_UNIT, cells
-from excel_mcp.calc.functions.helpers import as_grid, numeric_matrix
+from excel_mcp.calc.functions.helpers import numeric_matrix
+from excel_mcp.calc.functions.lookup import exact_extent
 from excel_mcp.calc.leastsquares import Fit, least_squares
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
@@ -40,12 +41,12 @@ def _fit_steps(known_y: Value, known_x: Value = None, *_: Value) -> int:
 
 def read_data(known_y: Value, known_x: Value | None) -> Data:
     """The observations, checking shapes before values as Excel does."""
-    ys = as_grid(known_y)
+    ys = exact_extent(known_y)
     if ys.height != 1 and ys.width != 1:
         raise FormulaError(REF)
     by_row = ys.height == 1 and ys.width > 1
     n = ys.height * ys.width
-    xs = None if known_x is None else as_grid(known_x)
+    xs = None if known_x is None else exact_extent(known_x)
     if xs is not None and (xs.width if by_row else xs.height) != n:
         raise FormulaError(REF)
     y = [v for row in numeric_matrix(ys) for v in row]

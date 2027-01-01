@@ -104,7 +104,8 @@ def match(lookup: Value, array: Value, kind: Value = 1) -> float:
     order = to_number(scalar(kind))
     key = search.lookup_key(scalar(lookup))
     if not isinstance(array, Grid):
-        raise FormulaError(VALUE if isinstance(array, str) else NA)
+        # Excel refuses a value typed in, but not an array of one, which is no longer told apart.
+        raise UncalculableError("MATCH in a single value")
     line = vector(array)
     if order > 0:
         found = search.last_not_above(key, line.bisected_for(key))
@@ -210,10 +211,14 @@ def xlookup(
             raise FormulaError(NA)
         return if_not_found
     if by_row:
-        column = [results.at(row, found) for row in range(results.height)]
-        return Grid([[v] for v in column]) if len(column) > 1 else column[0]
-    row = [results.at(found, col) for col in range(results.width)]
-    return Grid([row]) if len(row) > 1 else row[0]
+        rows = [[results.at(row, found)] for row in range(results.height)]
+    else:
+        rows = [[results.at(found, col) for col in range(results.width)]]
+    if isinstance(results, RefGrid):
+        top, left = results.top, results.left
+        top, left = (top, left + found) if by_row else (top + found, left)
+        return RefGrid(rows, top, left, 1, sheet=results.sheet)  # pyright: ignore[reportArgumentType]
+    return rows[0][0] if len(rows) == len(rows[0]) == 1 else Grid(rows)
 
 
 @function("ROWS", array=(0,))

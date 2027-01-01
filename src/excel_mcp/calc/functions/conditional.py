@@ -102,15 +102,21 @@ def _resized(engine: "Engine", node: Node | None, cells: RefGrid) -> RefGrid:
         return cells
     if not isinstance(node, Ref) or node.top is None or node.left is None:
         shown = _reference(engine.eval(node))
-        if shown.height == cells.height and shown.width == cells.width:
+        if shown.total_rows == cells.total_rows and shown.total_cols == cells.total_cols:
             return shown
         raise UncalculableError("SUMIF with a computed sum range of a different size")
+    bottom, right = node.top + cells.height - 1, node.left + cells.width - 1
+    if cells.clipped:
+        # A criterion that blank cells meet selects what lies beside the unused ones too.
+        last_row, last_column = engine.extent(engine.sheets_of(node)[0])
+        bottom = max(bottom, last_row) if cells.clipped_rows else bottom
+        right = max(right, last_column) if cells.clipped_cols else right
     resized = Ref(
         node.sheets,
         node.top,
         node.left,
-        node.top + cells.height - 1,
-        node.left + cells.width - 1,
+        bottom,
+        right,
         node.relative,
     )
     return engine.reference(resized)
@@ -130,10 +136,10 @@ def _conditional(
     def result(value: Scalar) -> float:
         test = criterion(value)
         found = [
-            target.rows[row][col]
-            for row in range(source.height)
-            for col in range(source.width)
-            if test(source.rows[row][col])  # pyright: ignore[reportArgumentType]
+            value
+            for row, line in enumerate(target.rows)
+            for col, value in enumerate(line)
+            if test(source.at(row, col))
         ]
         return combine(selected_numbers(found))
 

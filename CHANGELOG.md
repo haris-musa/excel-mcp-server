@@ -25,6 +25,8 @@ All notable changes to this project are documented here. The format follows
   `=XLOOKUP(1,(A:A=E1)*(B:B=F1),C:C)`, are calculated instead of left out.
 - Array formulas entered with Ctrl+Shift+Enter keep their stored results when the workbook is edited, so
   previews and Protected View show them, and a single row or column fills a larger range as in Excel.
+  Errors in the range of an array formula are saved as errors instead of text, and `ROW()` and `COLUMN()`
+  in it stand for the whole range.
 
 ## [2.6.6] - 2026-12-30
 

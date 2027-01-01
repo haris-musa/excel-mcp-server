@@ -66,7 +66,7 @@ def run(engine: "Engine", lam: Lambda, *arguments: Value) -> Value:
 def _single(value: Value) -> Scalar:
     """The one value a calculation must give for each row, column or element."""
     if isinstance(value, Grid):
-        if value.height != 1 or value.width != 1:
+        if value.total_rows != 1 or value.total_cols != 1:
             raise FormulaError(CALC)
         return value.rows[0][0]
     return value

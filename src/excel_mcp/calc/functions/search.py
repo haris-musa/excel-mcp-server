@@ -5,8 +5,6 @@ unsorted data, or data of mixed types, the answer is whatever the bisection land
 these reproduce it.
 """
 
-from collections.abc import Sequence
-
 from excel_mcp.calc.criteria import has_wildcard
 from excel_mcp.calc.values import (
     ERROR_NUMBERS,
@@ -76,7 +74,7 @@ def exact(
     )
 
 
-class Line(Sequence[Scalar]):
+class Line:
     """The values a lookup searches: those held, then ``after`` for the rest of a whole column."""
 
     def __init__(self, held: list[Scalar], after: Scalar, size: int) -> None:
@@ -87,7 +85,7 @@ class Line(Sequence[Scalar]):
     def __len__(self) -> int:
         return self.size
 
-    def __getitem__(self, index: int) -> Scalar:  # pyright: ignore[reportIncompatibleMethodOverride]
+    def __getitem__(self, index: int) -> Scalar:
         return self.held[index] if index < len(self.held) else self.after
 
     def first_of_each(self) -> list[Scalar]:
@@ -168,7 +166,7 @@ def nearest(key: Scalar, values: list[Scalar], mode: int, *, from_end: bool) -> 
     return best
 
 
-def bisect(key: Scalar, values: Sequence[Scalar], *, nearest: int, descending: bool) -> int | None:
+def bisect(key: Scalar, values: Line, *, nearest: int, descending: bool) -> int | None:
     """XMATCH and XLOOKUP binary search: the key, else the nearest smaller or larger value.
 
     Duplicates of the key resolve to the first of them, or to the last in a descending search.

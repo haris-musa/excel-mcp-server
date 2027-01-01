@@ -18,7 +18,6 @@ from excel_mcp.calc.values import (
     RefGrid,
     UncalculableError,
     Value,
-    check_array_size,
     is_number,
     parse_number,
     scalar,
@@ -72,7 +71,7 @@ def _count(grid: Grid, counts: Callable[[Value], bool]) -> int:
 
 @function("COUNTBLANK")
 def countblank(cells: Value) -> float:
-    if not isinstance(cells, RefGrid) or cells.clipped_rows or cells.clipped_cols:
+    if not isinstance(cells, RefGrid) or cells.clipped:
         raise (
             FormulaError(VALUE)
             if not isinstance(cells, RefGrid)
@@ -214,14 +213,23 @@ def small(array: Value, k: Value) -> float:
 def _kth(array: Value, k: Value, reverse: bool) -> float:
     rank = to_number(scalar(k))
     position = math.ceil(rank)
-    values = array_numbers(array)
     if isinstance(array, WholeArray):
-        check_array_size(position, len(array.edge))
-        values += selected_numbers(array.edge) * min(max(position, 1), array.unheld)
-    values.sort(reverse=reverse)
+        return _kth_of_whole(array, rank, position, reverse)
+    values = sorted(array_numbers(array), reverse=reverse)
     if rank < 1 or position > len(values):
         raise FormulaError(NUM)
     return values[position - 1]
+
+
+def _kth_of_whole(array: WholeArray, rank: float, position: int, reverse: bool) -> float:
+    shown = array.with_edge()
+    counted = [(value, 1) for value in array_numbers(shown)]
+    counted += [(value, shown.unheld) for value in selected_numbers(shown.edge)]
+    for value, count in sorted(counted, reverse=reverse) if rank >= 1 else ():
+        position -= count
+        if position <= 0:
+            return value
+    raise FormulaError(NUM)
 
 
 def _rank(number: Value, ref: Value, order: Value, average: bool) -> float:

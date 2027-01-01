@@ -6,7 +6,7 @@ from collections.abc import Callable, Iterable, Sequence
 from decimal import ROUND_DOWN, ROUND_HALF_UP, ROUND_UP, Decimal
 from functools import reduce
 
-from excel_mcp.calc.functions.helpers import aligned, as_grid, numbers
+from excel_mcp.calc.functions.helpers import aligned, as_grid, numbers, selected_numbers
 from excel_mcp.calc.operators import apply_binary, elementwise
 from excel_mcp.calc.registry import function
 from excel_mcp.calc.values import (
@@ -16,7 +16,6 @@ from excel_mcp.calc.values import (
     VALUE,
     ExcelError,
     FormulaError,
-    Grid,
     Scalar,
     UncalculableError,
     Value,
@@ -44,20 +43,26 @@ def naive_sum(values: Iterable[float]) -> float:
 
 def sum_and_count(args: Sequence[Value]) -> tuple[float, int]:
     """The sum and the count of the numbers, all lines of whole columns included."""
-    values = [number for arg in args for number in numbers([arg, *_edge(arg)])]
-    total, count = naive_sum(values), len(values)
-    for arg in args:
+    shown = [arg.with_edge() if isinstance(arg, WholeArray) else arg for arg in args]
+    values = numbers(shown)
+    total, count, largest = naive_sum(values), len(values), 0.0
+    for arg in shown:
         if isinstance(arg, WholeArray):
-            repeated, lines = numbers(_edge(arg)), arg.unheld - 1
-            if not all(number.is_integer() for number in repeated):
-                raise UncalculableError("rounding of a sum over whole rows or columns")
-            total += sum(repeated) * lines
-            count += len(repeated) * lines
+            repeated = selected_numbers(arg.edge)
+            count += len(repeated) * arg.unheld
+            total += sum(repeated) * arg.unheld
+            largest += sum(map(abs, repeated)) * arg.unheld
+    if largest and not _adds_exactly(values, largest):
+        raise UncalculableError("rounding of a sum over whole rows or columns")
     return total, count
 
 
-def _edge(value: Value) -> list[Value]:
-    return [Grid([value.edge])] if isinstance(value, WholeArray) else []
+def _adds_exactly(values: list[float], repeated: float) -> bool:
+    """Whether the numbers and multiples of them have the same sum in any order."""
+    return (
+        all(value.is_integer() for value in values)
+        and sum(map(abs, values)) + repeated < _WHOLE_LIMIT
+    )
 
 
 def snap(quotient: float) -> float:

@@ -8,6 +8,7 @@ from openpyxl.cell.cell import Cell, MergedCell
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
+from excel_mcp.calc.cells import CellKey
 from excel_mcp.calc.dynamic import is_dynamic_array
 from excel_mcp.calc.engine import MAX_WORK, Engine
 from excel_mcp.calc.parser import Name
@@ -59,6 +60,7 @@ class _Refresh:
         self.workbook = workbook
         self.max_cells = max_cells
         self.work_left = REFRESH_WORK
+        self.areas = legacy_areas(workbook)
 
     def dynamic(self, anchor: Cell) -> str:
         formula, grid = self._calculate(anchor)
@@ -77,6 +79,7 @@ class _Refresh:
         if self.work_left <= 0:
             return formula, None
         engine = Engine(Workbook(), self.workbook, max_work=min(self.work_left, MAX_WORK))
+        engine.areas = self.areas
         try:
             grid = engine.spill(cast(Worksheet, anchor.parent), anchor.row, anchor.column, formula)
         except UncalculableError:
@@ -114,6 +117,16 @@ def refresh_spills(workbook: Workbook, limits: Limits) -> None:
         previous = results
 
 
+def legacy_areas(workbook: Workbook) -> dict[CellKey, CellRange]:
+    """The range each legacy array formula over several cells was entered in."""
+    return {
+        (cast(Worksheet, cell.parent).title, cell.row, cell.column): parse_range(
+            cast(ArrayFormula, cell.value).ref
+        )
+        for cell in arrays.legacy_anchors(workbook)
+    }
+
+
 def _check_areas(legacy: list[tuple[Cell, CellRange]], limits: Limits) -> None:
     """Filling an array formula creates every cell it declares, whether the file has it or not."""
     for cell, area in legacy:
@@ -145,7 +158,7 @@ def _fill_legacy(sheet: Worksheet, anchor: Cell, area: CellRange, grid: Grid | N
             line = 0 if grid.total_rows == 1 else row - area.min_row
             place = 0 if grid.total_cols == 1 else col - area.min_col
             held = line < grid.total_rows and place < grid.total_cols
-            store_value(target, _stored(grid.at(line, place) if held else NA))
+            _store_item(target, grid.at(line, place) if held else NA)
 
 
 def _has_new_errors(grid: Grid) -> bool:
@@ -206,14 +219,18 @@ def _fill(sheet: Worksheet, anchor: Cell, grid: Grid) -> list[tuple[Cell, object
             if row_offset == 0 and col_offset == 0:
                 continue
             target = cast(Cell, sheet.cell(anchor.row + row_offset, anchor.column + col_offset))
-            if isinstance(item, ExcelError):
-                target.value = item.code
-            else:
-                store_value(target, _stored(item))
-                if target.data_type == "s":
-                    target.data_type = "str"  # how Excel stores the text a formula spilled
+            _store_item(target, item)
+            if target.data_type == "s":
+                target.data_type = "str"  # how Excel stores the text a formula spilled
             spilled.append((target, (target.value, target.data_type)))
     return spilled
+
+
+def _store_item(cell: Cell, item: Scalar) -> None:
+    if isinstance(item, ExcelError):
+        cell.value = item.code
+    else:
+        store_value(cell, _stored(item))
 
 
 def _stored(item: Scalar) -> str | int | float | bool:

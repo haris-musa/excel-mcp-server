@@ -111,7 +111,7 @@ def _broadcast(function: Callable[..., Scalar], *values: Value) -> Value:
     height = max(grid.height for grid in grids)
     width = max(grid.width for grid in grids)
     check_array_size(height, width)
-    clipped = {(g.clipped_rows, g.clipped_cols) for g in grids if g.clipped_rows or g.clipped_cols}
+    clipped = {(g.clipped_rows, g.clipped_cols) for g in grids if g.clipped}
     if len(clipped) > 1 or (True, True) in clipped:
         raise UncalculableError("whole rows combined with whole columns")
     if clipped and any(isinstance(g, RefGrid) and g.sheets > 1 for g in grids):

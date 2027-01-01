@@ -65,10 +65,10 @@ from excel_mcp.calc.values import (
     Value,
     scalar,
 )
-from excel_mcp.calc.whole import readable, without_blanks
+from excel_mcp.calc.whole import readable
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.lazy_workbook import cell_count, extent
-from excel_mcp.refs import parse_range
+from excel_mcp.refs import CellRange, parse_range
 from excel_mcp.workspace import worksheets
 from excel_mcp.xlfn import FUTURE_FUNCTIONS
 
@@ -92,6 +92,7 @@ class Position:
     row: int
     col: int
     array: bool = False  # whether the formula there is an array formula
+    area: CellRange | None = None  # the cells a legacy array formula was entered in
 
 
 class Engine:
@@ -120,6 +121,7 @@ class Engine:
         self.trees: dict[CellKey, Node] = {}
         self.names: dict[tuple[str, str, str, int, int], tuple[Node, int]] = {}
         self.spills: dict[CellKey, Grid] = {}
+        self.areas: dict[CellKey, CellRange] = {}  # of legacy array formulas over several cells
         self.extents: dict[str, tuple[int, tuple[int, int]]] = {}
         self.active: set[CellKey] = set()
         self.work = 0
@@ -248,7 +250,8 @@ class Engine:
             raise FormulaError(REF)
         if not isinstance(cell.value, ArrayFormula):
             return self.reference(ref)  # Excel: a formula that spills nothing fills its own cell
-        if self.cached_value(sheet, ref.top, ref.left) is None:
+        legacy = (sheet.title, ref.top, ref.left) in self.areas
+        if not legacy and self.cached_value(sheet, ref.top, ref.left) is None:
             return self.spill_of(sheet, ref.top, ref.left, str(cell.value.text))
         area = parse_range(cell.value.ref)
         return self.reference(
@@ -261,7 +264,8 @@ class Engine:
         """The array that a formula entered as a dynamic array formula in this cell produces."""
         tree = bind(parse(formula), self.workbook, sheet, row, col)
         outer = self.here
-        self.here = Position(sheet, row, col, array=True)
+        area = self.areas.get((sheet.title, row, col))
+        self.here = Position(sheet, row, col, array=True, area=area)
         try:
             with date_system(self.epoch):
                 self.scheduler.calculate_precedents(tree, sheet)
@@ -271,7 +275,10 @@ class Engine:
                     value = error.error
         finally:
             self.here = outer
-        return without_blanks(value if isinstance(value, Grid) else Grid([[value]]))
+        if isinstance(value, Grid) and value.clipped:
+            raise UncalculableError("whole rows or columns as the result of an array formula")
+        rows = value.rows if isinstance(value, Grid) else [[value]]
+        return Grid([[0 if item is None else item for item in line] for line in rows])
 
     def evaluate_formula(self, sheet: Worksheet, row: int, col: int, formula: str) -> Scalar:
         """The value of a formula as if it were written in this cell, which it does not replace."""
@@ -596,7 +603,7 @@ class Engine:
 
         Every call goes through ``others``, the function's other arguments, so it counts them.
         """
-        if isinstance(array, Grid) and (array.clipped_rows or array.clipped_cols):
+        if isinstance(array, Grid) and array.clipped:
             raise UncalculableError("whole row or column where a single value is expected")
         # A text criterion or search key can be compared with every cell of a range.
         # For COUNTIFS and friends that includes criteria that aren't being lifted.

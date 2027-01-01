@@ -155,3 +155,32 @@ async def test_array_formulas_keep_their_results(call: ToolCall, book: Path) -> 
         "G1": 2,
         "G2": 3,
     }
+
+
+async def test_results_of_array_formulas_over_several_cells(call: ToolCall, book: Path) -> None:
+    workbook = load_workbook(book)
+    sheet = workbook["S"]
+    for ref, area, formula in [
+        ("A1", "A1:B2", "=1/{1;0}"),
+        ("A4", "A4:B6", "={10;20}"),
+        ("A8", "A8:B9", "=SUM(ROW())"),
+        ("A11", "A11:B12", "=SUM(COLUMN())"),
+    ]:
+        sheet[ref] = ArrayFormula(area, formula)
+    sheet["G1"], sheet["G2"] = "=ISERROR(B2)", "=SUM(A1:B2)"
+    sheet["G3"], sheet["G4"] = "=ROWS(_xlfn.ANCHORARRAY(A4))", "=COLUMNS(_xlfn.ANCHORARRAY(A4))"
+    workbook.save(book)
+
+    await _write(call, "J9", [["x"]])
+
+    stored = _results(book)
+    assert [stored[ref] for ref in ("G1", "G2", "G3", "G4")] == [True, "#DIV/0!", 3, 2]
+    assert [_cell(book, ref).get("t") for ref in ("B2", "A6", "B6")] == ["e", "e", "e"]
+    assert {stored[ref] for ref in ("A8", "B8", "A9", "B9")} == {17}
+    assert {stored[ref] for ref in ("A11", "B11", "A12", "B12")} == {3}
+
+
+async def test_a_spill_over_a_whole_row_is_left_to_excel(call: ToolCall, book: Path) -> None:
+    await _write(call, "A1", [[5]], sheet="Other")
+    await _write(call, "D4", [["=Other!1:1+1"], ["=COLUMNS(D4#)"]])
+    assert not {"D4", "D5"} & set(_results(book))

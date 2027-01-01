@@ -5,7 +5,7 @@ from it holds the results for the used part, and once more the result for a blan
 result of each of the million lines that follow.
 """
 
-from excel_mcp.calc.values import Grid, Scalar, UncalculableError, Value, is_number
+from excel_mcp.calc.values import Grid, RefGrid, Scalar, UncalculableError, Value, is_number
 
 # Functions that read nothing but the numbers and errors of an array, so lines without a number
 # make no difference to them however many there are.
@@ -25,6 +25,13 @@ _TEXT_ONLY = frozenset({"CONCAT", "TEXTJOIN"})
 _COUNTS_LINES = frozenset({
     "AVERAGE", "COLUMNS", "COUNT", "COUNTA", "HLOOKUP", "INDEX", "LARGE", "LOOKUP", "MATCH",
     "ROWS", "SMALL", "SUM", "SUMPRODUCT", "VLOOKUP", "XLOOKUP", "XMATCH",
+})  # fmt: skip
+
+# Functions that look for a position, or pair arrays, which the cells of several sheets lack.
+_ONE_SHEET = frozenset({
+    "COLUMNS", "CORREL", "COVARIANCE.P", "COVARIANCE.S", "HLOOKUP", "INDEX", "INTERCEPT",
+    "LOOKUP", "MATCH", "PEARSON", "ROWS", "RSQ", "SLOPE", "STEYX", "SUMPRODUCT", "SUMX2MY2",
+    "SUMX2PY2", "SUMXMY2", "VLOOKUP", "XLOOKUP", "XMATCH",
 })  # fmt: skip
 
 
@@ -56,23 +63,13 @@ class WholeArray(Grid):
         return WholeArray(rows, self.edge, columns=self.clipped_rows)
 
 
-def without_blanks(grid: Grid) -> Grid:
-    """The values a formula leaves in cells, where a blank one is 0."""
-    rows = [[0 if item is None else item for item in line] for line in grid.rows]
-    if isinstance(grid, WholeArray):
-        edge: list[Scalar] = [0 if item is None else item for item in grid.edge]
-        return WholeArray(rows, edge, columns=grid.clipped_rows)
-    if grid.clipped_rows or grid.clipped_cols:
-        lines = grid.width if grid.clipped_rows else grid.height
-        return WholeArray(rows, [0] * lines, columns=grid.clipped_rows)
-    return Grid(rows)
-
-
 def readable(name: str, value: Value) -> Value:
     """An argument as the function can read it: a whole array with a line of those not held.
 
     Refused where the number of those lines would change the result.
     """
+    if isinstance(value, RefGrid) and value.sheets > 1 and name in _ONE_SHEET:
+        raise UncalculableError(f"{name} of a 3-D reference")
     if not isinstance(value, WholeArray) or name in _COUNTS_LINES:
         return value
     if (

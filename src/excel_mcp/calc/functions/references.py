@@ -51,7 +51,7 @@ def isref(engine: "Engine", node: Node) -> bool:
 @function("ISFORMULA", kind="lazy")
 def isformula(engine: "Engine", node: Node) -> Value:
     found = _reference(engine, node)
-    if found.clipped_rows or found.clipped_cols:
+    if found.clipped:
         raise UncalculableError("ISFORMULA of a whole row or column")
     sheet = engine.find_sheet(found.sheet or engine.here.sheet.title)
     rows = [

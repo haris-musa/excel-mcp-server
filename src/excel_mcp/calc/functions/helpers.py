@@ -2,6 +2,7 @@
 
 from collections.abc import Iterable, Sequence
 
+from excel_mcp.calc.functions.lookup import exact_extent
 from excel_mcp.calc.values import (
     NA,
     NUM,
@@ -10,6 +11,7 @@ from excel_mcp.calc.values import (
     FormulaError,
     Grid,
     Scalar,
+    UncalculableError,
     Value,
     is_number,
     to_number,
@@ -69,10 +71,13 @@ def as_grid(value: Value) -> Grid:
 def aligned(first: Value, second: Value) -> tuple[list[Value], list[Value]]:
     """The values of two arrays of one size; whole columns are read down to the same row."""
     grids = as_grid(first), as_grid(second)
+    sizes = {(grid.total_rows, grid.total_cols) for grid in grids}
+    if len(sizes) > 1 and any(grid.clipped for grid in grids):
+        raise UncalculableError("whole rows or columns paired with another shape")
     height, width = max(g.height for g in grids), max(g.width for g in grids)
     left, right = (
         [grid.at(row, col) for row in range(height) for col in range(width)]
-        if grid.clipped_rows or grid.clipped_cols
+        if grid.clipped
         else grid.flat()
         for grid in grids
     )
@@ -80,7 +85,7 @@ def aligned(first: Value, second: Value) -> tuple[list[Value], list[Value]]:
 
 
 def numeric_matrix(value: Value) -> list[list[float]]:
-    grid = as_grid(value)
+    grid = exact_extent(value)
     if not all(is_number(v) for v in grid.flat()):
         raise FormulaError(VALUE)
     return [[float(v) for v in row] for row in grid.rows]  # pyright: ignore[reportArgumentType]

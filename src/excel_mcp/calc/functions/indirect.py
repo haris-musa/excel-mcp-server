@@ -177,6 +177,9 @@ def info(engine: "Engine", info_type: Node) -> Value:
 def _origin(engine: "Engine", node: Node | None) -> Ref:
     if node is None:
         here = engine.here
+        if here.area:
+            area = here.area
+            return Ref((), area.min_row, area.min_col, area.max_row, area.max_col, False)
         return Ref((), here.row, here.col, here.row, here.col, False)
     if isinstance(node, Name) or (isinstance(node, Call) and node.name in ("INDIRECT", "OFFSET")):
         return _located(engine.eval(node))

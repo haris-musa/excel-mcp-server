@@ -6,7 +6,7 @@ from openpyxl.worksheet.formula import ArrayFormula
 from excel_mcp.calc.engine import Engine
 from excel_mcp.calc.values import ExcelError, UncalculableError
 from excel_mcp.lazy_workbook import held_cells
-from excel_mcp.operations.spill import STORED_ERRORS, cached
+from excel_mcp.operations.spill import STORED_ERRORS, cached, legacy_areas
 from excel_mcp.package import arrays, state_of
 from excel_mcp.workspace import worksheets
 
@@ -23,6 +23,7 @@ def store_results(workbook: Workbook) -> None:
     the spills were refreshed.
     """
     engine = Engine(Workbook(), workbook, max_work=SAVE_WORK)
+    engine.areas = legacy_areas(workbook)
     refreshed = {id(cell) for cell in arrays.dynamic_anchors(workbook)}
     state = state_of(workbook)
     for sheet in worksheets(workbook):

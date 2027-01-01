@@ -123,9 +123,72 @@ def test_an_ordinary_formula_takes_its_own_row_from_a_column_with_one_used_cell(
     assert Engine(Workbook(), workbook).calculate(sheet, 3, 2) == 1
 
 
+def test_match_in_a_single_value_is_refused_where_excel_tells_an_array_of_one_apart() -> None:
+    for formula in ("=MATCH(1,1,0)", "=MATCH(5,INDEX({5;6},1),0)"):
+        with pytest.raises(UncalculableError, match="single value"):
+            calculate(formula)
+
+
+def test_rows_takes_an_array_in_an_ordinary_formula() -> None:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    sheet["B9"] = "=ROWS(A1:A3+1)"
+    assert Engine(Workbook(), workbook).calculate(sheet, 9, 2) == 3
+
+
+def _small(formula: str) -> Scalar:
+    workbook = Workbook()
+    sheet = workbook.worksheets[0]
+    for name, rows in {
+        "S": [[1, 2], [3, 4]],
+        "T": [[5]],
+        "N": [[1, "red"]],
+        "Blank": [],
+    }.items():
+        other = workbook.create_sheet(name)
+        for row in rows:
+            other.append(row)
+    result = Engine(Workbook(), workbook).spill(sheet, 20, 11, add_prefixes(formula)).at(0, 0)
+    return result.code if isinstance(result, ExcelError) else result
+
+
 @pytest.mark.parametrize(
     ("formula", "expected"),
-    [("=MATCH(1,1,0)", "#N/A"), ('=MATCH("a","a",0)', "#VALUE!"), ("=ROWS(A1:A3+1)", 3)],
+    [
+        ("=SUM(LARGE(T!A:A+1,SEQUENCE(500,1,99501)))", 500),
+        ("=LARGE(T!A:A+1,1048576)", 1),
+        ("=LARGE(T!A:A+1,1048577)", "#NUM!"),
+        ("=COUNT(XLOOKUP(3,S!A:A,T!A:A))", 0),
+        ("=SUM(XLOOKUP(1,N!A:A,N!B:B))", 0),
+        ("=ISREF(XLOOKUP(1,N!A:A,N!B:B))", True),
+        ('=SUMIF(T!A:A,"",S!B1)', 4),
+        ('=SUMIF(T!A:A,"<>5",S!B:B)', 4),
+        ('=SUM(1/IF(S!1:2="",0,{1;"x"}))', "#DIV/0!"),
+        ("=SUM(MAP({1,2},LAMBDA(x,T!1:1+x)))", "#CALC!"),
+        ("=SUM(S:T!A:A)", 9),
+    ],
 )
-def test_arguments_that_must_be_arrays(formula: str, expected: Scalar) -> None:
-    assert calculate(formula) == expected
+def test_sheets_of_different_sizes(formula: str, expected: Scalar) -> None:
+    assert _small(formula) == expected
+
+
+@pytest.mark.parametrize(
+    "formula",
+    [
+        "=CORREL(S!1:1,S!A1:A16384)",
+        '=CORREL(IF(T!1:1=5,2,""),S!A1:BL256)',
+        "=INDEX(S:T!1:1,2,2)",
+        "=LOOKUP(5,S:T!A:A)",
+        "=XLOOKUP(5,S:T!A:A,S:T!A:A)",
+        "=SUMPRODUCT(S:T!A:A)",
+        "=SUM(1E16,Blank!1:1+1,-1E16)",
+        "=SUMPRODUCT(IF(T!1:1=5,1E16,1))-1E16",
+        '=LEN(TEXTJOIN("-",FALSE,T!1:1))',
+        "=LEN(ARRAYTOTEXT(T!1:1,1))",
+        "=MDETERM(S!A:B)",
+        "=T!1:1+1",
+    ],
+)
+def test_what_cannot_be_told_is_refused(formula: str) -> None:
+    with pytest.raises(UncalculableError):
+        _small(formula)

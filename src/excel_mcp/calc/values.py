@@ -75,6 +75,10 @@ class Grid:
     def total_cols(self) -> int:
         return MAX_COLUMN if self.clipped_cols else self.width
 
+    @property
+    def clipped(self) -> bool:
+        return self.clipped_rows or self.clipped_cols
+
     def at(self, row: int, col: int) -> Scalar:
         """The value at a position within the total size."""
         if row < self.height and col < self.width:
