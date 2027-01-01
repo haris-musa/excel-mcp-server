@@ -36,12 +36,15 @@ def read_calculated(
     ref: str | None,
     max_cells: int,
     errors: set[str] | None = None,
+    dates: set[str] | None = None,
 ) -> RangeData:
     """Read values as Excel last stored them; calculate formulas that have no stored result.
 
     The window is streamed. Only when it holds such formulas is the workbook loaded in full,
     because evaluating a formula needs the cells it refers to, wherever they are. ``errors``,
-    if given, collects the cells whose value is an error rather than text that reads the same.
+    if given, collects the cells whose value is an error rather than text that reads the same;
+    ``dates`` collects the cells whose value is a date, time or elapsed duration rather than
+    text or a plain number.
     """
     binary = workspace.is_binary(path)
 
@@ -55,8 +58,8 @@ def read_calculated(
         stored_sheet = get_streamed_sheet(stored, sheet)
         data = cells.read_range(stored_sheet, window, max_cells)
         area = parse_range(data.range)
-        if errors is not None:
-            errors.update(_stored_errors(stored_sheet, area))
+        if errors is not None or dates is not None:
+            _collect_stored_kinds(stored_sheet, area, errors, dates)
     if binary:  # every formula cell of an .xlsb file holds a result
         return data
     with workspace.stream(path) as formulas:
@@ -66,12 +69,13 @@ def read_calculated(
         with workspace.stream(path, data_only=True) as stored:
             anchors = _without_result(get_streamed_sheet(stored, sheet), anchors)
     errors = set() if errors is None else errors
+    dates = set() if dates is None else dates
     if missing:
-        _fill(workspace, path, sheet, data, missing, errors)
+        _fill(workspace, path, sheet, data, missing, errors, dates)
     if anchors:
         # A page that reads without these formulas must not fail because of them.
         with suppress(LimitExceededError):
-            _fill_from_outside(workspace, path, sheet, data, anchors, errors)
+            _fill_from_outside(workspace, path, sheet, data, anchors, errors, dates)
     return data
 
 
@@ -100,8 +104,9 @@ def formula_values(
     if not formula_cells:
         return {}
     errors: set[str] = set()
+    dates: set[str] = set()
     try:
-        data = read_calculated(workspace, path, sheet.title, str(area), area.size, errors)
+        data = read_calculated(workspace, path, sheet.title, str(area), area.size, errors, dates)
     except LimitExceededError as error:
         raise LimitExceededError(
             f"{error} Calculating the formulas of {area} needs the cells in memory because "
@@ -119,10 +124,10 @@ def formula_values(
         value = _stored(data, parse_range(data.range), row, col)
         if cell.coordinate in errors:
             value = ExcelError(str(value))
-        elif is_date_format(cell.number_format):
+        elif cell.coordinate in dates:
             if isinstance(value, str):
                 value = _moment(value)
-            elif isinstance(value, float) and is_timedelta_format(cell.number_format):
+            elif isinstance(value, int | float) and not isinstance(value, bool):
                 value = dt.timedelta(seconds=value)
         results[cell.coordinate] = value
     return results
@@ -170,16 +175,23 @@ def _without_result(
     return sorted(wanted)
 
 
-def _stored_errors(sheet: ReadOnlyWorksheet, area: CellRange) -> set[str]:
+def _collect_stored_kinds(
+    sheet: ReadOnlyWorksheet,
+    area: CellRange,
+    errors: set[str] | None,
+    dates: set[str] | None,
+) -> None:
     rows = sheet.iter_rows(
         min_row=area.min_row, max_row=area.max_row, min_col=area.min_col, max_col=area.max_col
     )
-    return {
-        cell_name(row_number, col_number)
-        for row_number, row in enumerate(rows, start=area.min_row)
-        for col_number, cell in enumerate(row, start=area.min_col)
-        if cell.data_type == "e"
-    }
+    for row_number, row in enumerate(rows, start=area.min_row):
+        for col_number, cell in enumerate(row, start=area.min_col):
+            if cell.value is None:
+                continue
+            if errors is not None and cell.data_type == "e":
+                errors.add(cell_name(row_number, col_number))
+            elif dates is not None and cell.data_type == "d":
+                dates.add(cell_name(row_number, col_number))
 
 
 def _stored(data: RangeData, area: CellRange, row: int, col: int) -> CellValue:
@@ -195,6 +207,7 @@ def _fill(
     data: RangeData,
     missing: list[tuple[int, int]],
     errors: set[str],
+    dates: set[str],
 ) -> None:
     area = parse_range(data.range)
     unresolved: dict[str, str] = {}
@@ -208,10 +221,10 @@ def _fill(
             cell = target._cells[(row, col)]
             try:
                 if isinstance(cell.value, ArrayFormula):
-                    _fill_spill(engine, cast(Cell, cell), data, area, errors)
+                    _fill_spill(engine, cast(Cell, cell), data, area, errors, dates)
                 else:
                     result = engine.calculate(target, row, col)
-                    _put_result(data, area, (row, col), result, cast(Cell, cell), errors)
+                    _put_result(data, area, (row, col), result, cast(Cell, cell), errors, dates)
             except UncalculableError as reason:
                 unresolved[cell_name(row, col)] = str(reason)
     if unresolved:
@@ -228,6 +241,7 @@ def _fill_from_outside(
     data: RangeData,
     anchors: list[tuple[int, int]],
     errors: set[str],
+    dates: set[str],
 ) -> None:
     """Add what the formulas at ``anchors``, outside the page, spill into it.
 
@@ -242,7 +256,9 @@ def _fill_from_outside(
             if engine.work + MAX_ARRAY_CELLS > engine.max_work:
                 break
             try:
-                _fill_spill(engine, cast(Cell, target._cells[(row, col)]), data, area, errors)
+                _fill_spill(
+                    engine, cast(Cell, target._cells[(row, col)]), data, area, errors, dates
+                )
             except Exception as error:
                 # As in the scheduler: a formula can fail in ways such as recursion limits.
                 # How far this one would spill is unknown, so there is nothing to report.
@@ -260,7 +276,12 @@ def _is_empty_text(stored: Worksheet, row: int, col: int) -> bool:
 
 
 def _fill_spill(
-    engine: Engine, anchor: Cell, data: RangeData, area: CellRange, errors: set[str]
+    engine: Engine,
+    anchor: Cell,
+    data: RangeData,
+    area: CellRange,
+    errors: set[str],
+    dates: set[str],
 ) -> None:
     """Show an array formula and what it spills into, as Excel would once it calculated it."""
     sheet = cast(Worksheet, anchor.parent)
@@ -269,7 +290,7 @@ def _fill_spill(
     if parse_range(formula.ref).size > 1:
         # A legacy array formula: the other cells of its range hold their own results.
         first = grid.rows[0][0]
-        _put_result(data, area, (anchor.row, anchor.column), first, anchor, errors)
+        _put_result(data, area, (anchor.row, anchor.column), first, anchor, errors, dates)
         return
     spilled = CellRange(
         anchor.row, anchor.column, anchor.row + grid.height - 1, anchor.column + grid.width - 1
@@ -279,14 +300,14 @@ def _fill_spill(
     if not is_free(sheet, spilled, anchor):
         if area.contains(anchor.row, anchor.column):
             at, spill = (anchor.row, anchor.column), ExcelError("#SPILL!")
-            _put_result(data, area, at, spill, anchor, errors)
+            _put_result(data, area, at, spill, anchor, errors, dates)
         return
     for row_offset, line in enumerate(grid.rows):
         for col_offset, item in enumerate(line):
             row, col = anchor.row + row_offset, anchor.column + col_offset
             first_cell = row_offset == col_offset == 0
             if area.contains(row, col) and (first_cell or _stored(data, area, row, col) is None):
-                _put_result(data, area, (row, col), item, anchor, errors)
+                _put_result(data, area, (row, col), item, anchor, errors, dates)
 
 
 def _put_result(
@@ -296,10 +317,17 @@ def _put_result(
     result: Scalar,
     formula: Cell,
     errors: set[str],
+    dates: set[str],
 ) -> None:
     """Show a result of the cell ``formula``, in whose number format it is a date or a number."""
     if isinstance(result, ExcelError):
         errors.add(cell_name(*at))
+    elif (
+        isinstance(result, int | float)
+        and not isinstance(result, bool)
+        and is_date_format(formula.number_format)
+    ):
+        dates.add(cell_name(*at))
     epoch = date_epoch(cast(Worksheet, formula.parent))
     _put(data, area, *at, _json(result, formula.number_format, epoch))
 
