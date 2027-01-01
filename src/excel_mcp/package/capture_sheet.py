@@ -9,6 +9,7 @@ from openpyxl.utils.cell import coordinate_to_tuple
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
 
+from excel_mcp.errors import WorkbookError
 from excel_mcp.lazy_workbook import LazyCells
 from excel_mcp.package.model import CellMark, SheetPackage, canonical_sqref
 from excel_mcp.package.notes import capture as capture_notes
@@ -23,7 +24,7 @@ from excel_mcp.package.scan import (
     scan_fragment,
     with_namespaces,
 )
-from excel_mcp.package.shape_names import anchored_name, restore_names
+from excel_mcp.package.shape_names import anchored_name, set_name
 from excel_mcp.refs import CellRange, parse_range
 
 MARKUP_NS = "http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -166,26 +167,26 @@ def _drawing(reader: Reader, name: str, package: SheetPackage, sheet: Worksheet)
     document = scan(reader.xml(name))
     package.drawing_namespaces = document.namespaces
     needed: set[str] = set()
-    charts: dict[str, list[str | None]] = {}
-    for child in document.children:
+    charts: dict[str, list[tuple[int, str | None]]] = {}
+    for position, child in enumerate(document.children):
         raw = document.raw(child)
         if _is_chart(raw, document.namespaces):
-            charts.setdefault(child.local, []).append(anchored_name(raw))
+            charts.setdefault(child.local, []).append((position, anchored_name(raw)))
         else:
-            package.anchors.append(raw)
+            package.place(raw, position)
             needed |= relationship_ids(raw, document.namespaces)
     sheet._images = []  # pyright: ignore[reportAttributeAccessIssue]  # kept as anchors instead
     package.drawing_links = reader.links(name, lambda rel: rel.id in needed)
-    restore_names(sheet._charts, _in_openpyxl_order(charts))  # pyright: ignore[reportAttributeAccessIssue]
-
-
-def _in_openpyxl_order(by_anchor: dict[str, list[str | None]]) -> list[str | None]:
-    """openpyxl lists absolute anchors first, then one-cell, then two-cell ones."""
-    return [
-        n
-        for tag in ("absoluteAnchor", "oneCellAnchor", "twoCellAnchor")
-        for n in by_anchor.get(tag, [])
-    ]
+    # openpyxl reads charts grouped by anchor type, regardless of drawing order.
+    kinds = ("absoluteAnchor", "oneCellAnchor", "twoCellAnchor")
+    ordered = [item for kind in kinds for item in charts.get(kind, [])]
+    loaded = sheet._charts  # pyright: ignore[reportAttributeAccessIssue]
+    if len(ordered) != len(loaded):
+        raise WorkbookError(f"Cannot match all charts to their drawing on sheet {sheet.title!r}.")
+    for chart, (position, title) in zip(loaded, ordered, strict=True):
+        package.place(chart, position)
+        if title:
+            set_name(chart, title)
 
 
 def _is_chart(anchor: str, namespaces: dict[str, str]) -> bool:

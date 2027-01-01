@@ -32,12 +32,3 @@ def renamed(xml: str, name: str) -> str:
     """An anchor's XML with another name for its first shape."""
     found = _SHAPE_NAME.search(xml)
     return xml[: found.start(1)] + escape(name) + xml[found.end(1) :] if found else xml
-
-
-def restore_names(shapes: list[ChartBase], names: list[str | None]) -> None:
-    """Name `shapes` by `names`, which come in the order openpyxl lists them, if there are as
-    many names as shapes."""
-    if len(shapes) == len(names):
-        for shape, name in zip(shapes, names, strict=True):
-            if name:
-                set_name(shape, name)

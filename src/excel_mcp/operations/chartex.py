@@ -18,6 +18,7 @@ from excel_mcp.operations.chartex_xml import KINDS, NameBook, chart_xml
 from excel_mcp.operations.charts_data import Plot
 from excel_mcp.operations.charts_options import ChartOptions
 from excel_mcp.operations.sheet_refs import SheetCopyRefs
+from excel_mcp.operations.slicer_place import next_shape_id
 from excel_mcp.package import Link, Part, state_of
 from excel_mcp.package.anchors import Geometry
 from excel_mcp.package.extensions import new_guid
@@ -55,6 +56,7 @@ class Modern:
 
     anchor: str
     link: Link
+    position: int
 
     @property
     def part(self) -> Part:
@@ -79,10 +81,12 @@ def modern_charts(sheet: Worksheet) -> list[Modern]:
     package = state_of(_workbook(sheet)).sheet(sheet)
     links = {link.id: link for link in package.drawing_links}
     found = []
-    for anchor in package.anchors:
-        match = _CHART_ID.search(anchor) if _URI in anchor else None
+    for position, anchor in sorted(package.drawing.items()):
+        if not isinstance(anchor, str) or _URI not in anchor:
+            continue
+        match = _CHART_ID.search(anchor)
         if match and match[1] in links and isinstance(links[match[1]].target, Part):
-            found.append(Modern(anchor, links[match[1]]))
+            found.append(Modern(anchor, links[match[1]], position))
     return found
 
 
@@ -120,30 +124,24 @@ def add(
     chart_type: str,
     plots: list[Plot],
     options: ChartOptions,
-    replacing: Modern | None,
+    position: int | None,
     name: str,
 ) -> str:
-    """Put a chart on the sheet: in the place of `replacing` if given, else after the others.
-    Returns the cells it covers."""
+    """Put a chart in the drawing and return the cells it covers."""
     package = state_of(workbook).sheet(sheet)
-    position = len(package.anchors)
-    if replacing is not None:
-        position = package.anchors.index(replacing.anchor)
-        remove(sheet, replacing)
-    number = len(sheet._charts) + len(modern_charts(sheet)) + 1  # pyright: ignore[reportAttributeAccessIssue]
     link = Link(
         free_link_id(package), _CHART_REL, _chart_part(workbook, chart_type, plots, options)
     )
     package.drawing_links.append(link)
     version = KINDS[chart_type].version
-    anchor = _anchor(sheet, anchor_cell, options, number, link.id, version, name)
-    package.anchors.insert(position, anchor)
+    anchor = _anchor(sheet, anchor_cell, options, next_shape_id(package), link.id, version, name)
+    package.place(anchor, position)
     return drawings.anchored_range(anchor) or ""
 
 
 def remove(sheet: Worksheet, chart: Modern) -> None:
     package = state_of(_workbook(sheet)).sheet(sheet)
-    package.anchors.remove(chart.anchor)
+    del package.drawing[chart.position]
     package.drawing_links.remove(chart.link)
     for _, name, _ in _FORMULA.findall(chart.xml):
         if _NAME.fullmatch(name):
@@ -170,7 +168,7 @@ def copy(source: Worksheet, target: Worksheet, refs: SheetCopyRefs) -> None:
         part = Part(chart.part.name, _CHART_EX, data, links=cloned(chart.part.links))
         link = Link(chart.link.id, chart.link.type, part)
         package.drawing_links.append(link)
-        package.anchors.append(chart.anchor)
+        package.place(chart.anchor, chart.position)
 
 
 def free_link_id(package: SheetPackage) -> str:
@@ -213,7 +211,7 @@ def _anchor(
     sheet: Worksheet,
     anchor_cell: str,
     options: ChartOptions,
-    number: int,
+    shape_id: int,
     rid: str,
     version: int,
     name: str,
@@ -235,7 +233,7 @@ def _anchor(
         '<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
         f'<mc:Choice xmlns:cx{version}="{_REQUIRED[version]}" Requires="cx{version}">'
         '<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr>'
-        f'<xdr:cNvPr id="{number + 1}" name="{escape(name)}"><a:extLst>'
+        f'<xdr:cNvPr id="{shape_id}" name="{escape(name)}"><a:extLst>'
         '<a:ext uri="{FF2B5EF4-FFF2-40B4-BE49-F238E27FC236}"><a16:creationId '
         'xmlns:a16="http://schemas.microsoft.com/office/drawing/2014/main" '
         f'id="{new_guid()}"/></a:ext></a:extLst></xdr:cNvPr>'

@@ -29,6 +29,7 @@ _CHART_DRAWING = "http://schemas.openxmlformats.org/drawingml/2006/chartDrawing"
 # <c:f> holds the references of what is drawn, <c15:sqref> those of filtered series.
 _REFERENCES = frozenset({f"{_CHART} f", f"{_CHART_2013} f", f"{_CHART_2013} sqref"})
 _SHAPE = f"{_CHART_DRAWING} sp"
+CHART = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
 _SHAPES = "application/vnd.openxmlformats-officedocument.drawingml.chartshapes+xml"
 # The cell whose text a shape drawn on the chart shows.
 _TEXT_LINK = re.compile(rb'(?<=\stextlink=)"[^"]*"')
@@ -80,8 +81,12 @@ def rewrite_references(chart: ChartBase, rewrite: Callable[[str], str]) -> None:
     """Update the references in the part of a chart and in the shapes drawn on it; a chart made
     by a tool has no part."""
     part: Part | None = vars(chart).get(_PART)
-    if part is None:
-        return
+    if part is not None:
+        rewrite_part(part, rewrite)
+
+
+def rewrite_part(part: Part, rewrite: Callable[[str], str]) -> None:
+    """`rewrite_references` for the part itself, which is all there is of a chart in a group."""
     part.data = _rewritten(part.data, rewrite)
     for link in part.links:
         shapes = link.target

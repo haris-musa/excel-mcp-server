@@ -13,6 +13,7 @@ from excel_mcp.operations.drawings import is_picture
 from excel_mcp.operations.sheet_refs import SheetCopyRefs
 from excel_mcp.operations.slicer_xml import PIVOT_SLICERS, TABLE_SLICERS, TIMELINES
 from excel_mcp.package import PackageState, Part, SheetPackage, state_of
+from excel_mcp.package.charts import CHART, rewrite_part
 from excel_mcp.package.consistency import THREADED_COMMENTS
 from excel_mcp.package.extensions import CONDITIONAL_FORMATS, SPARKLINES, new_guid
 from excel_mcp.package.model import cloned
@@ -43,7 +44,11 @@ _NUMBERS = (
 
 
 def copy_shapes(
-    workbook: Workbook, source: Worksheet, target: Worksheet, refs: SheetCopyRefs
+    workbook: Workbook,
+    source: Worksheet,
+    target: Worksheet,
+    refs: SheetCopyRefs,
+    chart_reference: Callable[[str], str],
 ) -> None:
     """Give the copy of a sheet the shapes and form controls of the original, with the
     pictures they use. What a control reads or sets on the original it does on the copy."""
@@ -55,19 +60,33 @@ def copy_shapes(
     controls = _control_ids(package)
     shift = _own_numbers(state, controls)
     used: set[str] = set()
-    for anchor in package.anchors:
-        if any(uri in anchor for uri in _COPIED_ELSEWHERE):
+    for position, anchor in package.drawing.items():
+        if not isinstance(anchor, str) or any(uri in anchor for uri in _COPIED_ELSEWHERE):
             continue
         found = None if is_picture(anchor, package) else _CONTROL_ANCHOR.search(anchor)
         if found and found[1] not in controls:
             continue
         anchor = _shifted(anchor, shift) if found else anchor
-        copy.anchors.append(_CREATION_ID.sub(_new_id, anchor))
+        copy.place(_CREATION_ID.sub(_new_id, anchor), position)
         used |= relationship_ids(anchor, package.drawing_namespaces)
-    copy.drawing_links += cloned([link for link in package.drawing_links if link.id in used])
+    links = cloned([link for link in package.drawing_links if link.id in used])
+    for link in links:
+        if isinstance(link.target, Part) and link.target.content_type == CHART:
+            _own_chart(link.target, chart_reference)
+    copy.drawing_links += links
     if controls:
         repoint = lambda text: refs.operand(text, target.title)  # noqa: E731
         _copy_controls(package, copy, controls, shift, repoint)
+
+
+def _own_chart(chart: Part, reference: Callable[[str], str]) -> None:
+    """Point the copy of a grouped chart at the copied sheet, with parts of its own: Excel
+    refuses a file where two drawings share a chart, or two charts a style."""
+    rewrite_part(chart, reference)
+    chart.unique = True
+    for link in chart.links:
+        if isinstance(link.target, Part):
+            link.target.unique = True
 
 
 def _control_ids(package: SheetPackage) -> set[str]:

@@ -21,6 +21,18 @@ LEGACY = (
 XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 
 
+def wrap_chart(drawing: bytes) -> bytes:
+    """Offer the same chart to both old and new versions of Excel."""
+    return re.sub(
+        rb"<a:graphic>.*?</a:graphic>",
+        rb'<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">'
+        rb'<mc:Choice Requires="a">\g<0></mc:Choice><mc:Fallback>\g<0></mc:Fallback>'
+        rb"</mc:AlternateContent>",
+        drawing,
+        count=1,
+    )
+
+
 def _rewrite(
     source: Path,
     target: Path,

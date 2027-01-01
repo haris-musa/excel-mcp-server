@@ -157,7 +157,7 @@ def remove_entry(workbook: Workbook, entry: Entry) -> None:
                 del package.extensions[uri]
     shape = _anchor_of(package.anchors, entry.name)
     if shape is not None:
-        package.anchors.remove(shape)
+        package.remove_shape(shape)
 
 
 def drop_table_slicers(
@@ -207,7 +207,7 @@ __all__ = ["Corner", "SlicerInfo", "delete_slicer", "list_slicers", "sheet_of"]
 # -- copying a sheet ---------------------------------------------------------------------------
 
 _SHAPE_ID = re.compile(r'(<xdr:cNvPr\b[^>]*?\bid=")\d+(")')
-_SHAPE_NAME = re.compile(r'(<xdr:cNvPr\b[^>]*?\bname=)"[^"]*"')
+_SHAPE_NAME = re.compile(r'(<(?:xdr:cNvPr|\w+:(?:slicer|timeslicer))\b[^>]*?\bname=)"[^"]+"')
 _GUID = re.compile(r'(<a16:creationId\b[^>]*?\bid=")[^"]*(")')
 _UID = re.compile(r'(\b\w+:uid=")[^"]*(")')
 
@@ -293,9 +293,11 @@ def _copy_entry(workbook: Workbook, entry: Entry, target: Worksheet, cache: str,
     package = state_of(workbook).sheet(entry.sheet)
     shape = _anchor_of(package.anchors, entry.name)
     assert shape is not None
-    shape = _SHAPE_NAME.sub(lambda m: f"{m[1]}{attribute(name)}", shape, count=1)
+    position = package.position(shape)
+    # Excel needs the name of the copied slicer in the graphic as well as on its frame.
+    shape = _SHAPE_NAME.sub(lambda m: f"{m[1]}{attribute(name)}", shape)
     shape = _SHAPE_ID.sub(
         rf"\g<1>{next_shape_id(state_of(workbook).sheet(target))}\g<2>", shape, count=1
     )
     shape = _GUID.sub(rf"\g<1>{new_guid()}\g<2>", shape)
-    add_entry(workbook, target, kind, "<" + tag, shape, entry.part.data.decode("utf-8"))
+    add_entry(workbook, target, kind, "<" + tag, shape, entry.part.data.decode("utf-8"), position)

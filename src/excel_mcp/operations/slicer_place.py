@@ -66,6 +66,7 @@ def add_entry(
     entry: str,
     shape: str,
     source: str | None = None,
+    position: int | None = None,
 ) -> None:
     """Add a slicer or timeline to a sheet's list of them, and its shape to the drawing.
 
@@ -92,7 +93,7 @@ def add_entry(
         package.links.append(Link(rid, xml.relationship_type(kind), part))
         _, element = xml.sheet_slicer_extension(kind, rid)
         package.set_extension(uri, element)
-    package.anchors.append(shape)
+    package.place(shape, position)
 
 
 def _with_prefixes(text: str, entry: str, source: str | None) -> str:

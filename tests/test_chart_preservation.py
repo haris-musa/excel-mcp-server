@@ -1,6 +1,7 @@
 """What edits keep of the charts Excel saved (tests/fixtures/excel_charts.xlsx)."""
 
 import re
+import shutil
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -12,6 +13,7 @@ from PIL import Image
 from excel_mcp.config import Limits, Settings
 from excel_mcp.server import create_server
 from tests.conftest import ToolCall
+from tests.package_builders import wrap_chart
 from tests.package_support import (
     assert_namespaces_declared,
     assert_package_is_consistent,
@@ -84,6 +86,84 @@ async def test_an_edit_of_another_sheet_leaves_charts_as_they_were(
             assert _with_related(after, now) == _with_related(before, was)
     assert_package_is_consistent(after)
     assert_namespaces_declared(after)
+
+
+async def test_a_chart_inside_alternate_content_survives_an_edit(
+    call: ToolCall, book: Path
+) -> None:
+    before = read_parts(book)
+    _change_part(book, _drawing(before, "Data"), wrap_chart)
+
+    await call("write_range", **BOOK, sheet="Input", at="A1", rows=[["y"]])
+    after = read_parts(book)
+    assert [_with_related(after, c) for c in _chart_parts(after, "Data")] == [
+        _with_related(before, c) for c in _chart_parts(before, "Data")
+    ]
+    await call("insert_rows_or_columns", **BOOK, sheet="Data", axis="rows", start=3, count=2)
+    assert "Data!$D$2:$D$7" in _references(read_parts(book), "Data")[0]
+
+
+def _grouped(drawing: bytes) -> bytes:
+    """Each chart in a group of its own, as Excel groups it with a shape."""
+    group = (
+        rb'<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id="99" name="Group"/><xdr:cNvGrpSpPr/>'
+        rb"</xdr:nvGrpSpPr><xdr:grpSpPr/>\g<0></xdr:grpSp>"
+    )
+    return re.sub(rb"<xdr:graphicFrame\b.*?</xdr:graphicFrame>", group, drawing, flags=re.S)
+
+
+async def test_a_grouped_chart_follows_its_cells_like_any_other(call: ToolCall, book: Path) -> None:
+    grouped = book.with_name("grouped.xlsx")
+    shutil.copy(book, grouped)
+    _change_part(grouped, _drawing(read_parts(book), "Data"), _grouped)
+
+    for path in ("book.xlsx", "grouped.xlsx"):
+        await call("insert_rows_or_columns", path=path, sheet="Data", axis="rows", start=3, count=2)
+        await call("copy_sheet", path=path, sheet="Data", new_name="Copy")
+        await call("rename_sheet", path=path, sheet="Data", new_name="Facts")
+
+    expected, found = read_parts(book), read_parts(grouped)
+    for sheet in ("Facts", "Copy"):
+        assert _references(found, sheet) == _references(expected, sheet)
+    assert not any("Facts" in ref for ref in _references(found, "Copy")[0])
+    styles = [
+        target
+        for sheet in ("Facts", "Copy")
+        for chart in _chart_parts(found, sheet)
+        for kind, target in relationships(found, chart).values()
+        if kind == "chartStyle"
+    ]
+    assert styles
+    assert len(set(styles)) == len(styles)
+    assert_package_is_consistent(found)
+
+
+@pytest.mark.parametrize("source", ["Data", "Input"])
+async def test_a_copied_sheet_of_grouped_charts_shares_no_part_with_the_original(
+    call: ToolCall, book: Path, source: str
+) -> None:
+    """With data on another sheet, the copy of a chart is the same as the original."""
+    _change_part(book, _drawing(read_parts(book), "Data"), _grouped)
+    if source == "Input":
+        for chart in _chart_parts(read_parts(book), "Data"):
+            _change_part(book, chart, lambda xml: xml.replace(b">Data!", b">Input!"))
+
+    await call("copy_sheet", **BOOK, sheet="Data", new_name="Copy")
+
+    parts = read_parts(book)
+    drawings = [_drawing(parts, sheet) for sheet in ("Data", "Copy")]
+    charts = [chart for sheet in ("Data", "Copy") for chart in _chart_parts(parts, sheet)]
+    shapes = [
+        target
+        for chart in charts
+        for kind, target in relationships(parts, chart).values()
+        if kind == "chartUserShapes"
+    ]
+    assert shapes
+    used = [*drawings, *charts, *shapes]
+    assert len(set(used)) == len(used)
+    if source == "Data":
+        assert _text_box_cell(parts, "Copy") == "'Copy'!$E$1"
 
 
 async def test_references_of_labels_and_filtered_series_follow_an_insertion(

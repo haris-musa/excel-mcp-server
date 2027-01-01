@@ -144,7 +144,7 @@ def _with_result(result: tuple[str, str], attrs: str, body: str) -> tuple[str, s
 
 def _drawing(restorer: "Restorer", sheet_part: str, package: SheetPackage) -> str | None:
     """Add the anchors openpyxl dropped to the sheet's drawing; the ``<drawing>`` element if new."""
-    if not package.anchors:
+    if not package.drawing:
         return None
     files = restorer.package
     rels = files.rels(sheet_part)
@@ -155,6 +155,7 @@ def _drawing(restorer: "Restorer", sheet_part: str, package: SheetPackage) -> st
         rels.append(rel)
         files.content_types.declare(name, _DRAWING_TYPE)
         data, created = _EMPTY_DRAWING.encode(), f'<drawing xmlns:r="{REL_NS}" r:id="{rel.id}"/>'
+        files.write(name, data)  # takes the name before a chart's own drawing gets one
     else:
         data, created = files.read(rel.target), None
     scope = package.drawing_namespaces
@@ -162,9 +163,27 @@ def _drawing(restorer: "Restorer", sheet_part: str, package: SheetPackage) -> st
     document = scan(data)
     missing = {p: uri for p, uri in scope.items() if document.namespaces.get(p) != uri}
     anchors = _renumber_shapes([with_namespaces(a, missing) for a in anchors], data)
-    close = document.close_tag
-    files.write(rel.target, data[:close] + "".join(anchors).encode() + data[close:])
+    ordered = _drawing_order(package, document, files.rels(rel.target), anchors)
+    files.write(rel.target, data[: document.root_tag[1]] + ordered + data[document.close_tag :])
     return created
+
+
+def _drawing_order(
+    package: SheetPackage, document: Scan, rels: list[Rel], anchors: list[str]
+) -> bytes:
+    """Match the frames openpyxl wrote to their charts by part, not by name or anchor type."""
+    targets = {rel.id: rel.target for rel in rels}
+    frames = {}
+    for child in document.children:
+        xml = document.raw(child)
+        (rid,) = relationship_ids(xml, document.namespaces)
+        frames[targets[rid]] = xml
+    raw = iter(anchors)
+    ordered = [
+        next(raw) if isinstance(shape, str) else frames[shape.path.lstrip("/")]
+        for _, shape in sorted(package.drawing.items())
+    ]
+    return "".join(ordered).encode()
 
 
 def _vml(

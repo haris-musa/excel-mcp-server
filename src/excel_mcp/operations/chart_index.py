@@ -60,22 +60,19 @@ def find_chart(sheet: Worksheet, name: str) -> int:
 def delete_chart(sheet: Worksheet, name: str) -> ChartInfo:
     index = find_chart(sheet, name)
     removed = list_charts(sheet)[index - 1]
-    classic = len(sheet._charts)  # pyright: ignore[reportAttributeAccessIssue]
-    if index > classic:
-        chartex.remove(sheet, chartex.modern_charts(sheet)[index - classic - 1])
-    else:
-        del sheet._charts[index - 1]  # pyright: ignore[reportAttributeAccessIssue]
+    remove_chart(sheet, index)
     return removed
 
 
-def replace_chart(sheet: Worksheet, index: int, chart: ChartBase, anchor: str | None) -> None:
-    """Put `chart` where chart `index` was in the sheet's list, drawn at `anchor`."""
-    if index > len(sheet._charts):  # pyright: ignore[reportAttributeAccessIssue]
-        delete_chart(sheet, list_charts(sheet)[index - 1].name)
-        sheet.add_chart(chart, anchor)
-        return
-    sheet.add_chart(chart, anchor)
-    sheet._charts[index - 1] = sheet._charts.pop()  # pyright: ignore[reportAttributeAccessIssue]
+def remove_chart(sheet: Worksheet, index: int) -> int:
+    """Remove the chart at a 1-based listing index and return its position in the drawing."""
+    package = drawings.package_of(sheet)
+    classic = sheet._charts  # pyright: ignore[reportAttributeAccessIssue]
+    if index > len(classic):
+        modern = chartex.modern_charts(sheet)[index - len(classic) - 1]
+        chartex.remove(sheet, modern)
+        return modern.position
+    return package.remove_shape(classic.pop(index - 1))
 
 
 def _values_ref(series) -> str:

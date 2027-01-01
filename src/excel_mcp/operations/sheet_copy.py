@@ -190,15 +190,19 @@ def _copy_drawings(
         moved = refs.operand(text, target.title)
         return text if moved == text else storable_operand(moved, workbook.sheetnames)
 
-    for chart in source._charts:
+    state = state_of(workbook)
+    for position, chart in state.sheet(source).drawing.items():
+        if isinstance(chart, str):
+            continue
         clone = deepcopy(chart)
         for plot in clone._charts:
             for reference in chart_references(plot):
                 reference.f = copied(str(reference.f))
         charts.rewrite_references(clone, copied)
         target.add_chart(clone)
+        state.sheet(target).place(clone, position)
     chartex.copy(source, target, refs)
-    copy_shapes(workbook, source, target, refs)
+    copy_shapes(workbook, source, target, refs, copied)
 
 
 def _copy_pivots(source: Worksheet, target: Worksheet) -> None:

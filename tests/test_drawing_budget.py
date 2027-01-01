@@ -18,6 +18,7 @@ from PIL import Image as Picture
 
 from excel_mcp.config import Limits
 from tests.conftest import error_text, lazily, server_for
+from tests.package_builders import wrap_chart
 
 pytestmark = pytest.mark.anyio
 
@@ -51,7 +52,7 @@ def _workbook(kind: str, repeats: int) -> bytes:
     sheet["A1"], sheet["B1"] = 1, "=A1+1"
     if kind == "picture":
         sheet.add_image(_picture(), "D2")
-    elif kind == "chart":
+    elif kind in ("chart", "wrapped chart"):
         sheet.add_chart(_chart(sheet), "D2")
     else:
         chartsheet: Chartsheet = workbook.create_chartsheet("Chart")
@@ -62,6 +63,8 @@ def _workbook(kind: str, repeats: int) -> bytes:
         for name in source.namelist():
             data = source.read(name)
             if name == DRAWING:
+                if kind == "wrapped chart":
+                    data = wrap_chart(data)
                 text, count = _ANCHOR.subn(lambda found: found[0] * repeats, data.decode())
                 assert count == 1
                 data = text.encode()
@@ -82,6 +85,7 @@ async def _call(files: Path, tool: str, **arguments: object) -> tuple[bool, str]
     [
         ("chart", DESCRIBE),
         ("chart", WRITE),
+        ("wrapped chart", WRITE),
         ("chart", EVALUATE),
         ("picture", DESCRIBE),
         ("picture", WRITE),
