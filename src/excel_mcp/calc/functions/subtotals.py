@@ -1,5 +1,6 @@
 """SUBTOTAL and AGGREGATE, which skip hidden rows, nested subtotals and errors."""
 
+import math
 from typing import TYPE_CHECKING
 
 from openpyxl.cell.cell import Cell, MergedCell
@@ -21,6 +22,7 @@ from excel_mcp.calc.values import (
     Value,
     is_number,
     to_int,
+    to_number,
 )
 from excel_mcp.calc.whole import readable
 
@@ -168,7 +170,9 @@ def subtotal(engine: "Engine", function_num: Node, *references: Node) -> Value:
 
 @function("AGGREGATE", kind="lazy")
 def aggregate(engine: "Engine", function_num: Node, options: Node, *rest: Node) -> Value:
-    code, option = to_int(engine.scalar(function_num)), to_int(engine.scalar(options))
+    code = to_int(engine.scalar(function_num))
+    # Excel rounds the option down, so -0.5 is -1 and not valid.
+    option = math.floor(round(to_number(engine.scalar(options)), 6))
     if not 0 <= option <= 7 or not 1 <= code <= 19:
         raise FormulaError(VALUE)
     skip_nested = option in (0, 1, 2, 3)
@@ -181,7 +185,10 @@ def aggregate(engine: "Engine", function_num: Node, options: Node, *rest: Node) 
             values = _cells(engine, rest[0], hidden, skip_nested, skip_errors)
         else:
             values = _array(engine, rest[0], skip_errors)
-        return _apply(_WITH_K[code], values, (engine.scalar(rest[1]),))
+        k = engine.scalar(rest[1])
+        if isinstance(rest[1], Ref) and isinstance(k, ExcelError):
+            raise FormulaError(VALUE)
+        return _apply(_WITH_K[code], values, (k,))
     if not rest:
         raise FormulaError(VALUE)
     values = [

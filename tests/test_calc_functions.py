@@ -645,6 +645,21 @@ def test_subtotal_and_aggregate_reject_3d_references() -> None:
     assert eval_on_beta("=AGGREGATE(9,4,Alpha!A1:A3,Beta!A1:A3)") == 66
 
 
+def test_aggregate_rounds_the_option_down() -> None:
+    cells = {"A1": 10, "A2": 20}
+    assert calculate("=AGGREGATE(9,-0.5,A1:A2)", cells) == "#VALUE!"
+    assert calculate("=AGGREGATE(14,-0.5,A1:A2,1)", cells) == "#VALUE!"
+    assert calculate("=AGGREGATE(9,-0.0000001,A1:A2)", cells) == 30
+    assert calculate("=AGGREGATE(9,7.9,A1:A2)", cells) == 30
+
+
+def test_aggregate_with_an_error_in_the_cell_of_k() -> None:
+    cells = {"A1": 10, "A2": 20, "B1": "=NA()"}
+    assert calculate("=AGGREGATE(14,6,A1:A2,B1)", cells) == "#VALUE!"
+    assert calculate("=AGGREGATE(14,6,A1:A2,NA())", cells) == "#N/A"
+    assert calculate("=AGGREGATE(14,6,A1:A2,B1+0)", cells) == "#N/A"
+
+
 def test_aggregate_takes_a_calculated_array() -> None:
     cells = {"A1": "x", "A2": "y", "A3": "x", "A4": "x", "B1": 5, "B2": 1, "B3": 3, "B4": 8}
     assert calculate('=AGGREGATE(15,6,B1:B4/(A1:A4="x"),1)', cells) == 3
