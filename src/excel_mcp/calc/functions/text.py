@@ -146,6 +146,8 @@ def substitute(text: Scalar, old: Scalar, new: Scalar, instance: Scalar = ...) -
         position = source.find(target, position + 1)
         if position < 0:
             return source
+    if len(source) + len(replacement) - len(target) > MAX_TEXT:
+        raise FormulaError(VALUE)
     return source[:position] + replacement + source[position + len(target) :]
 
 
