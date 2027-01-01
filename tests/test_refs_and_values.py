@@ -5,6 +5,7 @@ from openpyxl.styles.numbers import BUILTIN_FORMATS
 
 from excel_mcp.errors import InvalidArgumentError, UnsafeFormulaError
 from excel_mcp.operations.csv_values import typed_field
+from excel_mcp.operations.spans import parse_span
 from excel_mcp.refs import CellRange, parse_cell, parse_clamped_range, parse_range
 from excel_mcp.values import parse_iso_date, to_cell, to_json, typed_value
 
@@ -232,3 +233,8 @@ def test_typing_a_fraction_reads_parts_up_to_the_largest_excel_reads(
 def test_row_span_with_absurd_row_is_an_argument_error() -> None:
     with pytest.raises(InvalidArgumentError):
         parse_clamped_range("9" * 5000 + ":10", lambda: CellRange(1, 1, 5, 5))
+    for span in ("9" * 5000, "1:" + "9" * 5000, "0" * 5000):
+        with pytest.raises(InvalidArgumentError, match="outside the worksheet"):
+            parse_span(span, "rows")
+    assert parse_span("0" * 5000 + "3:0005", "rows") == (3, 5)
+    assert parse_span("\u0660" * 7 + "\u0663", "rows") == (3, 3)

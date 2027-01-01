@@ -285,6 +285,8 @@ async def test_text_to_columns_types_pieces_like_excel(call: ToolCall, book: Pat
         ("a,'b,c'", {"delimiters": ["comma"], "text_qualifier": "'"}, ["a", "b,c"]),
         ("a,,b", {"delimiters": ["comma"]}, ["a", None, "b"]),
         ("a,,b", {"delimiters": ["comma"], "merge_delimiters": True}, ["a", "b"]),
+        ('a,"",b', {"delimiters": ["comma"], "merge_delimiters": True}, ["a", None, "b"]),
+        ('a,,"",,b', {"delimiters": ["comma"], "merge_delimiters": True}, ["a", None, "b"]),
         ("a b;c\td", {"delimiters": ["space", "semicolon", "tab"]}, ["a", "b", "c", "d"]),
         ("a-b", {"delimiters": ["-"]}, ["a", "b"]),
         ("AB12XYZ", {"fixed_widths_chars": [2, 2]}, ["AB", 12, "XYZ"]),

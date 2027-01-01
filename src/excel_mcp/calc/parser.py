@@ -9,7 +9,7 @@ from openpyxl.utils.cell import column_index_from_string
 
 from excel_mcp.calc.values import ERRORS, REF, UncalculableError, number_literal
 from excel_mcp.formula_tokens import FormulaTokenizer
-from excel_mcp.refs import MAX_COLUMN, MAX_ROW
+from excel_mcp.refs import MAX_COLUMN, MAX_ROW, row_number
 from excel_mcp.structured import StructuredRef, parse_structured
 
 MAX_NESTING = 64  # Excel's limit on nested function calls
@@ -353,7 +353,7 @@ def _cells(sheets: tuple[str, ...], body: str) -> Ref | None:
         relative = not (match[1] and match[3])
         return Ref(sheets, None, left, None, right, relative)
     if match := _ROWS.fullmatch(body):
-        top, bottom = sorted((int(match[2]), int(match[4])))
+        top, bottom = sorted((row_number(match[2]), row_number(match[4])))
         relative = not (match[1] and match[3])
         return Ref(sheets, top, None, bottom, None, relative)
     return None
@@ -368,7 +368,7 @@ def _on_sheet(ref: Ref) -> bool:
 
 def _ref(sheets: tuple[str, ...], first: tuple[str, ...], last: tuple[str, ...]) -> Ref:
     relative = not all((first[0], first[2], last[0], last[2]))
-    rows = sorted((int(first[3]), int(last[3])))
+    rows = sorted((row_number(first[3]), row_number(last[3])))
     cols = sorted(
         (
             column_index_from_string(first[1].upper()),

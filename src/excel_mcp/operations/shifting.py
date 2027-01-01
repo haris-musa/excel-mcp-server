@@ -8,7 +8,7 @@ from openpyxl.utils.cell import column_index_from_string, get_column_letter
 from excel_mcp import plain_refs
 from excel_mcp.formulas import split_top_level, unquote
 from excel_mcp.package.lines import LineEdit
-from excel_mcp.refs import MAX_COLUMN, MAX_ROW
+from excel_mcp.refs import MAX_COLUMN, MAX_ROW, row_number
 from excel_mcp.rewrite import ReferenceRewriter
 
 REF_ERROR = "#REF!"
@@ -203,13 +203,13 @@ def _split_reference(text: str) -> tuple[str | None, list[_Part]] | None:
 def _parse_part(text: str) -> _Part | None:
     if match := _CELL.fullmatch(text):
         column = column_index_from_string(match[2].upper())
-        row = int(match[4])
+        row = row_number(match[4])
         if column <= MAX_COLUMN and 1 <= row <= MAX_ROW:
             return _Part(column, match[1] == "$", row, match[3] == "$")
     elif match := _COLUMN.fullmatch(text):
         column = column_index_from_string(match[2].upper())
         if column <= MAX_COLUMN:
             return _Part(column, match[1] == "$", None, False)
-    elif (match := _ROW.fullmatch(text)) and 1 <= int(match[2]) <= MAX_ROW:
-        return _Part(None, False, int(match[2]), match[1] == "$")
+    elif (match := _ROW.fullmatch(text)) and 1 <= (row := row_number(match[2])) <= MAX_ROW:
+        return _Part(None, False, row, match[1] == "$")
     return None

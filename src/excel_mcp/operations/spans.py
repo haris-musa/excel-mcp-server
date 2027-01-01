@@ -5,9 +5,10 @@ from itertools import groupby
 
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
 
+from excel_mcp.digits import ascii_digits
 from excel_mcp.errors import InvalidArgumentError
 from excel_mcp.package.lines import Axis
-from excel_mcp.refs import MAX_COLUMN, MAX_ROW
+from excel_mcp.refs import MAX_COLUMN, MAX_ROW, row_number
 
 MAX_ROW_SPAN = 10_000
 
@@ -18,12 +19,12 @@ _COLUMNS = re.compile(r"([A-Za-z]{1,3})(?::([A-Za-z]{1,3}))?")
 def parse_span(text: str, axis: Axis) -> tuple[int, int]:
     """Parse '3', '3:5', 'B' or 'B:D' into 1-based first and last indices."""
     example = "'3' or '3:5'" if axis == "rows" else "'B' or 'B:D'"
-    match = (_ROWS if axis == "rows" else _COLUMNS).fullmatch(text.strip())
+    match = (_ROWS if axis == "rows" else _COLUMNS).fullmatch(ascii_digits(text.strip()))
     if match is None:
         raise InvalidArgumentError(f"Invalid {axis} span {text!r}. Use {example}.")
     ends = [match[1], match[2] or match[1]]
     if axis == "rows":
-        first, last = (int(end) for end in ends)
+        first, last = (row_number(end) for end in ends)
         limit = MAX_ROW
     else:
         first, last = (column_index_from_string(end.upper()) for end in ends)

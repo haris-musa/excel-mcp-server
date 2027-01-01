@@ -17,7 +17,7 @@ from functools import lru_cache
 
 from openpyxl.utils import column_index_from_string, get_column_letter
 
-from excel_mcp.refs import MAX_COLUMN, MAX_ROW
+from excel_mcp.refs import MAX_COLUMN, MAX_ROW, row_number
 
 _CELL = r"(\$?)([A-Za-z]{1,3})(\$?)([0-9]+)"
 _BEFORE = r"(?<![^=+\-*/^&<>,(%\s])"
@@ -59,7 +59,7 @@ def _column_number(letters: str) -> int:
 
 def _cell(match: Match, offset: int) -> Cell | None:
     column = _column_number(match[offset + 2])
-    row = int(match[offset + 4])
+    row = row_number(match[offset + 4])
     if column > MAX_COLUMN or not 1 <= row <= MAX_ROW:
         return None
     return Cell(column, bool(match[offset + 1]), row, bool(match[offset + 3]))

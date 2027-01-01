@@ -149,6 +149,13 @@ async def test_transposing_formulas_with_whole_lines_or_off_the_sheet_is_refused
     assert "off the sheet" in message
 
 
+async def test_transposing_keeps_names_that_look_like_cells(call: ToolCall, book: Path) -> None:
+    formula = "=A12345678+XFE1"  # both past the edge of the sheet
+    await call("write_range", **BOOK, at="A1048576", rows=[[formula]])
+    await call("copy_range", **BOOK, range="A1048576", at="B1", transpose=True)
+    assert data(book)["B1"].value == formula
+
+
 async def test_paste_values_of_uncalculable_formulas_is_refused(
     call: ToolCall, call_error: ToolCall, book: Path
 ) -> None:

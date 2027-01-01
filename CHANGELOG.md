@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Splitting text into columns with `merge_delimiters` keeps an empty field in quotes (`a,"",b`) in its own
+  column, as Excel does.
+- Transposing a formula with a name that looks like a cell past the edge of the sheet (`A12345678`) keeps the
+  name instead of refusing.
+- A row number of thousands of digits, in a span or in a formula of the workbook, no longer makes an edit
+  fail with an internal error.
 - A series filled from one cell with a stop ends at the edge of the sheet also when the stop is far past
   it. A series that never reaches its stop, such as 0 multiplied by 2, no longer fills cells over with
   the same value but says there is nothing to fill, and a step that is not a finite number is refused.
