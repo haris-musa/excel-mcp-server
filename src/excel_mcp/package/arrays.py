@@ -57,13 +57,14 @@ def legacy_anchors(workbook: Workbook) -> list[Cell]:
     ]
 
 
-def legacy_ranges(sheet: Worksheet) -> list[CellRange]:
-    """The ranges of the sheet's legacy array formulas over more than one cell."""
-    return [
+def array_ranges(sheet: Worksheet) -> list[CellRange]:
+    """The ranges of the sheet's array formulas that fill more than one cell."""
+    ranges = [
         parse_range(cell.value.ref)
-        for cell in legacy_anchors(cast(Workbook, sheet.parent))
-        if cell.parent is sheet and isinstance(cell.value, ArrayFormula)
+        for cell in held_cells(sheet).values()
+        if isinstance(cell.value, ArrayFormula)
     ]
+    return [array for array in ranges if array.size > 1]
 
 
 def release(mark: CellMark) -> None:

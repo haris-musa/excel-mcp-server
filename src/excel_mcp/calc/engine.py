@@ -68,7 +68,7 @@ from excel_mcp.calc.values import (
 )
 from excel_mcp.calc.whole import readable
 from excel_mcp.errors import InvalidArgumentError
-from excel_mcp.lazy_source import uncalculated_arrays
+from excel_mcp.lazy_source import array_ranges
 from excel_mcp.lazy_workbook import LazyCells, cell_count, extent
 from excel_mcp.refs import CellRange, parse_range
 from excel_mcp.workspace import worksheets
@@ -209,39 +209,51 @@ class Engine:
         arrays = self.arrays_without_results(sheet)
         self.charge(len(arrays) // ARRAYS_PER_UNIT)
         array = next((array for array in arrays if array.contains(row, col)), None)
-        return None if array is None else self.array_member(sheet, array, row, col)
-
-    def array_member(self, sheet: Worksheet, array: CellRange, row: int, col: int) -> Scalar:
-        """What the legacy array formula entered in ``array`` gives one of its cells."""
+        if array is None:
+            return None
         top, left = array.min_row, array.min_col
         anchor = sheet._cells.get((top, left))
         if anchor is None or not isinstance(anchor.value, ArrayFormula):
             return None
-        self.areas[sheet.title, top, left] = array
         self.cell_value(sheet, top, left)  # with the guards every formula has
         grid = self.spill_of(sheet, top, left, str(anchor.value.text))
         return self.sized(legacy_item(grid, row - top, col - left))
 
     def arrays_without_results(self, sheet: Worksheet) -> list[CellRange]:
-        """The ranges of the legacy array formulas that the file stores no results for. An edit
-        fills them before it calculates anything else, and has no stored results."""
+        """The ranges of the array formulas that the file lacks a result for. They are calculated
+        whole. An edit fills them before it calculates anything else, and has no stored results."""
         title = sheet.title
         if title not in self.uncalculated:
             stored = self.cached_by_sheet.get(title)
             if stored is None or not stored._cells:
                 found = []
             elif isinstance(sheet._cells, LazyCells):
-                found = uncalculated_arrays(sheet._cells.source.data)
+                found = array_ranges(sheet._cells.source.data)
             else:
                 found = [
                     parse_range(cell.value.ref)
-                    for (row, col), cell in sheet._cells.items()
+                    for cell in sheet._cells.values()
                     if isinstance(cell.value, ArrayFormula)
-                    and self.cached_value(sheet, row, col) is None
                 ]
-            self.uncalculated[title] = [array for array in found if array.size > 1]
-            self.areas |= {(title, a.min_row, a.min_col): a for a in self.uncalculated[title]}
+            found = [a for a in found if a.size > 1 and self.lacks_result(sheet, a)]
+            self.uncalculated[title] = found
+            areas = {(title, a.min_row, a.min_col): a for a in found}
+            self.areas |= areas
+            self.stale |= areas.keys()
         return self.uncalculated[title]
+
+    def lacks_result(self, sheet: Worksheet, array: CellRange) -> bool:
+        self.charge(array.size)
+        stored = self.cached_by_sheet[sheet.title]
+        for row in range(array.min_row, array.max_row + 1):
+            for col in range(array.min_col, array.max_col + 1):
+                cell = stored._cells.get((row, col)) if stored else None
+                # A stored "" has no value but is marked as text.
+                if cell is None or (cell.value is None and cell.data_type != "str"):
+                    return True
+                if (sheet.title, row, col) in self.stale:
+                    return True
+        return False
 
     def cached_value(self, sheet: Worksheet, row: int, col: int) -> Scalar:
         title = sheet.title

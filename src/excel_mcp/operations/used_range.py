@@ -13,7 +13,7 @@ from typing import cast
 
 from openpyxl.utils import column_index_from_string
 
-from excel_mcp.lazy_source import SheetBytes, offset_array, uncalculated_arrays
+from excel_mcp.lazy_source import SheetBytes, array_ranges, offset_array
 from excel_mcp.refs import MAX_ROW, CellRange
 
 _ROW = re.compile(rb'<row r="(\d+)"')
@@ -61,7 +61,7 @@ def used_range_in(xml: SheetBytes) -> CellRange | None:
         letters.update(_VALUE.findall(xml, pos, offsets[j]))
         i = j
     columns = {column_index_from_string(name.decode()) for name in letters}
-    arrays = uncalculated_arrays(xml)
+    arrays = array_ranges(xml)
     return CellRange(
         _row_number(xml, offsets[first]),
         min(columns),

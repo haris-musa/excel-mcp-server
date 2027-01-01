@@ -4,7 +4,7 @@ import datetime as dt
 import unicodedata
 from collections.abc import Iterable
 from copy import copy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal, cast
 
 from openpyxl.cell.cell import Cell, MergedCell
@@ -20,7 +20,7 @@ from excel_mcp.formulas import storable_formula
 from excel_mcp.inputs import InputModel
 from excel_mcp.operations.columns import find_column
 from excel_mcp.operations.comparison import date_epoch
-from excel_mcp.package.arrays import legacy_ranges
+from excel_mcp.package.arrays import array_ranges
 from excel_mcp.refs import CellRange, parse_cell, parse_range
 from excel_mcp.rewrite import Mover
 from excel_mcp.text_budget import TextBudget
@@ -75,7 +75,7 @@ def sort_range(
     first_row = area.min_row + has_header
     if first_row >= area.max_row:
         raise InvalidArgumentError(f"{area} has fewer than two rows to sort.")
-    reject_array_parts(sheet, area)
+    reject_array_parts(sheet, replace(area, min_row=first_row))
     visible = []
     for row in range(first_row, area.max_row + 1):
         dimension = sheet.row_dimensions.get(row)
@@ -86,8 +86,8 @@ def sort_range(
             raise InvalidArgumentError(
                 f"{area} has hidden rows in an outline group; sorting cannot keep groups together."
             )
-        # Writing the visible rows back rejects dynamic array formulas there; one anchored in a
-        # hidden row can fill visible cells.
+        # Writing the visible rows back rejects array formulas there; one anchored in a hidden
+        # row can fill visible cells.
         for (cell,) in sheet.iter_cols(area.min_col, area.max_col, row, row):
             if cell.data_type == "f" and not isinstance(cell.value, str):
                 raise _array_error(cell.coordinate)
@@ -182,7 +182,7 @@ def _text_key(text: str) -> tuple[object, ...]:
 
 def reject_array_parts(sheet: Worksheet, area: CellRange) -> None:
     """Refuse to move rows of cells that an array formula fills, as Excel does."""
-    for array in legacy_ranges(sheet):
+    for array in array_ranges(sheet):
         if area.overlaps(array):
             raise _array_error(array.top_left)
 

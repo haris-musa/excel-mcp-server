@@ -60,8 +60,8 @@ All notable changes to this project are documented here. The format follows
 - `copy_range` with `paste="values"`, filters, `remove_duplicates`, PivotTables and slicers use the results
   of all formulas of a range that holds long text. Results below the text were read as empty. A range
   with more text than a call may read is refused.
-- `remove_duplicates` and `sort_range` refuse a range with some of the cells of a Ctrl+Shift+Enter array
-  formula, as Excel does. They moved the other cells of the rows away from them.
+- `remove_duplicates` and `sort_range` refuse a range with some of the cells of an array formula, as Excel
+  does. They moved the other cells of the rows away from them.
 - An edit of a large sheet no longer makes text results of its other formulas read as empty, and files
   that earlier versions saved so are read right.
 - Array formulas over several cells that were never calculated show a result in each of their cells, in

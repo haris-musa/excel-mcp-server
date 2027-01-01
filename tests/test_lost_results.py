@@ -237,9 +237,24 @@ async def test_cells_missing_beside_stored_results_of_an_array_formula(
 ) -> None:
     """Earlier versions stored no result for a text without characters in such a cell."""
     path = save(lambda sheet: None)
-    formula = '<f t="array" ref="A1:A4">IF(ROW(A1:A4)=2,"",ROW(A1:A4))</f>'
-    put_cells(path, f'<c r="A1">{formula}<v>1</v></c>', "", "", '<c r="A4"><v>4</v></c>')
-    assert (await call("read_range", **BOOK, range="A1:A4"))["values"] == [[1], [""], [3], [4]]
+    formula = "<f t='array' ref='A1:A4'>IF(ROW(A1:A4)=2,\"\",ROW(A1:A4))</f>"
+    first = (
+        f'<c r="A1">{formula}<v>1</v></c><c r="B1"><f>A3+10</f></c><c r="C1"><f>SUM(A:A)</f></c>'
+    )
+    put_cells(path, first, '<c r="A2"/>')
+    assert (await call("read_range", **BOOK))["values"] == [[1, 13, 8], [""], [3], [4]]
+
+
+async def test_pasting_values_a_dynamic_array_formula_spilled(
+    call: ToolCall, save: Callable[..., Path]
+) -> None:
+    path = save(lambda sheet: None)
+    await call("write_range", **BOOK, at="A1", rows=[["=SEQUENCE(3)", None, 88], [None, None, 99]])
+    parts = read_parts(path)
+    parts[SHEET] = re.sub(rb'<c r="A[23]".*?</c>', b"", parts[SHEET])
+    write_parts(path, parts)
+    await call("copy_range", **BOOK, range="A2:A3", at="C1", paste="values")
+    assert column(path, "C")[:2] == [2, 3]
 
 
 async def test_a_pivot_table_of_cells_of_an_array_formula(
@@ -281,22 +296,42 @@ async def test_overlapping_array_formulas_are_refused(
     assert "overlap" in await call_error("read_range", **BOOK, range="A1:A9")
 
 
+@pytest.mark.parametrize("dynamic", [False, True])
 async def test_rows_with_a_part_of_an_array_formula_do_not_move(
-    call_error: ToolCall, save: Callable[..., Path]
+    call: ToolCall, call_error: ToolCall, save: Callable[..., Path], dynamic: bool
 ) -> None:
     def fill(sheet: Worksheet) -> None:
-        for row in (["k", "j", "v"], [None, None, 20], [None, None, 21], [None, None, 40]):
+        for row in (["k", "j"], [None, 20], [None, 20], [None, 10]):
             sheet.append(row)
-        sheet["A2"] = ArrayFormula("A2:B4", "={1,2;1,2;1,4}")
+        if not dynamic:
+            sheet["A2"] = ArrayFormula("A2:A4", "={1;2;3}")
 
     path = save(fill)
+    if dynamic:
+        await call("write_range", **BOOK, at="A2", rows=[["=SEQUENCE(3)"]])
     before = path.read_bytes()
-    transform = {"operation": "remove_duplicates", "columns": ["j"]}
-    error = await call_error("transform_range", **BOOK, range="B1:C4", transform=transform)
+    area = {**BOOK, "range": "A3:B4"}
+    transform = {"operation": "remove_duplicates", "has_header": False}
+    error = await call_error("transform_range", **area, transform=transform)
     assert "A2 holds an array" in error
-    error = await call_error("sort_range", **BOOK, range="B1:C4", sort_by=[{"column": "j"}])
+    error = await call_error("sort_range", **area, sort_by=[{"column": "B"}], has_header=False)
     assert "A2 holds an array" in error
     assert path.read_bytes() == before
+
+
+async def test_rows_below_a_header_from_an_array_formula_move(
+    call: ToolCall, save: Callable[..., Path]
+) -> None:
+    def fill(sheet: Worksheet) -> None:
+        for row in ([None, "Value"], [3, 1], [1, 2], [3, 1]):
+            sheet.append(row)
+        sheet["A1"] = ArrayFormula("A1:B1", '={"Key","Value"}')
+
+    path = save(fill)
+    transform = {"operation": "remove_duplicates"}
+    await call("transform_range", **BOOK, range="A1:B4", transform=transform)
+    await call("sort_range", **BOOK, range="A1:B3", sort_by=[{"column": "A"}])
+    assert column(path, "A")[1:3] == [1, 3]
 
 
 # -- dates that Python has no date for -----------------------------------------------------

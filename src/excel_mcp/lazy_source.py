@@ -34,10 +34,8 @@ _ATTRIBUTED_ROW = re.compile(rb"<row\b[^>]*\s(?!r=|spans=|[\w.-]+:)[\w.-]+=[^>]*
 # Markup that is read right only by an XML parser: elements with a namespace prefix, and
 # formulas that hold a comment, a CDATA section or an escaped attribute.
 _NEEDS_PARSER = re.compile(rb"<[^\s<>/:]++:(?:row|c|f)[\s/>]|<f\b[^<>&]*+(?:&|>[^<]*+<!)")
-# An array formula over several cells that is not followed by a result.
-_UNCALCULATED_ARRAY = re.compile(
-    rb'<f\b(?=[^<>]*\bt="array")[^<>]*\bref="(\w+:\w+)"[^<>]*>[^<]*</f>(?!\s*<v\b[^>/]*>[^<])'
-)
+# The range of an array formula over several cells.
+_ARRAY = re.compile(rb"""<f\b(?=[^<>]*\st=["']array["'])[^<>]*\sref=["'](\w+:\w+)["']""")
 _ROOT = re.compile(rb'<worksheet\b[^<>]*?\bxmlns="([^"]+)"[^<>]*>')
 _SCAN_CHUNK = 1 << 20
 _READ_CHUNK = 1 << 18
@@ -75,11 +73,11 @@ def read_zip_member(
     return buf
 
 
-def uncalculated_arrays(data: SheetBytes) -> list[CellRange]:
-    """The ranges of the legacy array formulas in a sheet's XML that have no stored results."""
-    if b't="array"' not in data:
+def array_ranges(data: SheetBytes) -> list[CellRange]:
+    """The ranges of the array formulas over several cells in a sheet's XML."""
+    if b"array" not in data:
         return []
-    return [parse_range(ref.decode()) for ref in _UNCALCULATED_ARRAY.findall(data)]
+    return [parse_range(ref.decode()) for ref in _ARRAY.findall(data)]
 
 
 class _Spans(Sequence[tuple[int, int]]):

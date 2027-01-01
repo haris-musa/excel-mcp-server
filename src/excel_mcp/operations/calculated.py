@@ -5,7 +5,6 @@ import logging
 from collections.abc import Iterable
 from contextlib import suppress
 from itertools import product
-from operator import itemgetter
 from typing import cast
 
 from openpyxl.cell.cell import Cell
@@ -22,7 +21,7 @@ from excel_mcp.operations import cells
 from excel_mcp.operations.cells import RangeData
 from excel_mcp.operations.comparison import FormulaResults, with_day
 from excel_mcp.operations.spill import is_free
-from excel_mcp.package.arrays import legacy_ranges
+from excel_mcp.package.arrays import array_ranges
 from excel_mcp.refs import CellRange, cell_name, parse_range
 from excel_mcp.text_budget import CHARS_PER_CELL
 from excel_mcp.values import CellValue, to_json
@@ -68,7 +67,7 @@ def read_calculated(
         return data
     with workspace.stream(path) as formulas:
         formula_cells, anchors = _formulas(get_streamed_sheet(formulas, sheet), area)
-    missing = {at: array for at, array in formula_cells if _stored(data, area, *at) is None}
+    missing = [at for at in formula_cells if _stored(data, area, *at) is None]
     if anchors:
         with workspace.stream(path, data_only=True) as stored:
             anchors = _without_result(get_streamed_sheet(stored, sheet), anchors)
@@ -91,7 +90,7 @@ def formula_values(
 
     Reads the saved file, so call it before changes made in the same edit are saved.
     """
-    filled = _array_cells(legacy_ranges(sheet), area)
+    filled = _array_cells(array_ranges(sheet), area)
     formula_cells = [
         (cell, row_number, col_number)
         for row_number, row in enumerate(
@@ -157,15 +156,13 @@ def _moment(text: str) -> str | dt.datetime | dt.time:
     return text
 
 
-def _formulas(
-    sheet: ReadOnlyWorksheet, area: CellRange
-) -> tuple[list[tuple[CellKey, CellRange | None]], list[CellKey]]:
-    """The cells in ``area`` that hold a formula or are in the range of an array formula, with
-    that range, and the dynamic array formulas above or left of it, whose spill could reach into
-    it. One pass, as streaming reads the rows above the area anyway."""
+def _formulas(sheet: ReadOnlyWorksheet, area: CellRange) -> tuple[list[CellKey], list[CellKey]]:
+    """The cells in ``area`` that hold a formula or are in the range of an array formula, and the
+    dynamic array formulas above or left of it, whose spill could reach into it. One pass, as
+    streaming reads the rows above the area anyway."""
     # Without dimensions rows end at their last cell, so a far-off page is not padded to it.
     sheet.reset_dimensions()
-    inside: dict[CellKey, CellRange | None] = {}
+    inside: set[CellKey] = set()
     arrays, before = [], []
     for row_number, row in enumerate(sheet.iter_rows(max_row=area.max_row), start=1):
         for col_number, cell in enumerate(row[: area.max_col], start=1):
@@ -178,13 +175,13 @@ def _formulas(
                 elif not area.contains(row_number, col_number):
                     before.append((row_number, col_number))
             if area.contains(row_number, col_number):
-                inside[row_number, col_number] = None
-    return sorted((inside | _array_cells(arrays, area)).items(), key=itemgetter(0)), before
+                inside.add((row_number, col_number))
+    return sorted(inside | _array_cells(arrays, area)), before
 
 
-def _array_cells(arrays: Iterable[CellRange], area: CellRange) -> dict[CellKey, CellRange]:
-    """The cells of ``area`` in the ranges of array formulas, each with that range."""
-    found: dict[CellKey, CellRange] = {}
+def _array_cells(arrays: Iterable[CellRange], area: CellRange) -> set[CellKey]:
+    """The cells of ``area`` in the ranges of array formulas."""
+    found: set[CellKey] = set()
     left = area.size
     for array in arrays:
         rows, columns = array.shared(area)
@@ -193,7 +190,7 @@ def _array_cells(arrays: Iterable[CellRange], area: CellRange) -> dict[CellKey, 
             raise InvalidArgumentError(
                 f"Array formulas in {area} overlap, which Excel does not allow."
             )
-        found |= dict.fromkeys(product(rows, columns), array)
+        found.update(product(rows, columns))
     return found
 
 
@@ -219,7 +216,7 @@ def _fill(
     path: str,
     sheet: str,
     data: RangeData,
-    missing: dict[CellKey, CellRange | None],
+    missing: list[CellKey],
     errors: set[str],
     dates: set[str],
 ) -> None:
@@ -228,19 +225,21 @@ def _fill(
     with workspace.read_lazy(path) as (stored, formulas):
         target = get_sheet(formulas, sheet)
         engine = Engine(stored, formulas, workspace.display(workspace.resolve(path)))
-        for (row, col), array in missing.items():
+        for row, col in missing:
             if _is_empty_text(get_sheet(stored, sheet), row, col):
                 _put(data, area, row, col, "")
                 continue
             try:
                 # An array formula can fill cells that the file does not have.
                 cell = target._cells.get((row, col))
-                if cell and array is None and isinstance(cell.value, ArrayFormula):
+                if (
+                    cell
+                    and isinstance(cell.value, ArrayFormula)
+                    and parse_range(cell.value.ref).size == 1
+                ):
                     _fill_spill(engine, cast(Cell, cell), data, area, errors, dates)
                     continue
                 result = engine.calculate(target, row, col)
-                if result is None and array:  # the file has results for other cells of the array
-                    result = engine.array_member(target, array, row, col)
                 number_format = cell.number_format if cell else "General"
                 _put_result(
                     data, area, (row, col), result, number_format, engine.epoch, errors, dates
