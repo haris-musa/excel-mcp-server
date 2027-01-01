@@ -4,7 +4,7 @@
 import re
 
 from openpyxl.formula import Tokenizer
-from openpyxl.formula.tokenizer import Token, TokenizerError
+from openpyxl.formula.tokenizer import TokenizerError
 
 _BRACKET = re.compile(r"'.|[\[\]]", re.S)
 _REF_ERROR = "#REF!"
@@ -12,14 +12,13 @@ _REF_ERROR = "#REF!"
 
 class FormulaTokenizer(Tokenizer):
     """Reads ``Sales[x'[]``, the column "x[", which openpyxl takes for an open bracket, and
-    ``INDEX(A1:A9,2):#REF!``, what is left when the cell at the end is deleted."""
+    ``A2:#REF!``, what is left when the cell at the end of a range is deleted."""
 
     def _parse_error(self) -> int:
-        ends_a_range = self.token == [":"] and self.items and self.items[-1].subtype == Token.CLOSE
+        ends_a_range = self.token and self.token[-1] == ":"
         if not (ends_a_range and self.formula.startswith(_REF_ERROR, self.offset)):
             return super()._parse_error()  # pyright: ignore[reportAttributeAccessIssue]
-        self.token.clear()
-        self.items.append(Token(f":{_REF_ERROR}", Token.OPERAND, Token.ERROR))
+        self.token.append(_REF_ERROR)
         return len(_REF_ERROR)
 
     def _parse_brackets(self) -> int:
@@ -30,3 +29,31 @@ class FormulaTokenizer(Tokenizer):
                 self.token.append(self.formula[self.offset : match.end()])
                 return match.end() - self.offset
         raise TokenizerError(f"Encountered unmatched '[' in {self.formula}")
+
+
+def split_top_level(text: str, separator: str) -> list[str]:
+    """Split at ``separator`` outside quoted sheet names and outside brackets.
+
+    Brackets hold table columns ("Table1[[Col1]:[Col2]]") or a workbook ("[1]"),
+    and inside them "'" escapes the next character.
+    """
+    parts = []
+    start = depth = 0
+    quoted = escaped = False
+    for index, character in enumerate(text):
+        if escaped:
+            escaped = False
+        elif quoted:
+            quoted = character != "'"
+        elif depth:
+            escaped = character == "'"
+            depth += {"[": 1, "]": -1}.get(character, 0)
+        elif character == "'":
+            quoted = True
+        elif character == "[":
+            depth = 1
+        elif character == separator:
+            parts.append(text[start:index])
+            start = index + 1
+    parts.append(text[start:])
+    return parts

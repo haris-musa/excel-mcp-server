@@ -1,16 +1,15 @@
 """Both ends of a range follow an edit when they are written apart: the sheet is named at each
 end (``Data!A2:Data!A10``), or one end is a function (``INDEX(A1:A10,2):A10``).
 
-The expected references are what LibreOffice 26.8 gives for the same edits. It writes the
-sheet once (``Data!A2:A10``); here the formula stays written as it was. It does not read
-``Data!2:Data!10``, which is expected to move as ``Data!2:10`` does."""
+The expected references are what Excel gives for the same edits. It moves each end by itself:
+they keep their order, and a deleted one becomes #REF! instead of shortening the range."""
 
 from pathlib import Path
 
 import pytest
 from openpyxl import Workbook, load_workbook
 
-from excel_mcp.errors import InvalidArgumentError, UnsafeFormulaError
+from excel_mcp.errors import InvalidFormulaError, UnsafeFormulaError
 from excel_mcp.formulas import check_formula
 from excel_mcp.operations.paste import _moved_formula
 from excel_mcp.operations.sheet_refs import SheetCopyRefs, SheetRenameRefs
@@ -35,9 +34,27 @@ def shifted(formula: str, axis: Axis, at: int, count: int, *, delete: bool = Fal
         (DOUBLED, "=SUM(Data!A2:Data!A13)", "=SUM(Data!A2:Data!A8)"),
         ("=SUM('Data'!A2:'Data'!A10)", "=SUM('Data'!A2:'Data'!A13)", "=SUM('Data'!A2:'Data'!A8)"),
         ("=SUM(Data!$A$2:Data!$A10)", "=SUM(Data!$A$2:Data!$A13)", "=SUM(Data!$A$2:Data!$A8)"),
-        ("=SUM(Data!A10:Data!A2)", "=SUM(Data!A2:Data!A13)", "=SUM(Data!A2:Data!A8)"),
-        ("=SUM(Data!2:Data!10)", "=SUM(Data!2:Data!13)", "=SUM(Data!2:Data!8)"),
-        ("=SUM(Data!A5:Data!A6)", "=SUM(Data!A8:Data!A9)", "=SUM(Data!#REF!)"),
+        ("=SUM(Data!A10:Data!A2)", "=SUM(Data!A13:Data!A2)", "=SUM(Data!A8:Data!A2)"),
+        ("=SUM(Data!A5:Data!A6)", "=SUM(Data!A8:Data!A9)", "=SUM(Data!#REF!:Data!#REF!)"),
+        ("=SUM(A1:A5:A10)", "=SUM(A1:A8:A13)", "=SUM(A1:A4:A8)"),
+        (
+            "=SUM(Data!A1:Data!A5:Data!A10)",
+            "=SUM(Data!A1:Data!A8:Data!A13)",
+            "=SUM(Data!A1:Data!#REF!:Data!A8)",
+        ),
+        ("=SUM(Start:A10)", "=SUM(Start:A13)", "=SUM(Start:A8)"),
+        ("=SUM(A10:Start)", "=SUM(A13:Start)", "=SUM(A8:Start)"),
+        ("=SUM(ZIP1:INDEX(A1:A10,2))", "=SUM(ZIP1:INDEX(A1:A13,2))", "=SUM(ZIP1:INDEX(A1:A8,2))"),
+        (
+            "=SUM(Sales[[#Headers],[Qty]]:L9)",
+            "=SUM(Sales[[#Headers],[Qty]]:L12)",
+            "=SUM(Sales[[#Headers],[Qty]]:L7)",
+        ),
+        (
+            "=SUM((INDEX(A1:A10,2):A5,A4))",
+            "=SUM((INDEX(A1:A13,2):A8,A4))",
+            "=SUM((INDEX(A1:A8,2):#REF!,A4))",
+        ),
         ("=SUM(Other!A2:Other!A10)", "=SUM(Other!A2:Other!A10)", "=SUM(Other!A2:Other!A10)"),
         (INDEXED, "=SUM(INDEX(A1:A13,2):A13)", "=SUM(INDEX(A1:A8,2):A8)"),
         ("=SUM(INDEX(A1:A10,2):$A$10)", "=SUM(INDEX(A1:A13,2):$A$13)", "=SUM(INDEX(A1:A8,2):$A$8)"),
@@ -58,9 +75,10 @@ def test_both_ends_follow_rows(formula: str, inserted: str, deleted: str | None)
         assert shifted(formula, "rows", 5, 2, delete=True) == deleted
 
 
-def test_a_deleted_end_shortens_the_range() -> None:
-    assert shifted(DOUBLED, "rows", 9, 3, delete=True) == "=SUM(Data!A2:Data!A8)"
-    assert shifted(DOUBLED, "rows", 2, 2, delete=True) == "=SUM(Data!A2:Data!A8)"
+def test_a_deleted_end_becomes_an_error() -> None:
+    assert shifted(DOUBLED, "rows", 9, 3, delete=True) == "=SUM(Data!A2:Data!#REF!)"
+    assert shifted(DOUBLED, "rows", 2, 2, delete=True) == "=SUM(Data!#REF!:Data!A8)"
+    assert shifted("=SUM(A1:A5:A10)", "rows", 10, 1, delete=True) == "=SUM(A1:A5:#REF!)"
 
 
 @pytest.mark.parametrize(
@@ -72,7 +90,12 @@ def test_a_deleted_end_shortens_the_range() -> None:
         # The ends are names, which are not columns TOP and LOW.
         ("=SUM(Data!Top:Data!Low)", "=SUM(Data!Top:Data!Low)", "=SUM(Data!Top:Data!Low)"),
         ("=SUM(Data!Top:Data!C5)", "=SUM(Data!Top:Data!D5)", "=SUM(Data!Top:Data!B5)"),
-        ("=SUM(Data!2:Data!10)", "=SUM(Data!2:Data!10)", "=SUM(Data!2:Data!10)"),
+        ("=SUM(Data!A:Data!C)", "=SUM(Data!A:Data!C)", "=SUM(Data!A:Data!C)"),
+        (
+            "=SUM(Data!A1:Data!B2:Data!C3)",
+            "=SUM(Data!A1:Data!C2:Data!D3)",
+            "=SUM(Data!A1:Data!#REF!:Data!B3)",
+        ),
         (
             "=SUM(INDEX(A1:C10,2,1):C10)",
             "=SUM(INDEX(A1:D10,2,1):D10)",
@@ -93,7 +116,16 @@ def test_both_ends_follow_columns(formula: str, inserted: str, deleted: str) -> 
         ("=SUM(INDEX(Data!A:$C,2,1):C9)", "=SUM(INDEX(Data!B:$C,2,1):D10)"),
         ("=SUM(Data!Top:Data!Low)", "=SUM(Data!Top:Data!Low)"),
         ("=SUM(Data!Top:Data!C5)", "=SUM(Data!Top:Data!D6)"),
-        ("=SUM(Data!2:Data!$10)", "=SUM(Data!3:Data!$10)"),
+        ("=SUM(A1:B2:C3)", "=SUM(B2:C3:D4)"),
+        ("=SUM(Start:A10)", "=SUM(Start:B11)"),
+        ("=SUM(INDEX(A:A,2):B:C)", "=SUM(INDEX(B:B,2):C:D)"),
+        ("=SUM(INDEX(A:A,2):$2:4)", "=SUM(INDEX(B:B,2):$2:5)"),
+        ("=SUM(Jan:Mar!A1:Jan:Mar!A10)", "=SUM(Jan:Mar!B2:Jan:Mar!B11)"),
+        # Past the last column, so it is a name.
+        ("=SUM(ZIP1:INDEX(A1:A10,2))", "=SUM(ZIP1:INDEX(B2:B11,2))"),
+        ("=SUM(Data!ZIP1:Data!C5)", "=SUM(Data!ZIP1:Data!D6)"),
+        ("=ZIP1*A1", "=ZIP1*B2"),
+        ("=SUM(Sales[[a:A1:b]]:INDEX(A1:A3,2))", "=SUM(Sales[[a:A1:b]]:INDEX(B2:B4,2))"),
         (INDEXED, "=SUM(INDEX(B2:B11,2):B11)"),
         ("=SUM(INDEX(Data!A1:A10,2):Data!A10)", "=SUM(INDEX(Data!B2:B11,2):Data!B11)"),
         ("=SUM(A2:INDEX(A1:A10,9))", "=SUM(B3:INDEX(B2:B11,9))"),
@@ -119,11 +151,6 @@ def test_both_ends_follow_a_transposed_copy(formula: str, transposed: str) -> No
     assert _moved_formula(formula, (1, 2), (6, 4), transpose=True) == transposed
 
 
-def test_whole_rows_named_at_both_ends_are_not_transposed() -> None:
-    with pytest.raises(InvalidArgumentError, match="whole row or column"):
-        _moved_formula("=SUM(Data!2:Data!3)", (1, 8), (1, 9), transpose=True)
-
-
 @pytest.mark.parametrize(
     ("formula", "renamed", "copied"),
     [
@@ -132,6 +159,11 @@ def test_whole_rows_named_at_both_ends_are_not_transposed() -> None:
             "=SUM(INDEX(Data!A:A,2):Data!A10)",
             "=SUM(INDEX('New Data'!A:A,2):'New Data'!A10)",
             "=SUM(INDEX('Two'!A:A,2):'Two'!A10)",
+        ),
+        (
+            "=SUM(Data!A2:Data!#REF!)",
+            "=SUM('New Data'!A2:'New Data'!#REF!)",
+            "=SUM('Two'!A2:'Two'!#REF!)",
         ),
         ("=SUM(Other!A2:Other!A10)", "=SUM(Other!A2:Other!A10)", "=SUM(Other!A2:Other!A10)"),
         ('="Data!A2:Data!A10"', '="Data!A2:Data!A10"', '="Data!A2:Data!A10"'),
@@ -149,6 +181,15 @@ def test_the_formula_gate_checks_the_sheet_after_a_function() -> None:
     for sheet in ("Nope", "[1]Data", "'[Book.xlsx]Data'"):
         with pytest.raises(UnsafeFormulaError):
             check_formula(f"=SUM(INDEX(Data!A1:A10,2):{sheet}!A10)", ["Data"])
+    for end in (
+        '_xlfn.WEBSERVICE("http://a")',
+        "#REF![1]Data!A1",
+        "Data![1]Data!INDEX(A1,1)",
+        "[1]Data:Data!A1",
+    ):
+        for start in ("INDEX(A1:A9,2)", "A1", "INDEX(A1:A9,2):#REF!", "Sales[Qty]"):
+            with pytest.raises((UnsafeFormulaError, InvalidFormulaError)):
+                check_formula(f"=SUM({start}:{end})", ["Data"])
     for formula in ("=SUM([1]::Data!A1)", "=SUM([1]x::Data!A1)", '=HYPERLINK("#Nope::Data!A1")'):
         with pytest.raises(UnsafeFormulaError):
             check_formula(formula, ["Data"])
@@ -201,7 +242,7 @@ async def test_deleting_the_end_after_a_function_leaves_an_error_there(
     lines = {"path": "book.xlsx", "sheet": "Data", "axis": "rows"}
     await call("delete_rows_or_columns", **lines, start=9, count=2)
     left = [
-        "=SUM(Data!A2:Data!A8)",
+        "=SUM(Data!A2:Data!#REF!)",
         "=SUM(INDEX(A1:A8,2):#REF!)",
         "=SUM(INDEX(Data!A1:A8,2):Data!#REF!)",
     ]
@@ -209,6 +250,8 @@ async def test_deleting_the_end_after_a_function_leaves_an_error_there(
     # A workbook that holds such a formula can still be edited.
     await call("insert_rows_or_columns", **lines, start=20)
     assert _formulas(book) == left
+    await call("rename_sheet", path="book.xlsx", sheet="Data", new_name="Sales")
+    assert _formulas(book) == [str(formula).replace("Data", "Sales") for formula in left]
 
 
 async def test_sorted_rows_keep_their_ranges(call: ToolCall, files: Path) -> None:
@@ -230,11 +273,18 @@ async def test_a_range_with_its_sheet_at_both_ends_is_calculated(
 ) -> None:
     if request.config.getoption("--lazy-sheets"):
         pytest.skip("a sheet this large is not calculated")
-    rows = [[DOUBLED], ["=SUM(Data!Top:Data!Low)"], ['=SUM(INDIRECT("Data!A2:Data!A10"))']]
+    results = {
+        DOUBLED: 54,
+        "=SUM(Data!A10:Data!A2)": 54,
+        "=SUM(Data!A1:Data!A2:Data!A4)": 10,
+        '=SUM(INDIRECT("Data!A2:Data!A10"))': 54,
+        "=SUM(Data!A2:Data!#REF!)": "#REF!",
+        # Nothing is guessed for a range between names, tables or sheets.
+        "=SUM(Data!Top:Data!Low)": None,
+        "=SUM(Data!A2:Sales[Qty])": None,
+        "=SUM(Data!A2:Rep!A10)": None,
+    }
+    rows = [[formula] for formula in results]
     await call("write_range", path="book.xlsx", sheet="Rep", at="B1", rows=rows)
-    # Nor is anything guessed for a range from one sheet to another.
-    await call(
-        "write_range", path="book.xlsx", sheet="Rep", at="B4", rows=[["=SUM(Data!A2:Rep!A10)"]]
-    )
     rep = load_workbook(book, data_only=True)["Rep"]
-    assert [rep[f"B{row}"].value for row in range(1, 5)] == [54, None, 54, None]
+    assert [rep[f"B{row}"].value for row in range(1, len(rows) + 1)] == list(results.values())

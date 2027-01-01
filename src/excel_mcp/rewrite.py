@@ -15,7 +15,7 @@ from openpyxl.formula.tokenizer import Token
 from excel_mcp.calc.parser import MAX_FORMULA_LENGTH
 from excel_mcp.errors import LimitExceededError
 from excel_mcp.formula_tokens import FormulaTokenizer
-from excel_mcp.formulas import one_range, sheet_ends
+from excel_mcp.range_ends import range_ends
 
 
 def within_limit(rewritten: str, formula: str) -> str:
@@ -48,22 +48,7 @@ class ReferenceRewriter(ABC):
         return tokenizer.render()
 
     def _ends(self, text: str, host: str) -> str:
-        """`reference` for a range token, which can also be the end of a range that a function
-        starts (``:A10``) or name its sheet at both ends (``Data!A2:Data!A10``)."""
-        if text.startswith(":"):
-            end = text.lstrip(":")
-            return text.removesuffix(end) + self._ends(end, host)
-        ends = sheet_ends(text)
-        if len(ends) == 1:
-            return self.reference(text, host)
-        joined = one_range(ends)
-        if joined is None:
-            return ":".join(self.reference(sheet + cells, host) for sheet, cells in ends)
-        rewritten = self.reference(joined, host)
-        if rewritten == joined:
-            return text
-        sheet, cells = sheet_ends(rewritten)[0]
-        return ":".join(sheet + end for end in cells.split(":"))
+        return ":".join(self.reference(end, host) for end in range_ends(text))
 
     def operand(self, operand: str, host: str) -> str:
         """`formula` for text stored without the "=", as in names, rules and chart references."""

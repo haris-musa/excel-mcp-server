@@ -16,10 +16,11 @@ from pathlib import Path
 from openpyxl.formula.tokenizer import Token
 
 from excel_mcp.errors import InvalidFormulaError
+from excel_mcp.formula_tokens import split_top_level
 
 _NAME = r"(?:[^\W\d]|\\)[\w.?\\]*"
 _CELL = r"\$?[A-Za-z]{1,3}\$?\d+"
-_PART = rf"(?:{_CELL}|\$?[A-Za-z]{{1,3}}|\$?\d+|{_NAME})"
+_PART = rf"(?:{_CELL}|\$?[A-Za-z]{{1,3}}|\$?\d+|{_NAME}|#REF!)"
 _SHEET = r"(?:'(?:[^']|'')+'|[^\s'!\[\]:*?/\\]+)"
 _QUALIFIER = rf"(?:(?:\[\d+\])?{_SHEET}(?::{_SHEET})?!)?"
 _QUALIFIED_PART = rf"{_QUALIFIER}{_PART}"
@@ -267,8 +268,17 @@ def _check_function_name(token_value: str) -> None:
 
 def _is_reference(text: str) -> bool:
     if "[" in text:
-        return _is_table_reference(text)
+        return _is_table_reference(text) or _is_table_range(text)
     return _REFERENCE.fullmatch(text) is not None
+
+
+def _is_table_range(text: str) -> bool:
+    """Whether ``text`` is a range between tables and cells, as ``Sales[[#Headers],[Qty]]:B9``."""
+    ends = split_top_level(text, ":")
+    return len(ends) > 1 and all(
+        _REFERENCE.fullmatch(end) or (_TABLE_REFERENCE.fullmatch(end) and _is_table_reference(end))
+        for end in ends
+    )
 
 
 def _is_table_reference(text: str) -> bool:

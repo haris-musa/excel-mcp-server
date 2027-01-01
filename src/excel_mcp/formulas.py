@@ -26,7 +26,7 @@ from openpyxl.formula.tokenizer import Token, TokenizerError
 from excel_mcp import plain_refs
 from excel_mcp.errors import InvalidFormulaError, UnsafeFormulaError
 from excel_mcp.formula_syntax import check_syntax, invalid_formula
-from excel_mcp.formula_tokens import FormulaTokenizer
+from excel_mcp.formula_tokens import FormulaTokenizer, split_top_level
 from excel_mcp.spill import store_spills
 from excel_mcp.text import quoted
 from excel_mcp.xlfn import add_prefixes
@@ -69,7 +69,6 @@ BLOCKED_FUNCTIONS = frozenset(
 # Brackets and slashes make a link point into another workbook or file.
 _LINK_ESCAPES = re.compile(r"[\\[\]]|://")
 _FUNCTION_PREFIXES = ("_XLFN.", "_XLWS.", "_XLUDF.", "_XLETA.")
-_CELL_OR_ROW = re.compile(r"(?:\$?[A-Za-z]{1,3})?\$?[0-9]+")
 
 
 def normalize_function_name(token_value: str) -> str:
@@ -255,72 +254,13 @@ def _qualifiers(reference: str) -> Iterator[str]:
     """The unquoted names before each "!" in a reference, e.g. "My Sheet" in "'My Sheet'!A1"."""
     parts = split_top_level(reference, ":")
     for previous, part in zip([None, *parts], parts, strict=False):
-        qualifier = split_top_level(part, "!")
-        if len(qualifier) == 1:
+        *qualifiers, _ = split_top_level(part.removesuffix("#REF!"), "!")
+        if not qualifiers:
             continue
-        yield unquote(qualifier[0])
+        yield from map(unquote, qualifiers)
         # An unquoted 3D reference such as "Sheet1:Sheet3!A1" starts in the part before.
         if previous is not None and len(split_top_level(previous, "!")) == 1:
             yield unquote(previous)
-
-
-def split_top_level(text: str, separator: str) -> list[str]:
-    """Split at ``separator`` outside quoted sheet names and outside brackets.
-
-    Brackets hold table columns ("Table1[[Col1]:[Col2]]") or a workbook ("[1]"),
-    and inside them "'" escapes the next character.
-    """
-    parts = []
-    start = depth = 0
-    quoted = escaped = False
-    for index, character in enumerate(text):
-        if escaped:
-            escaped = False
-        elif quoted:
-            quoted = character != "'"
-        elif depth:
-            escaped = character == "'"
-            depth += {"[": 1, "]": -1}.get(character, 0)
-        elif character == "'":
-            quoted = True
-        elif character == "[":
-            depth = 1
-        elif character == separator:
-            parts.append(text[start:index])
-            start = index + 1
-    parts.append(text[start:])
-    return parts
-
-
-def sheet_ends(reference: str) -> list[tuple[str, str]]:
-    """The parts of a reference that each name their sheet, as the ``Sheet!`` and the cells:
-    two for ``Data!A2:Data!A10``, and one for ``Data!A2:A10``, ``A2:A10`` or ``S1:S3!A1``."""
-    if reference.count("!") < 2:
-        sheet, bang, cells = reference.rpartition("!")
-        return [(sheet + bang, cells)]
-    ends: list[str] = []
-    named = False
-    for part in split_top_level(reference, ":"):
-        names = not part.startswith("#") and len(split_top_level(part, "!")) > 1
-        if ends and not (named and names):
-            ends[-1] += f":{part}"
-        else:
-            ends.append(part)
-        named = named or names
-    split = [split_top_level(end, "!") for end in ends]
-    return [(f"{sheet}!", "!".join(cells)) if cells else ("", sheet) for sheet, *cells in split]
-
-
-def one_range(ends: list[tuple[str, str]]) -> str | None:
-    """The `sheet_ends` of ``Data!A2:Data!A10`` as one range, ``Data!A2:A10``; None for
-    anything else, such as a range from one sheet to another or between names: the ends of
-    ``Data!Top:Data!Low`` are not columns."""
-    if len(ends) != 2 or not all(_CELL_OR_ROW.fullmatch(cells) for _, cells in ends):
-        return None
-    (sheet, first), (other, last) = ends
-    if unquote(sheet[:-1]).casefold() != unquote(other[:-1]).casefold():
-        return None
-    return f"{sheet}{first}:{last}"
 
 
 def unquote(name: str) -> str:

@@ -34,13 +34,17 @@ All notable changes to this project are documented here. The format follows
   previews and Protected View show them, and a single row or column fills a larger range as in Excel.
   Errors in the range of an array formula are saved as errors instead of text, and `ROW()` and `COLUMN()`
   in it stand for the whole range.
-- A range with its ends written apart, such as `INDEX(A1:A10,2):A10`, `OFFSET(A10,-3,0):A9` or
-  `Data!A2:Data!A10`, keeps both ends right when rows or columns are inserted or deleted, cells are
-  copied, sorted or filled, and a sheet is renamed or copied. Often only one end moved, so the formula
-  used the wrong cells without a warning. Shared formulas such as `A1:INDEX(A1:A3,2)` are also read right.
-- `Data!A2:Data!A10` is calculated as `Data!A2:A10`. An edit replaced its saved result with `#REF!`.
+- Each part of a range with its ends written apart, such as `INDEX(A1:A10,2):A10`, `Data!A2:Data!A10`,
+  `Start:A10`, `Sales[[#Headers],[Qty]]:B9` or `A1:B2:C3`, moves as in Excel when rows or columns are
+  inserted or deleted, cells are copied, sorted or filled, and a sheet is renamed or copied. Often only
+  one end moved, so the formula used the wrong cells without a warning. Shared formulas such as
+  `A1:INDEX(A1:A3,2)` are also read right.
+- `Data!A2:Data!A10` is calculated as `Data!A2:A10`. An edit replaced its saved result with `#REF!`, as
+  it did for `B2:Sales[Qty]`.
 - A workbook with a formula such as `INDEX(Data!A1:A10,2):Data!A10` or `INDEX(A1:A10,2):#REF!` can be
   edited, and such a formula can be written. It was refused.
+- A defined name such as `ZIP1`, which looks like a cell past the last column, stays as it is when a
+  formula is copied, filled or sorted. It was changed to another name.
 
 ## [2.6.6] - 2026-12-30
 
