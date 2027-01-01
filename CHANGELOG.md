@@ -57,6 +57,18 @@ All notable changes to this project are documented here. The format follows
   `paste="values"` also keeps text formula results in date-formatted cells as text.
 - `TEXT` and formatted exports add no second minus sign to a negative time whose format has a
   section for negative numbers, such as `h:mm;(h:mm)`.
+- `copy_range` with `paste="values"`, filters, `remove_duplicates`, PivotTables and slicers use the results
+  of all formulas of a range that holds long text. Results below the text were read as empty. A range
+  with more text than a call may read is refused.
+- An edit of a large sheet no longer makes text results of its other formulas read as empty, and files
+  that earlier versions saved so are read right.
+- Array formulas over several cells that were never calculated show a result in each of their cells, in
+  `read_range`, in `export_csv` and when their values are used. Only the first cell had one.
+- A cell with a date format keeps a number that is no date here: 29 February 1900 (60), which was read and
+  saved as 28 February, and numbers past the year 9999, which were read and saved as `#VALUE!` or made
+  the read fail. They are read as numbers, and formatted exports show them as Excel does.
+- Text that looks like a formula is read as it is: `=abc  def` lost a space.
+- The first day of the 1904 date system is read as `1904-01-01` from stored values too, not as `00:00:00`.
 
 ## [2.6.6] - 2026-12-30
 
