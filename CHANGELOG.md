@@ -15,6 +15,8 @@ All notable changes to this project are documented here. The format follows
   (`Jan:Mar!A1:A3`) as Excel does (#475 by @xujiantop-crypto).
 - `AGGREGATE` returns `#VALUE!`, as Excel does, for an option between -1 and 0, and when the cell that
   gives `k` holds an error.
+- `SUBSTITUTE` with an `instance_num` argument and `VALUETOTEXT` in strict mode (`format = 1`)
+  now return `#VALUE!` when the resulting text would exceed Excel's 32,767-character cell limit.
 
 ## [2.6.7] - 2027-01-01
 

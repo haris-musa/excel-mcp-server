@@ -183,6 +183,8 @@ def _shown(value: Scalar, strict: bool) -> str:
     if isinstance(value, ExcelError):
         return value.code
     if isinstance(value, str):
+        if strict and len(value) + value.count('"') + 2 > MAX_TEXT:
+            raise FormulaError(VALUE)
         return '"' + value.replace('"', '""') + '"' if strict else value
     return to_text(value)
 

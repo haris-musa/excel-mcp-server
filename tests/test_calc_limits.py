@@ -132,6 +132,51 @@ async def test_text_longer_than_a_cell_is_a_value_error(call: ToolCall, files: P
     assert data["values"] == [["#VALUE!"], [32767], ["x" * 30000 + "yyyyyyyy"]]
 
 
+async def test_substitute_with_instance_enforces_cell_text_limit(
+    call: ToolCall, files: Path
+) -> None:
+    make_workbook(files / "calc.xlsx", {"A1": 0})
+    formulas = [
+        '=SUBSTITUTE(REPT("a",32767),"a","bb",1)',
+        '=SUBSTITUTE(REPT("a",32767),"a",REPT("b",32767),1)',
+        '=LEN(SUBSTITUTE(REPT("a",32766),"a","bb",1))',
+        '=LEN(SUBSTITUTE(REPT("a",32767),"a","b",1))',
+        '=LEN(SUBSTITUTE(REPT("a",32767),"b","ccc",1))',
+        '=LEN(SUBSTITUTE("a"&REPT("b",32766),"a","ccc",2))',
+    ]
+    await call("write_range", path="calc.xlsx", sheet="Data", at="A1", rows=[[f] for f in formulas])
+
+    data = await read_values(call, "A1:A6")
+
+    assert data["values"] == [["#VALUE!"], ["#VALUE!"], [32767], [32767], [32767], [32767]]
+
+
+async def test_valuetotext_strict_enforces_cell_text_limit(call: ToolCall, files: Path) -> None:
+    make_workbook(files / "calc.xlsx", {"B1": '=REPT("a",32766)'})
+    formulas = [
+        '=VALUETOTEXT(REPT("a",32766),1)',
+        '=VALUETOTEXT(REPT("a",32767),1)',
+        '=VALUETOTEXT(REPT("""",16383),1)',
+        '=LEN(VALUETOTEXT(REPT("a",32765),1))',
+        '=LEN(VALUETOTEXT(REPT("""",16382)&"a",1))',
+        '=LEN(VALUETOTEXT(REPT("a",32767),0))',
+        "=ARRAYTOTEXT(B1:B1,1)",
+    ]
+    await call("write_range", path="calc.xlsx", sheet="Data", at="A1", rows=[[f] for f in formulas])
+
+    data = await read_values(call, "A1:A7")
+
+    assert data["values"] == [
+        ["#VALUE!"],
+        ["#VALUE!"],
+        ["#VALUE!"],
+        [32767],
+        [32767],
+        [32767],
+        ["#VALUE!"],
+    ]
+
+
 async def test_tables_spills_and_indirect_stay_within_limits(call: ToolCall, files: Path) -> None:
     workbook = Workbook()
     sheet = workbook.worksheets[0]
