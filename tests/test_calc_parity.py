@@ -9,7 +9,7 @@ from openpyxl.worksheet.filters import FilterColumn, Filters
 from openpyxl.worksheet.worksheet import Worksheet
 
 from excel_mcp.calc.engine import Engine
-from excel_mcp.calc.values import ExcelError
+from excel_mcp.calc.values import ExcelError, UncalculableError
 from excel_mcp.xlfn import add_prefixes
 
 
@@ -607,3 +607,63 @@ def test_errors_in_intl_workday_arguments(formula: str, expected: str) -> None:
 def test_loans_searches_ties_and_odd_last_periods(formula: str, expected: object) -> None:
     result = calculate(formula)
     assert result == (expected if isinstance(expected, str) else pytest.approx(expected, rel=1e-9))
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        ('=NUMBERVALUE("$1,234")', 1234),
+        ('=NUMBERVALUE("$ 1,234.50")', 1234.5),
+        ('=NUMBERVALUE("-$5")', -5),
+        ('=NUMBERVALUE("$-5")', -5),
+        ('=NUMBERVALUE("(123)")', -123),
+        ('=NUMBERVALUE("($123.45)")', -123.45),
+        ('=NUMBERVALUE("(1.234,5)",",",".")', -1234.5),
+        ('=NUMBERVALUE("$1.234,5",",",".")', 1234.5),
+        ('=NUMBERVALUE("(-5)")', "#VALUE!"),
+        ('=NUMBERVALUE("5$")', "#VALUE!"),
+        # Percent signs: trailing ones divide what is left, a leading one is read as VALUE reads it.
+        ('=NUMBERVALUE("$12%")', 0.12),
+        ('=NUMBERVALUE("(12%)")', -0.12),
+        ('=NUMBERVALUE("(5)%")', -0.05),
+        ('=NUMBERVALUE("%5")', 0.05),
+        ('=NUMBERVALUE("%5%")', 0.0005),
+        ('=NUMBERVALUE("%%5")', "#VALUE!"),
+        ('=NUMBERVALUE("5%1")', "#VALUE!"),
+        # Times, with the decimal separator of the arguments in the seconds.
+        ('=NUMBERVALUE("1:30")', 0.0625),
+        ('=NUMBERVALUE("25:00")', 25 / 24),
+        ('=NUMBERVALUE("1:30:15")', 5415 / 86400),
+        ('=NUMBERVALUE("10:30,5",",",".")', 630.5 / 86400),
+        ('=NUMBERVALUE("1,5:30",",",".")', "#VALUE!"),
+        ('=NUMBERVALUE("1:30",":")', 1.3),
+        ('=NUMBERVALUE("1:30 PM")', "#VALUE!"),
+        ('=NUMBERVALUE("2020-01-15")', 43845),
+        # Only the first character of a longer separator counts; an empty one is an error.
+        ('=NUMBERVALUE("1a5","ab")', 1.5),
+        ('=NUMBERVALUE("1b5","ab")', "#VALUE!"),
+        ('=NUMBERVALUE("1c5","ab","cd")', 15),
+        ('=NUMBERVALUE("5","")', "#VALUE!"),
+        ('=NUMBERVALUE("1,5",",","")', "#VALUE!"),
+        # A group separator after the decimal separator, or one of Excel's own left in place.
+        ('=NUMBERVALUE(".5,")', "#VALUE!"),
+        ('=NUMBERVALUE("1,234","."," ")', 1234),
+        ('=NUMBERVALUE("1.234,5",",","x")', "#VALUE!"),
+        # Spaces, tabs and line breaks are dropped, other white space is not.
+        ('=NUMBERVALUE("1"&CHAR(9)&"2"&CHAR(10)&"3"&CHAR(13)&"4")', 1234),
+        ('=NUMBERVALUE("1"&CHAR(160)&"2")', "#VALUE!"),
+        ('=NUMBERVALUE("1"&CHAR(11)&"2")', "#VALUE!"),
+        ('=NUMBERVALUE("1"&UNICHAR(12288)&"2")', "#VALUE!"),
+    ],
+)
+def test_numbervalue_reads_text_as_value_does_once_the_separators_are_excels(
+    formula: str, expected: object
+) -> None:
+    result = calculate(formula)
+    assert result == (expected if isinstance(expected, str) else pytest.approx(expected, rel=1e-12))
+
+
+@pytest.mark.parametrize("text", ["1/2/2020", "15-Jan-2020", "Jan 15", "1 1/2"])
+def test_numbervalue_leaves_text_that_may_be_a_date_uncalculated(text: str) -> None:
+    with pytest.raises(UncalculableError, match="date"):
+        calculate(f'=NUMBERVALUE("{text}")')
