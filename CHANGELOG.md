@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `FIND` accepts a start one past the last character, where it finds empty text
+  (`FIND("","abc",4)` is 4, not `#VALUE!`), and `SEARCH` finds nothing in empty text
+  (`SEARCH("","")` is `#VALUE!`, not 1), as in Excel.
 - `SUBTOTAL` and `AGGREGATE` with `COUNT` (2/102) or `COUNTA` (3/103) no longer turn ranges with
   error cells into errors: `COUNT` skips errors and `COUNTA` counts them unless `AGGREGATE` is set
   to ignore errors. `SUBTOTAL` rejects negative function numbers instead of wrapping them modulo

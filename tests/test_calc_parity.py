@@ -607,3 +607,26 @@ def test_errors_in_intl_workday_arguments(formula: str, expected: str) -> None:
 def test_loans_searches_ties_and_odd_last_periods(formula: str, expected: object) -> None:
     result = calculate(formula)
     assert result == (expected if isinstance(expected, str) else pytest.approx(expected, rel=1e-9))
+
+
+@pytest.mark.parametrize(
+    ("formula", "expected"),
+    [
+        # FIND may start one past the last character, where only empty text is found.
+        ('=FIND("","abc",4)', 4),
+        ('=FIND("","abc",4.5)', 4),
+        ('=FIND("","abc",5)', "#VALUE!"),
+        ('=FIND("c","abc",4)', "#VALUE!"),
+        ('=FIND("","")', 1),
+        ('=FIND("","",2)', "#VALUE!"),
+        ('=FIND("",A1,4)', 4),
+        # SEARCH has to start on a character, so empty text holds no match, not even "".
+        ('=SEARCH("","abc",3)', 3),
+        ('=SEARCH("","abc",4)', "#VALUE!"),
+        ('=SEARCH("","")', "#VALUE!"),
+        ('=SEARCH("*","",1)', "#VALUE!"),
+        ('=SEARCH("",B1)', "#VALUE!"),
+    ],
+)
+def test_find_and_search_accept_different_last_starts(formula: str, expected: object) -> None:
+    assert calculate(formula, {"A1": 123}) == expected
