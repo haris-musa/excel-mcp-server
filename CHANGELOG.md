@@ -18,6 +18,11 @@ All notable changes to this project are documented here. The format follows
 - A result longer than the 32,767 characters a cell can hold is an error as in Excel: `#VALUE!` for
   `SUBSTITUTE` with an `instance_num`, and `#CALC!` for `VALUETOTEXT` and `ARRAYTOTEXT`. The first two
   returned the long text, and `ARRAYTOTEXT` gave `#VALUE!` (#476 by @xujiantop-crypto).
+- `NUMBERVALUE` reads what is left once its separators are swapped for Excel's the way `VALUE` does,
+  as Excel does: currency (`"$1,234"`), parentheses (`"(123)"`), a leading percent sign and times
+  (`"1:30"`) give numbers instead of `#VALUE!`, and text that may be a date is left uncalculated. A
+  separator longer than one character uses its first character, and only spaces, tabs and line
+  breaks are dropped from the text, not other white space such as a no-break space.
 
 ## [2.6.7] - 2027-01-01
 

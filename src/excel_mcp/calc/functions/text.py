@@ -18,7 +18,6 @@ from excel_mcp.calc.values import (
     UncalculableError,
     Value,
     parse_number,
-    plain_number,
     to_bool,
     to_int,
     to_number,
@@ -200,21 +199,26 @@ def value(text: Scalar) -> float:
 
 @function("NUMBERVALUE", kind="scalar")
 def numbervalue(text: Scalar, decimal: Scalar = ".", group: Scalar = ",") -> float:
-    body = re.sub(r"\s", "", ascii_digits(to_text(text)))
-    decimal_mark, group_mark = to_text(decimal), to_text(group)
-    if len(decimal_mark) != 1 or len(group_mark) != 1 or decimal_mark == group_mark:
+    # Excel drops spaces, tabs and line breaks, but no other white space such as U+00A0.
+    body = re.sub(r"[ \t\n\r]", "", ascii_digits(to_text(text)))
+    decimal_text, group_text = to_text(decimal), to_text(group)
+    if not decimal_text or not group_text:
         raise FormulaError(VALUE)
-    percents = len(body) - len(body.rstrip("%"))
-    body = body.rstrip("%")
-    whole, _, fraction = body.partition(decimal_mark)
-    if decimal_mark in fraction:
+    # Excel uses only the first character of a longer separator.
+    decimal_mark, group_mark = decimal_text[0], group_text[0]
+    if decimal_mark == group_mark:
         raise FormulaError(VALUE)
-    cleaned = whole.replace(group_mark, "") + ("." + fraction if decimal_mark in body else "")
+    stripped = body.rstrip("%")
+    percents = len(body) - len(stripped)
+    whole, point, fraction = stripped.partition(decimal_mark)
+    if decimal_mark in fraction or group_mark in fraction:
+        raise FormulaError(VALUE)
+    cleaned = whole.replace(group_mark, "") + ("." + fraction if point else "")
     if not cleaned:
         return 0.0
-    if not re.fullmatch(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?", cleaned, re.ASCII):
-        raise FormulaError(VALUE)
-    number = plain_number(cleaned)
+    # With the separators made Excel's own, the rest reads as VALUE reads it: currency,
+    # parentheses, a leading percent sign, times, and dates.
+    number = parse_number(cleaned)
     if number is None:
         raise FormulaError(VALUE)
     return number / 100**percents
