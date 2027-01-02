@@ -151,9 +151,9 @@ def substitute(text: Scalar, old: Scalar, new: Scalar, instance: Scalar = ...) -
     return source[:position] + replacement + source[position + len(target) :]
 
 
-def _start(within: str, start: Scalar) -> int:
+def _start(start: Scalar, last: int) -> int:
     first = to_int(start)
-    if first < 1 or first > len(within) + (0 if within else 1):
+    if first < 1 or first > last:
         raise FormulaError(VALUE)
     return first - 1
 
@@ -161,7 +161,8 @@ def _start(within: str, start: Scalar) -> int:
 @function("FIND", kind="scalar")
 def find(needle: Scalar, text: Scalar, start: Scalar = 1) -> float:
     within = to_text(text)
-    index = within.find(to_text(needle), _start(within, start))
+    # FIND may start just past the end, where it finds empty text: FIND("","abc",4) is 4.
+    index = within.find(to_text(needle), _start(start, len(within) + 1))
     if index < 0:
         raise FormulaError(VALUE)
     return float(index + 1)
@@ -171,7 +172,8 @@ def find(needle: Scalar, text: Scalar, start: Scalar = 1) -> float:
 def search(needle: Scalar, text: Scalar, start: Scalar = 1) -> float:
     within = to_text(text)
     pattern = to_text(needle)
-    begin = _start(within, start)
+    # SEARCH must start on a character, so it finds nothing at all in empty text.
+    begin = _start(start, len(within))
     index = Wildcard(pattern).search(within, begin)
     if index is None:
         raise FormulaError(VALUE)
